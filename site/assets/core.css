@@ -291,11 +291,14 @@ html:not(.js) .rise { opacity: 1; transform: none; }
   .foot__top { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .foot__brand { grid-column: 1 / -1; }
 }
+/* a tall screen of any width: the player stands in the middle and the words go under him on a darker floor */
+@media (max-width: 700px), (max-aspect-ratio: 1 / 1) {
+  .hero::before { background: linear-gradient(180deg, rgba(11, 11, 13, .6) 0, rgba(11, 11, 13, .35) 30%, rgba(11, 11, 13, .82) 62%, var(--night) 100%); }
+  .hero__art img { width: 100%; object-position: 50% 50%; }
+}
 @media (max-width: 700px) {
   :root { --nav-h: 64px; }
   .nav__end .btn { display: none; }
-  .hero::before { background: linear-gradient(180deg, rgba(11, 11, 13, .6) 0, rgba(11, 11, 13, .35) 30%, rgba(11, 11, 13, .82) 62%, var(--night) 100%); }
-  .hero__art img { width: 100%; object-position: 50% 50%; }
   .hero__acts .btn { flex: 1 1 auto; }
   .hero__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 20px; }
   .row3, .pair, .steps, .req { grid-template-columns: minmax(0, 1fr); }
