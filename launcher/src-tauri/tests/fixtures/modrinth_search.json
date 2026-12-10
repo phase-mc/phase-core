@@ -1,0 +1,33 @@
+{
+  "hits": [
+    {
+      "project_id": "AANobbMI",
+      "slug": "sodium",
+      "title": "Sodium",
+      "author": "jellysquid3",
+      "description": "Rendering engine",
+      "downloads": 1000,
+      "follows": 50,
+      "icon_url": "https://cdn.modrinth.com/data/AANobbMI/icon.png",
+      "categories": ["optimization", "fabric"],
+      "display_categories": ["optimization"],
+      "gallery": ["https://cdn.modrinth.com/data/AANobbMI/images/a.png"],
+      "featured_gallery": null
+    },
+    {
+      "project_id": "ZZZZ0001",
+      "slug": "no-icon",
+      "title": "No Icon",
+      "author": "someone",
+      "description": "",
+      "downloads": 1,
+      "follows": 0,
+      "icon_url": null,
+      "categories": [],
+      "gallery": []
+    }
+  ],
+  "offset": 0,
+  "limit": 20,
+  "total_hits": 2
+}

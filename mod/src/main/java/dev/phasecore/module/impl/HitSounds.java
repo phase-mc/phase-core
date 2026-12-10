@@ -1,0 +1,224 @@
+package dev.phasecore.module.impl;
+
+import dev.phasecore.combat.SoundFiles;
+import dev.phasecore.module.Module;
+import dev.phasecore.module.ModuleCategory;
+import dev.phasecore.module.ModuleIds;
+import dev.phasecore.module.setting.ChoiceSetting;
+import dev.phasecore.module.setting.FloatSetting;
+import dev.phasecore.module.setting.Setting;
+import dev.phasecore.module.setting.TextSetting;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.sound.AbstractSoundInstance;
+import net.minecraft.client.sound.PositionedSoundInstance;
+import net.minecraft.client.sound.Sound;
+import net.minecraft.client.sound.SoundInstance;
+import net.minecraft.client.sound.SoundManager;
+import net.minecraft.client.sound.WeightedSoundSet;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvent;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.floatprovider.ConstantFloatProvider;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.SplittableRandom;
+
+/**
+ * Sounds of the player's own hits and wins: a few soft presets made of the game's own sounds with their pitch and volume
+ * tuned, or the player's own {@code .ogg} files from {@code config/phase-core/sounds/hit/} and {@code .../kill/}. The
+ * files are read by the sound system straight from that folder; nothing is added to the game's resources.
+ */
+public final class HitSounds extends Module {
+    private static final Logger LOGGER = LoggerFactory.getLogger("phase-core");
+    public static final String NAMESPACE = "phase-core";
+    private static final String[] OPTIONS = {"chime", "crystal", "click", "thud", "bell", "toll", "user", "off"};
+
+    /** A preset: one sound of the game, its pitch and its share of the volume. */
+    private record Preset(SoundEvent event, float pitch, float volume) {
+    }
+
+    private final ChoiceSetting hit = add(new ChoiceSetting("hit_sound", "chime", OPTIONS));
+    private final TextSetting hitFile = add(new TextSetting("hit_sound_file", "", SoundFiles.MAX_NAME, SoundFiles::validName));
+    private final ChoiceSetting kill = add(new ChoiceSetting("kill_sound", "toll", OPTIONS));
+    private final TextSetting killFile = add(new TextSetting("kill_sound_file", "", SoundFiles.MAX_NAME, SoundFiles::validName));
+    private final FloatSetting volume = add(new FloatSetting("hit_sound_volume", 0.6f, 0.1f, 1f, 0.05f, FloatSetting.Format.PERCENT));
+    private final FloatSetting spread = add(new FloatSetting("hit_sound_pitch", 0.08f, 0f, 0.3f, 0.01f, FloatSetting.Format.PERCENT));
+
+    private final SplittableRandom random = new SplittableRandom();
+    private final Map<Identifier, Path> files = new HashMap<>();
+    private final Map<Identifier, WeightedSoundSet> sets = new HashMap<>();
+    private List<String> hitList = List.of();
+    private List<String> killList = List.of();
+    private boolean listed;
+    private Path root;
+
+    public HitSounds() {
+        super(ModuleIds.HIT_SOUNDS, ModuleCategory.COMBAT, false);
+        hitFile.visibleWhen(() -> hit.is("user"));
+        killFile.visibleWhen(() -> kill.is("user"));
+    }
+
+    @Override
+    protected void onEnable() {
+        folders();
+    }
+
+    // ---- files ----------------------------------------------------------------------------------
+
+    /** {@code config/phase-core/sounds}, set once at start. */
+    public void setRoot(Path folder) {
+        root = folder;
+        if (isActive()) {
+            folders();
+        }
+    }
+
+    public Path folder(boolean forKill) {
+        return root == null ? null : root.resolve(forKill ? "kill" : "hit");
+    }
+
+    /** Creates both folders on first use. */
+    public void folders() {
+        if (root == null) {
+            return;
+        }
+        try {
+            Files.createDirectories(folder(false));
+            Files.createDirectories(folder(true));
+        } catch (IOException | SecurityException e) {
+            LOGGER.warn("Sound folders are not writable: {}", root, e);
+        }
+    }
+
+    /** Reads both folders again (the refresh button of the Pult). */
+    public void refresh() {
+        folders();
+        hitList = root == null ? List.of() : SoundFiles.list(folder(false));
+        killList = root == null ? List.of() : SoundFiles.list(folder(true));
+        listed = true;
+    }
+
+    public List<String> files(boolean forKill) {
+        if (!listed) {
+            refresh();
+        }
+        return forKill ? killList : hitList;
+    }
+
+    public TextSetting fileSetting(boolean forKill) {
+        return forKill ? killFile : hitFile;
+    }
+
+    /** The file of a sound path handed to the sound system, or null when it is not one of the player's files. */
+    public Path file(Identifier location) {
+        return files.get(location);
+    }
+
+    // ---- playing --------------------------------------------------------------------------------
+
+    public void hit(boolean critical) {
+        play(false, critical);
+    }
+
+    public void kill() {
+        play(true, false);
+    }
+
+    /** Plays the chosen sound once, from the Pult, when this setting is one of the sound choices. */
+    public void preview(Setting<?> changed) {
+        if (changed == hit || changed == hitFile) {
+            play(false, false);
+        } else if (changed == kill || changed == killFile) {
+            play(true, false);
+        }
+    }
+
+    private void play(boolean forKill, boolean critical) {
+        String option = (forKill ? kill : hit).get();
+        if (option.equals("off")) {
+            return;
+        }
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client == null || client.getSoundManager() == null) {
+            return;
+        }
+        float jitter = spread.value() <= 0f ? 0f : (float) random.nextDouble(-spread.value(), spread.value());
+        if (option.equals("user")) {
+            SoundInstance own = own(forKill, 1f + jitter + (critical ? 0.08f : 0f));
+            if (own != null) {
+                client.getSoundManager().play(own);
+            }
+            return;
+        }
+        Preset p = preset(option, forKill);
+        float pitch = p.pitch * (1f + jitter) * (critical ? 1.08f : 1f);
+        client.getSoundManager().play(PositionedSoundInstance.master(p.event, pitch, p.volume * volume.value()));
+    }
+
+    /** The presets; a win sounds a little lower than a hit. */
+    private static Preset preset(String option, boolean forKill) {
+        float low = forKill ? 0.78f : 1f;
+        return switch (option) {
+            case "crystal" -> new Preset(SoundEvents.BLOCK_AMETHYST_BLOCK_HIT, 1.2f * low, 1f);
+            case "click" -> new Preset(SoundEvents.BLOCK_COPPER_BULB_TURN_ON, 1.25f * low, 0.55f);
+            case "thud" -> new Preset(SoundEvents.BLOCK_NOTE_BLOCK_BASEDRUM.value(), 0.72f * low, 0.8f);
+            case "bell" -> new Preset(SoundEvents.BLOCK_NOTE_BLOCK_CHIME.value(), 1.2f * low, 0.8f);
+            case "toll" -> new Preset(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 0.84f * low, 0.75f);
+            default -> new Preset(SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, 1.55f * low, 1.4f);
+        };
+    }
+
+    /** The player's file as a sound the game can play, or null when the chosen file is gone or invalid. */
+    private SoundInstance own(boolean forKill, float pitch) {
+        String name = (forKill ? killFile : hitFile).get();
+        Path folder = folder(forKill);
+        if (folder == null || !SoundFiles.usable(folder, name)) {
+            return null;
+        }
+        Path file = SoundFiles.resolve(folder, name);
+        long stamp;
+        try {
+            stamp = Files.getLastModifiedTime(file).toMillis() ^ Files.size(file);
+        } catch (IOException e) {
+            return null;
+        }
+        Identifier id = Identifier.of(NAMESPACE, SoundFiles.key(forKill ? "kill" : "hit", name, stamp));
+        Identifier location = Sound.FINDER.toResourcePath(id);
+        files.put(location, file);
+        WeightedSoundSet set = sets.computeIfAbsent(id, k -> {
+            WeightedSoundSet s = new WeightedSoundSet(k, null);
+            s.add(new Sound(k, ConstantFloatProvider.create(1f), ConstantFloatProvider.create(1f), 1,
+                    Sound.RegistrationType.FILE, false, false, 16));
+            return s;
+        });
+        return new Own(id, set, volume.value(), pitch);
+    }
+
+    /** One play of a player's file: it brings its own sound set, since the game's sound list does not know it. */
+    private static final class Own extends AbstractSoundInstance {
+        private final WeightedSoundSet set;
+
+        Own(Identifier id, WeightedSoundSet set, float volume, float pitch) {
+            super(id, SoundCategory.MASTER, SoundInstance.createRandom());
+            this.set = set;
+            this.volume = volume;
+            this.pitch = pitch;
+            this.relative = true;
+            this.attenuationType = SoundInstance.AttenuationType.NONE;
+        }
+
+        @Override
+        public WeightedSoundSet getSoundSet(SoundManager soundManager) {
+            sound = set.getSound(random);
+            return set;
+        }
+    }
+}

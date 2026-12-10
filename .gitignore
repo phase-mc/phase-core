@@ -1,0 +1,56 @@
+# OS / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.iml
+*.swp
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Rust
+target/
+**/*.rs.bk
+
+# Node / Svelte / Vite
+node_modules/
+.svelte-kit/
+.vite/
+dist/
+build/
+*.tsbuildinfo
+npm-debug.log*
+pnpm-debug.log*
+yarn-error.log*
+
+# Tauri
+src-tauri/target/
+src-tauri/gen/
+
+# Gradle / Java / Fabric
+.gradle/
+**/build/
+out/
+bin/
+run/
+logs/
+*.class
+*.log
+hs_err_pid*
+
+# Release artifacts
+*.jar
+!**/gradle/wrapper/gradle-wrapper.jar
+*.zip
+*.msi
+*.exe
+*.dmg
+*.AppImage
+
+

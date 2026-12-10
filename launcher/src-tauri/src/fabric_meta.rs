@@ -1,0 +1,341 @@
+//! `fabric.mod.json`: id, версия, `depends`/`breaks` и проверка предикатов версий так же,
+//! как это делает Fabric Loader (массив — «или», пробел — «и», `*`, `=`, `>=`, `<=`, `>`, `<`,
+//! `~`, `^`, `1.2.x`).
+
+use serde::{Deserialize, Serialize};
+use std::cmp::Ordering;
+use std::collections::BTreeMap;
+use std::io::{Read, Seek};
+use std::path::Path;
+
+const MAX_JSON: u64 = 256 * 1024;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+pub struct FabricMeta {
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    pub version: String,
+    #[serde(default)]
+    pub provides: Vec<String>,
+    /// id → варианты (любой подходит).
+    #[serde(default)]
+    pub depends: BTreeMap<String, Vec<String>>,
+    #[serde(default)]
+    pub breaks: BTreeMap<String, Vec<String>>,
+}
+
+fn preds(v: &serde_json::Value) -> Option<Vec<String>> {
+    match v {
+        serde_json::Value::String(s) => Some(vec![s.clone()]),
+        serde_json::Value::Array(a) => Some(a.iter().filter_map(|x| x.as_str().map(String::from)).collect()),
+        _ => None,
+    }
+}
+
+fn pred_map(v: Option<&serde_json::Value>) -> BTreeMap<String, Vec<String>> {
+    v.and_then(|x| x.as_object())
+        .map(|o| o.iter().filter_map(|(k, v)| Some((k.clone(), preds(v)?))).collect())
+        .unwrap_or_default()
+}
+
+pub fn parse_json(text: &str) -> Option<FabricMeta> {
+    let v: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
+    let id = v.get("id")?.as_str()?.trim().to_string();
+    let version = v.get("version")?.as_str()?.trim().to_string();
+    if id.is_empty() || version.is_empty() {
+        return None;
+    }
+    let provides = v
+        .get("provides")
+        .and_then(|p| p.as_array())
+        .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+        .unwrap_or_default();
+    let name = v
+        .get("name")
+        .and_then(|n| n.as_str())
+        .map(|n| n.trim().to_string())
+        .filter(|n| !n.is_empty() && !n.contains("${"))
+        .unwrap_or_default();
+    Some(FabricMeta {
+        id,
+        name,
+        version,
+        provides,
+        depends: pred_map(v.get("depends")),
+        breaks: pred_map(v.get("breaks")),
+    })
+}
+
+pub fn read_zip<R: Read + Seek>(reader: R) -> Option<FabricMeta> {
+    let mut zip = zip::ZipArchive::new(reader).ok()?;
+    let entry = zip.by_name("fabric.mod.json").ok()?;
+    if entry.size() > MAX_JSON {
+        return None;
+    }
+    let mut text = String::new();
+    entry.take(MAX_JSON).read_to_string(&mut text).ok()?;
+    parse_json(&text)
+}
+
+pub fn read_jar(path: &Path) -> Option<FabricMeta> {
+    read_zip(std::fs::File::open(path).ok()?)
+}
+
+pub fn read_jar_bytes(bytes: &[u8]) -> Option<FabricMeta> {
+    read_zip(std::io::Cursor::new(bytes))
+}
+
+impl FabricMeta {
+    /// Отвечает ли мод на этот id (свой id или `provides`).
+    pub fn answers_to(&self, id: &str) -> bool {
+        self.id == id || self.provides.iter().any(|p| p == id)
+    }
+
+    /// Имя для сообщений: `name`, иначе id.
+    pub fn label(&self) -> &str {
+        if self.name.is_empty() {
+            &self.id
+        } else {
+            &self.name
+        }
+    }
+}
+
+/// Почему `a` и `b` не уживаются вместе; `None` — совместимы.
+pub fn conflict(a: &FabricMeta, b: &FabricMeta) -> Option<String> {
+    for (x, y) in [(a, b), (b, a)] {
+        for (id, alts) in &x.depends {
+            if y.answers_to(id) && !matches_any(&y.version, alts) {
+                return Some(format!("{} {} требует {} {}", x.label(), x.version, y.label(), alts.join(" или ")));
+            }
+        }
+        for (id, alts) in &x.breaks {
+            if y.answers_to(id) && matches_any(&y.version, alts) {
+                return Some(format!("{} {} несовместим с {} {}", x.label(), x.version, y.label(), y.version));
+            }
+        }
+    }
+    None
+}
+
+// ---------- версии ----------
+
+#[derive(Debug, Clone, PartialEq)]
+struct SemVer {
+    /// `None` — подстановка `x`/`*` (только в предикатах, только последней).
+    parts: Vec<Option<u64>>,
+    pre: Option<String>,
+}
+
+impl SemVer {
+    fn parse(s: &str, allow_wildcard: bool) -> Option<SemVer> {
+        let s = s.split_once('+').map(|(a, _)| a).unwrap_or(s);
+        let (core, pre) = match s.split_once('-') {
+            Some((c, p)) => (c, Some(p.to_string())),
+            None => (s, None),
+        };
+        if core.is_empty() || pre.as_deref() == Some("") {
+            return None;
+        }
+        let mut parts = Vec::new();
+        for c in core.split('.') {
+            if allow_wildcard && matches!(c, "x" | "X" | "*") {
+                parts.push(None);
+            } else if !c.is_empty() && c.bytes().all(|b| b.is_ascii_digit()) && c.len() <= 18 {
+                if parts.last().is_some_and(|p: &Option<u64>| p.is_none()) {
+                    return None;
+                }
+                parts.push(Some(c.parse().ok()?));
+            } else {
+                return None;
+            }
+        }
+        if parts.iter().rev().skip(1).any(|p| p.is_none()) {
+            return None;
+        }
+        Some(SemVer { parts, pre })
+    }
+
+    fn part(&self, i: usize) -> u64 {
+        self.parts.get(i).copied().flatten().unwrap_or(0)
+    }
+
+    fn has_wildcard(&self) -> bool {
+        self.parts.iter().any(|p| p.is_none())
+    }
+
+    fn cmp(&self, o: &SemVer) -> Ordering {
+        for i in 0..self.parts.len().max(o.parts.len()) {
+            let (a, b) = (self.parts.get(i).copied().unwrap_or(Some(0)), o.parts.get(i).copied().unwrap_or(Some(0)));
+            if let (Some(a), Some(b)) = (a, b) {
+                match a.cmp(&b) {
+                    Ordering::Equal => {}
+                    ord => return ord,
+                }
+            }
+        }
+        match (&self.pre, &o.pre) {
+            (None, None) => Ordering::Equal,
+            (Some(_), None) => Ordering::Less,
+            (None, Some(_)) => Ordering::Greater,
+            (Some(a), Some(b)) => cmp_pre(a, b),
+        }
+    }
+}
+
+fn cmp_pre(a: &str, b: &str) -> Ordering {
+    let num = |s: &str| (!s.is_empty() && s.bytes().all(|c| c.is_ascii_digit())).then(|| s.parse::<u64>().ok()).flatten();
+    let (mut ia, mut ib) = (a.split('.'), b.split('.'));
+    loop {
+        match (ia.next(), ib.next()) {
+            (None, None) => return Ordering::Equal,
+            (Some(_), None) => return Ordering::Greater,
+            (None, Some(_)) => return Ordering::Less,
+            (Some(x), Some(y)) if x == y => {}
+            (Some(x), Some(y)) => {
+                return match (num(x), num(y)) {
+                    (Some(p), Some(q)) => p.cmp(&q),
+                    (Some(_), None) => Ordering::Less,
+                    (None, Some(_)) => Ordering::Greater,
+                    (None, None) => x.cmp(y),
+                }
+            }
+        }
+    }
+}
+
+/// Подходит ли версия хотя бы под один вариант.
+pub fn matches_any(version: &str, alts: &[String]) -> bool {
+    alts.iter().any(|p| matches(version, p))
+}
+
+/// Подходит ли версия под предикат (термы через пробел — все сразу).
+/// Непонятный предикат не блокирует: судить о нём будет сам Fabric Loader.
+pub fn matches(version: &str, predicate: &str) -> bool {
+    predicate.split_whitespace().all(|term| term == "*" || matches_term(version, term))
+}
+
+fn matches_term(version: &str, term: &str) -> bool {
+    const OPS: [&str; 7] = [">=", "<=", ">", "<", "=", "~", "^"];
+    let (op, rest) = OPS
+        .iter()
+        .find_map(|op| term.strip_prefix(op).map(|r| (*op, r)))
+        .unwrap_or(("=", term));
+    let Some(want) = SemVer::parse(rest, true) else {
+        // Несемантическая версия: Fabric сравнивает только на равенство.
+        return !matches!(op, "=" | ">=" | "<=") || version == rest;
+    };
+    let Some(have) = SemVer::parse(version, false) else {
+        return false;
+    };
+    if want.has_wildcard() {
+        // `1.2.x` — те же компоненты до подстановки; с операторами, кроме `=`, Fabric его не принимает.
+        if op != "=" {
+            return true;
+        }
+        return want.parts.iter().enumerate().all(|(i, p)| p.is_none_or(|p| have.part(i) == p));
+    }
+    let ord = have.cmp(&want);
+    match op {
+        ">=" => ord != Ordering::Less,
+        "<=" => ord != Ordering::Greater,
+        ">" => ord == Ordering::Greater,
+        "<" => ord == Ordering::Less,
+        "~" => ord != Ordering::Less && have.part(0) == want.part(0) && have.part(1) == want.part(1),
+        "^" => ord != Ordering::Less && have.part(0) == want.part(0),
+        _ => ord == Ordering::Equal,
+    }
+}
+
+/// Jar с одним `fabric.mod.json` (для тестов).
+#[cfg(test)]
+pub fn test_jar(json: &str) -> Vec<u8> {
+    use std::io::Write;
+    let mut buf = std::io::Cursor::new(Vec::new());
+    {
+        let mut z = zip::ZipWriter::new(&mut buf);
+        z.start_file("fabric.mod.json", zip::write::SimpleFileOptions::default()).unwrap();
+        z.write_all(json.as_bytes()).unwrap();
+        z.finish().unwrap();
+    }
+    buf.into_inner()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exact_versions_ignore_build_metadata() {
+        assert!(matches("0.8.14+mc1.21.1", "=0.8.14+mc1.21.1"));
+        assert!(matches("0.8.14+mc1.21.1", "0.8.14+mc1.21.1"));
+        assert!(!matches("0.8.15+mc1.21.1", "=0.8.14+mc1.21.1"));
+        assert!(!matches("0.8.14+mc1.21.1", "0.8.15+mc1.21.1"));
+        assert!(matches("1.0", "1.0.0"));
+    }
+
+    #[test]
+    fn ranges_wildcards_and_conjunctions() {
+        assert!(matches("0.8.15+mc1.21.1", "0.8.x"));
+        assert!(matches("0.8.0", "0.8.x"));
+        assert!(!matches("0.9.0", "0.8.x"));
+        assert!(matches("0.20.1", ">=0.20.1"));
+        assert!(!matches("0.17.2", ">=0.20.1"));
+        assert!(matches("1.8.13", "<1.8.14"));
+        assert!(matches("1.2.9", "~1.2.3"));
+        assert!(!matches("1.3.0", "~1.2.3"));
+        assert!(matches("1.9.0", "^1.2.3"));
+        assert!(!matches("2.0.0", "^1.2.3"));
+        assert!(matches("1.5.0", ">=1.2 <2"));
+        assert!(!matches("2.1.0", ">=1.2 <2"));
+        assert!(matches("anything", "*"));
+        assert!(matches_any("1.21.1", &["1.21".into(), "1.21.1".into()]));
+    }
+
+    #[test]
+    fn prereleases_sort_before_releases() {
+        assert!(matches("0.8.14-beta.3", "<0.8.14"));
+        assert!(matches("0.8.14-beta.10", ">0.8.14-beta.3"));
+        assert!(!matches("0.8.14-beta.3", ">=0.8.14"));
+        assert!(matches("1.8.14-beta.1+mc1.21.1", ">=1.8.13"));
+    }
+
+    #[test]
+    fn non_semantic_versions_compare_by_equality() {
+        assert!(matches("abc", "abc"));
+        assert!(!matches("abc", "abd"));
+        assert!(!matches("abc", ">=1.0"));
+    }
+
+    fn meta(json: &str) -> FabricMeta {
+        parse_json(json).unwrap()
+    }
+
+    #[test]
+    fn finds_pinned_dependency_conflicts() {
+        let sodium = meta(r#"{"id":"sodium","version":"0.8.15+mc1.21.1","breaks":{"iris":"<1.8.13"}}"#);
+        let rso = meta(r#"{"id":"reeses-sodium-options","version":"2.2.7+mc1.21.1","depends":{"sodium":"=0.8.14+mc1.21.1"}}"#);
+        let extra = meta(r#"{"id":"sodium-extra","version":"0.9.7+mc1.21.1","depends":{"sodium":"0.8.15+mc1.21.1"}}"#);
+        let old_iris = meta(r#"{"id":"iris","version":"1.8.8+mc1.21.1","depends":{"sodium":["0.8.x"]}}"#);
+        let iris = meta(r#"{"id":"iris","version":"1.8.14-beta.1+mc1.21.1","depends":{"sodium":["0.8.x"]}}"#);
+        assert!(conflict(&sodium, &rso).unwrap().contains("требует sodium =0.8.14"));
+        assert!(conflict(&rso, &sodium).is_some());
+        assert!(conflict(&sodium, &extra).is_none());
+        assert!(conflict(&sodium, &old_iris).unwrap().contains("несовместим"));
+        assert!(conflict(&sodium, &iris).is_none());
+        let provider = meta(r#"{"id":"other","version":"0.8.14","provides":["sodium"]}"#);
+        assert!(conflict(&provider, &rso).is_none());
+    }
+
+    #[test]
+    fn reads_meta_from_a_jar() {
+        let jar = test_jar("\u{feff}{\"id\":\"a\",\"name\":\"A mod\",\"version\":\"1.0\",\"depends\":{\"b\":[\">=2\",\"1.x\"]}}");
+        let m = read_jar_bytes(&jar).unwrap();
+        assert_eq!(m.label(), "A mod");
+        assert_eq!(m.id, "a");
+        assert_eq!(m.depends["b"], vec![">=2".to_string(), "1.x".to_string()]);
+        assert!(read_jar_bytes(b"not a zip").is_none());
+        assert!(parse_json(r#"{"id":"","version":"1"}"#).is_none());
+    }
+}

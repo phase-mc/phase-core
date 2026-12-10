@@ -1,0 +1,241 @@
+// Фасад API лаунчера. В окне Tauri — настоящие команды бэкенда.
+// В обычном браузере (только `npm run dev`) — адаптер предпросмотра из ./mock для проверки вёрстки.
+import type {
+  ApiError,
+  Bootstrap,
+  CacheInfo,
+  CapeLibrary,
+  CatalogPage,
+  CatalogQuery,
+  ConfigInfo,
+  ContentKind,
+  ContinueItem,
+  CoreModStatus,
+  CrashInfo,
+  EventMap,
+  FolderTarget,
+  FpsPreset,
+  FriendList,
+  GameState,
+  InstalledItem,
+  LanStatus,
+  Mascot,
+  PackImportResult,
+  ProfileBase,
+  ProfileLog,
+  ProfileOverview,
+  ProfileSounds,
+  ProfilesState,
+  QuickPlay,
+  ScreenshotInfo,
+  ServerInfo,
+  Settings,
+  SettingsPatch,
+  SkinLibrary,
+  SoundKind,
+  SystemInfo,
+  UpdateItem,
+  WorldInfo,
+} from "./types";
+
+export * from "./types";
+
+type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+type Listen = <E extends keyof EventMap>(event: E, cb: (payload: EventMap[E]) => void) => Promise<() => void>;
+
+export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+let backend: Promise<{ invoke: Invoke; listen: Listen }> | null = null;
+
+function load() {
+  if (!backend) {
+    backend = isTauri
+      ? Promise.all([import("@tauri-apps/api/core"), import("@tauri-apps/api/event")]).then(([core, event]) => ({
+          invoke: core.invoke as Invoke,
+          listen: (async (name, cb) => event.listen(name, (e) => cb(e.payload as never))) as Listen,
+        }))
+      : import("./mock").then((m) => {
+          if (!import.meta.env.DEV) throw new Error("Phase Core запускается только в своём окне");
+          return { invoke: m.mockInvoke as Invoke, listen: m.mockListen as Listen };
+        });
+  }
+  return backend;
+}
+
+async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  const b = await load();
+  try {
+    return await b.invoke<T>(cmd, args);
+  } catch (e) {
+    throw toApiError(e);
+  }
+}
+
+export async function on<E extends keyof EventMap>(event: E, cb: (payload: EventMap[E]) => void) {
+  const b = await load();
+  return b.listen(event, cb);
+}
+
+export function toApiError(e: unknown): ApiError {
+  if (e && typeof e === "object" && "code" in e && "message" in e) return e as ApiError;
+  if (typeof e === "string") return { code: "unknown", message: e };
+  if (e instanceof Error) return { code: "unknown", message: e.message };
+  return { code: "unknown", message: "" };
+}
+
+export const api = {
+  bootstrap: () => call<Bootstrap>("app_bootstrap"),
+
+  settingsUpdate: (patch: SettingsPatch) => call<Settings>("settings_update", { patch }),
+  accountAdd: (nick: string) => call<Settings>("account_add", { nick }),
+  accountRemove: (nick: string) => call<Settings>("account_remove", { nick }),
+  accountSetActive: (nick: string) => call<Settings>("account_set_active", { nick }),
+
+  profilesList: () => call<ProfilesState>("profiles_list"),
+  profileCreate: (name: string, base: ProfileBase) => call<ProfilesState>("profile_create", { name, base }),
+  profileImportMrpack: (path: string, name: string | null) =>
+    call<PackImportResult>("profile_import_mrpack", { path, name }),
+  profileRename: (id: string, name: string) => call<ProfilesState>("profile_rename", { id, name }),
+  profileDuplicate: (id: string, name: string) => call<ProfilesState>("profile_duplicate", { id, name }),
+  profileDelete: (id: string) => call<ProfilesState>("profile_delete", { id }),
+  profileSetActive: (id: string) => call<ProfilesState>("profile_set_active", { id }),
+  profileSetPreset: (id: string, preset: FpsPreset) => call<ProfilesState>("profile_set_preset", { id, preset }),
+  profileSetCompanion: (id: string, enabled: boolean) =>
+    call<ProfilesState>("profile_set_companion", { id, enabled }),
+  profileSetCore: (id: string, enabled: boolean) => call<ProfilesState>("profile_set_core", { id, enabled }),
+  profileSetRam: (id: string, ramMb: number | null) => call<ProfilesState>("profile_set_ram", { id, ramMb }),
+  profileOverview: (id: string) => call<ProfileOverview>("profile_overview", { id }),
+  profileLatestLog: (id: string) => call<ProfileLog>("profile_latest_log", { id }),
+  openFolder: (target: FolderTarget, profileId: string | null) => call<void>("open_folder", { target, profileId }),
+  profileWorlds: (profileId: string) => call<WorldInfo[]>("profile_worlds", { profileId }),
+  profileServers: (profileId: string) => call<ServerInfo[]>("profile_servers", { profileId }),
+  continueList: (profileId: string) => call<ContinueItem[]>("continue_list", { profileId }),
+  profileScreenshots: (profileId: string, limit: number) =>
+    call<ScreenshotInfo[]>("profile_screenshots", { profileId, limit }),
+  backdropScreenshots: (limit: number) => call<ScreenshotInfo[]>("backdrop_screenshots", { limit }),
+  screenshotImage: (profileId: string, file: string, maxWidth: number | null = null) =>
+    call<string>("screenshot_image", { profileId, file, maxWidth }),
+  profileCrash: (profileId: string) => call<CrashInfo | null>("profile_crash", { profileId }),
+
+  contentList: (profileId: string, kind: ContentKind) => call<InstalledItem[]>("content_list", { profileId, kind }),
+  contentSetEnabled: (profileId: string, kind: ContentKind, fileName: string, enabled: boolean) =>
+    call<InstalledItem[]>("content_set_enabled", { profileId, kind, fileName, enabled }),
+  contentDelete: (profileId: string, kind: ContentKind, fileName: string) =>
+    call<InstalledItem[]>("content_delete", { profileId, kind, fileName }),
+  contentUpdates: (profileId: string) => call<UpdateItem[]>("content_updates", { profileId }),
+  contentUpdate: (profileId: string, file: string) => call<InstalledItem[]>("content_update", { profileId, file }),
+  catalogSearch: (query: CatalogQuery, profileId: string) => call<CatalogPage>("catalog_search", { query, profileId }),
+  catalogInstall: (profileId: string, projectId: string, kind: ContentKind) =>
+    call<InstalledItem[]>("catalog_install", { profileId, projectId, kind }),
+  catalogInstallModpack: (projectId: string, name: string | null) =>
+    call<PackImportResult>("catalog_install_modpack", { projectId, name }),
+  coreStatus: (profileId: string) => call<CoreModStatus[]>("core_status", { profileId }),
+
+  profileConfigs: (profileId: string) => call<ConfigInfo[]>("profile_configs", { profileId }),
+  configImportCode: (profileId: string, code: string) => call<ConfigInfo[]>("config_import_code", { profileId, code }),
+  configExportCode: (profileId: string, id: string) => call<string>("config_export_code", { profileId, id }),
+  configCopy: (fromProfileId: string, id: string, toProfileId: string) =>
+    call<ConfigInfo[]>("config_copy", { fromProfileId, id, toProfileId }),
+  configDelete: (profileId: string, id: string) => call<ConfigInfo[]>("config_delete", { profileId, id }),
+
+  friendsGet: () => call<FriendList>("friends_get"),
+  friendsAdd: (name: string) => call<FriendList>("friends_add", { name }),
+  friendsRemove: (name: string) => call<FriendList>("friends_remove", { name }),
+
+  profileSounds: (profileId: string) => call<ProfileSounds>("profile_sounds", { profileId }),
+  soundAdd: (profileId: string, kind: SoundKind, path: string) => call<ProfileSounds>("sound_add", { profileId, kind, path }),
+  soundRemove: (profileId: string, kind: SoundKind, name: string) =>
+    call<ProfileSounds>("sound_remove", { profileId, kind, name }),
+
+  skinsList: () => call<SkinLibrary>("skins_list"),
+  skinAddNick: (nick: string) => call<SkinLibrary>("skin_add_nick", { nick }),
+  skinImport: (path: string, slim: boolean) => call<SkinLibrary>("skin_import", { path, slim }),
+  skinSetActive: (id: string) => call<SkinLibrary>("skin_set_active", { id }),
+  skinSetModel: (id: string, slim: boolean) => call<SkinLibrary>("skin_set_model", { id, slim }),
+  skinSetMascot: (mascot: Mascot) => call<SkinLibrary>("skin_set_mascot", { mascot }),
+  skinRename: (id: string, name: string) => call<SkinLibrary>("skin_rename", { id, name }),
+  skinDelete: (id: string) => call<SkinLibrary>("skin_delete", { id }),
+  skinTexture: (id: string) => call<string>("skin_texture", { id }),
+
+  capesList: () => call<CapeLibrary>("capes_list"),
+  capeImport: (path: string) => call<CapeLibrary>("cape_import", { path }),
+  capeSetActive: (id: string | null) => call<CapeLibrary>("cape_set_active", { id }),
+  capeDelete: (id: string) => call<CapeLibrary>("cape_delete", { id }),
+  capeTexture: (id: string) => call<string>("cape_texture", { id }),
+
+  systemInfo: () => call<SystemInfo>("system_info"),
+  cacheInfo: () => call<CacheInfo>("cache_info"),
+  cacheClear: () => call<CacheInfo>("cache_clear"),
+
+  gamePlay: (profileId: string, quick: QuickPlay | null = null) => call<void>("game_play", { profileId, quick }),
+  gameStop: () => call<void>("game_stop"),
+  gameState: () => call<GameState>("game_state"),
+  gameLogs: () => call<string[]>("game_logs"),
+
+  lanStatus: () => call<LanStatus>("lan_status"),
+  lanLaunch: () => call<LanStatus>("lan_launch"),
+  lanOpenSite: () => call<void>("lan_open_site"),
+};
+
+/** Выбор файла .png через системный диалог. В предпросмотре в браузере — null. */
+export async function pickPng(title: string): Promise<string | null> {
+  if (!isTauri) return null;
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const picked = await open({ title, multiple: false, directory: false, filters: [{ name: "PNG", extensions: ["png"] }] });
+  return typeof picked === "string" ? picked : null;
+}
+
+/** Выбор звука .ogg через системный диалог. В предпросмотре в браузере — null. */
+export async function pickOgg(title: string): Promise<string | null> {
+  if (!isTauri) return null;
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const picked = await open({ title, multiple: false, directory: false, filters: [{ name: "Ogg Vorbis", extensions: ["ogg"] }] });
+  return typeof picked === "string" ? picked : null;
+}
+
+/** Выбор модпака .mrpack через системный диалог. В предпросмотре в браузере — null. */
+export async function pickMrpack(title: string): Promise<string | null> {
+  if (!isTauri) return null;
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const picked = await open({ title, multiple: false, directory: false, filters: [{ name: "Modrinth", extensions: ["mrpack"] }] });
+  return typeof picked === "string" ? picked : null;
+}
+
+/** Файлы, перетащенные на окно (Tauri): пути и фаза перетаскивания. В браузере — без событий. */
+export async function onFileDrop(cb: (e: { kind: "over" | "drop" | "leave"; paths: string[] }) => void): Promise<() => void> {
+  if (!isTauri) return () => {};
+  const { getCurrentWebview } = await import("@tauri-apps/api/webview");
+  return getCurrentWebview().onDragDropEvent((e) => {
+    const p = e.payload;
+    if (p.type === "enter") cb({ kind: "over", paths: p.paths });
+    else if (p.type === "over") cb({ kind: "over", paths: [] });
+    else if (p.type === "drop") cb({ kind: "drop", paths: p.paths });
+    else cb({ kind: "leave", paths: [] });
+  });
+}
+
+/** Управление безрамочным окном. */
+export async function windowAction(action: "minimize" | "toggleMaximize" | "close" | "startDragging") {
+  if (!isTauri) return;
+  const { getCurrentWindow } = await import("@tauri-apps/api/window");
+  const w = getCurrentWindow();
+  if (action === "minimize") await w.minimize();
+  else if (action === "toggleMaximize") await w.toggleMaximize();
+  else if (action === "close") await w.close();
+  else await w.startDragging();
+}
+
+export async function windowIsMaximized(): Promise<boolean> {
+  if (!isTauri) return false;
+  const { getCurrentWindow } = await import("@tauri-apps/api/window");
+  return getCurrentWindow().isMaximized();
+}
+
+export async function onWindowResized(cb: () => void): Promise<() => void> {
+  if (!isTauri) {
+    window.addEventListener("resize", cb);
+    return () => window.removeEventListener("resize", cb);
+  }
+  const { getCurrentWindow } = await import("@tauri-apps/api/window");
+  return getCurrentWindow().onResized(cb);
+}

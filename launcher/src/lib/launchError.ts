@@ -1,0 +1,42 @@
+// Ошибки запуска (ApiError.code) человеческим языком: заголовок, подсказка и одно действие.
+import type { ErrorCode } from "./api/types";
+
+export type LaunchAction = "retry" | "menu" | "logs" | "accounts" | "folder" | "stop" | "none";
+
+export interface LaunchErrorView {
+  code: ErrorCode;
+  /** Ключи i18n: `launchErr.<code>.title` и `.hint`; для быстрого входа — `launchErr.<code>Quick.*`. */
+  titleKey: string;
+  hintKey: string;
+  action: LaunchAction;
+}
+
+const ACTIONS: Record<ErrorCode, LaunchAction> = {
+  network: "retry",
+  java: "retry",
+  launch: "logs",
+  busy: "none",
+  game_running: "stop",
+  io: "folder",
+  not_found: "retry",
+  invalid_input: "retry",
+  invalid_nick: "accounts",
+  nick_not_found: "accounts",
+  invalid_image: "none",
+  last_profile: "none",
+  unknown: "logs",
+};
+
+/** Коды, у которых при быстром входе свой текст: мира больше нет или адрес не годится — предлагаем главное меню. */
+const QUICK: Partial<Record<ErrorCode, LaunchAction>> = { not_found: "menu", invalid_input: "menu" };
+
+export const LAUNCH_CODES = Object.keys(ACTIONS) as ErrorCode[];
+
+export function describeLaunchError(code: ErrorCode | string, quick: boolean): LaunchErrorView {
+  const c = (code in ACTIONS ? code : "unknown") as ErrorCode;
+  const q = quick && QUICK[c] !== undefined;
+  const base = q ? `${c}Quick` : c;
+  return { code: c, titleKey: `launchErr.${base}.title`, hintKey: `launchErr.${base}.hint`, action: q ? QUICK[c]! : ACTIONS[c] };
+}
+
+export const QUICK_CODES = Object.keys(QUICK) as ErrorCode[];

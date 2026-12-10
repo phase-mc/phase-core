@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="soft" data-ground="sand" data-buttons="solid" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Download Phase Core: launcher 0.3.0 for Windows</title>
+<meta name="description" content="The Phase Core installer for 64-bit Windows 10 and 11. The launcher downloads Java 21, Minecraft 1.21.1 and Fabric itself on the first launch.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Phase Core">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://phase.yeskendir.com/en/download/">
+<meta property="og:title" content="Download Phase Core: launcher 0.3.0 for Windows">
+<meta property="og:description" content="An installer for Windows 10 and 11: the launcher sets up the game, Java 21 and Fabric itself.">
+<meta property="og:image" content="https://phase.yeskendir.com/share-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0b0d">
+<link rel="canonical" href="https://phase.yeskendir.com/en/download/">
+<link rel="alternate" hreflang="ru" href="https://phase.yeskendir.com/download/">
+<link rel="alternate" hreflang="en" href="https://phase.yeskendir.com/en/download/">
+<link rel="alternate" hreflang="x-default" href="https://phase.yeskendir.com/download/">
+<meta name="site-kind" content="gaming">
+<meta name="page-type" content="software">
+<link rel="preload" href="/assets/fonts/unbounded-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/onest-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/system.css">
+<link rel="stylesheet" href="/assets/ui/cards.css">
+<link rel="stylesheet" href="/assets/motion/motion.css">
+<link rel="stylesheet" href="/assets/layout/layout.css">
+<link rel="stylesheet" href="/assets/site.css">
+<style>
+:root {
+  --p-bg: #0b0b0d; --p-surface: #131315; --p-ink: #ede9e1; --p-muted: #a29e96;
+  --p-accent: #f2b65a; --p-accent-ink: #1a1307; --p-action: #f2b65a; --p-action-ink: #1a1307;
+  --p-inv-bg: #f3f0ea; --p-inv-surface: #ffffff; --p-inv-ink: #17150f; --p-inv-muted: #57534b;
+  --p-inv-accent: #9a5f0e; --p-inv-accent-ink: #ffffff; --p-inv-action: #f2b65a; --p-inv-action-ink: #1a1307;
+  --font-display: "Unbounded Variable", "Segoe UI", system-ui, sans-serif;
+  --font-text: "Onest Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --display-weight: 500; --display-tracking: -0.02em; --display-tracking-xl: -0.025em;
+}
+</style>
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+</head>
+<body>
+<!-- the download page: the same system as the home page. Every download button carries data-release:
+     until RELEASE_URL in /assets/release.js holds the installer's address it stays a disabled "Soon" -->
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="/en/" aria-label="Phase Core, home"><svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" data-grow d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg><span class="wordmark">Phase <span class="wordmark__b">Core</span></span></a>
+    <nav class="nav__links" aria-label="Sections">
+      <div class="nav__item"><a class="nav__link" href="/en/#client">Game</a></div>
+      <div class="nav__item"><a class="nav__link" href="/en/#launcher">Launcher</a></div>
+      <div class="nav__item"><a class="nav__link" href="/en/#fps">FPS</a></div>
+      <div class="nav__item"><a class="nav__link" href="/en/#faq">Questions</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="nav__link nav__lang" href="/download/" hreflang="ru" lang="ru" aria-label="Русская версия">RU</a>
+      <button class="btn btn--primary" type="button" disabled data-release data-ready="Download for Windows">Soon</button>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero hero--split" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text grid hero__grid">
+      <div class="hero__text span-5">
+        <h1 id="hero-h">Phase Core for Windows</h1>
+        <p class="hero__lead">On the first launch the launcher downloads Java 21, Minecraft 1.21.1 and Fabric itself, then opens your world in one click. Free, no subscription.</p>
+        <div class="btn-row">
+          <button class="btn btn--primary" type="button" disabled data-release data-ready="Download for Windows">Soon</button>
+          <a class="btn btn--secondary" href="#first-run">How the first launch goes</a>
+        </div>
+        <p class="release-note" data-release-note>The installer will appear in the GitHub releases. Until it is there, the button stays off.</p>
+        <p class="file-name">Phase Core_0.3.0_x64-setup.exe</p>
+        <dl class="hero__facts">
+          <div><dt>Launcher</dt><dd>0.3.0</dd></div>
+          <div><dt>Mod</dt><dd>0.4.0</dd></div>
+          <div><dt>Minecraft</dt><dd>1.21.1</dd></div>
+        </dl>
+      </div>
+      <div class="hero__media span-6 start-7">
+        <img src="/assets/img/dl-play-en.webp" width="660" height="740" alt="The Play screen after installing: the last world, the Continue button, the Main profile and a row of worlds and servers" style="--ly-pos: 0% 0%; --ly-pos-phone: 0% 0%" fetchpriority="high" data-source="client" data-subject="the Phase Core launcher after installing">
+      </div>
+    </div></div>
+  </section>
+
+  <section class="section ground-surface" id="first-run" aria-labelledby="first-run-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-4 dl-side">
+          <h2 id="first-run-h">Requirements and the first launch</h2>
+          <p class="muted">From the installer to your world takes a few minutes, and most of that time the launcher is downloading the game.</p>
+          <div class="req-card">
+            <h3>What you need</h3>
+            <dl class="req">
+              <div><dt>System</dt><dd>Windows 10 or 11, 64-bit</dd></div>
+              <div><dt>Java</dt><dd>Java 21 from Adoptium installs itself</dd></div>
+              <div><dt>Game</dt><dd>Minecraft 1.21.1 and Fabric install themselves</dd></div>
+              <div><dt>Internet</dt><dd>Needed on the first launch</dd></div>
+              <div><dt>Account</dt><dd>An offline name, no Microsoft account</dd></div>
+              <div><dt>Language</dt><dd>Russian, English in the settings</dd></div>
+            </dl>
+          </div>
+        </div>
+        <ol class="steps-list span-6 start-7">
+          <li><div><h3>Run the installer</h3><p>Open Phase Core_0.3.0_x64-setup.exe and go through the setup steps.</p></div></li>
+          <li><div><h3>Go through three steps</h3><p>The launcher asks for a name and an accent colour. A profile with the Phase FPS core is already set up.</p></div></li>
+          <li><div><h3>Press Continue</h3><p>The first launch downloads Java 21, Minecraft 1.21.1 and Fabric. After that the game starts right away.</p></div></li>
+          <li><div><h3>Open the Console</h3><p>In game, press Right Shift: modules, the HUD and configs sit in six categories.</p></div></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing footer--dark ground-inverse" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--word">
+      <div class="section-head section-head--split">
+        <div>
+          <h2 id="close-h">Download Phase Core for Windows</h2>
+          <p class="muted">Free. Windows 10 and 11, 64-bit. Java installs itself.</p>
+        </div>
+        <button class="btn btn--primary btn--xl" type="button" disabled data-release data-ready="Download for Windows">Soon</button>
+      </div>
+      <p class="close__word" aria-hidden="true">Phase Core</p>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4 stack-4">
+          <svg class="moon footer__moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg>
+          <p class="footer__lede">A launcher and a mod for Minecraft 1.21.1</p>
+        </div>
+        <div class="span-2 footer__col"><h3>In game</h3><ul><li><a href="/en/#client">Frames</a></li><li><a href="/en/#combat">Combat</a></li><li><a href="/en/#world">Character</a></li><li><a href="/en/#hud">HUD</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Launcher</h3><ul><li><a href="/en/#launcher">Play</a></li><li><a href="/en/#profiles">Profiles</a></li><li><a href="/en/#fps">FPS</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Download</h3><ul><li aria-current="page">For Windows</li><li><a href="#first-run">First launch</a></li><li><a href="https://github.com/phase-mc/phase-core">Source code</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Language</h3><ul><li aria-current="page">English</li><li><a href="/download/" hreflang="ru" lang="ru">Русский</a></li></ul></div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 Phase Core</span>
+        <span class="disclaimer">Phase Core is an unofficial product for Minecraft, not connected with Mojang or Microsoft.</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="/assets/system.js"></script>
+<script type="module" src="/assets/motion/motion.js"></script>
+<script type="module" src="/assets/layout/layout.js"></script>
+<script type="module" src="/assets/site.js"></script>
+</body>
+</html>

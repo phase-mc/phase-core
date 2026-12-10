@@ -1,0 +1,82 @@
+plugins {
+    id 'net.fabricmc.fabric-loom-remap' version '1.19.6'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+    testImplementation 'com.google.code.gson:gson:2.11.0'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// Font definitions for the Phase UI: one per family, weight and em size in physical pixels, so text is drawn
+// texel-to-pixel. Families and the size rule mirror dev.phasecore.ui.render.FontTiers (checked by FontTiersTest).
+def generateFontDefinitions = tasks.register('generateFontDefinitions') {
+    def outDir = layout.buildDirectory.dir('generated/fonts')
+    def families = [
+            text   : [file: 'onest', max: [regular: 64, medium: 48, semibold: 64, bold: 64]],
+            display: [file: 'unbounded', max: [medium: 48, semibold: 128, bold: 128]],
+            mono   : [file: 'jetbrains', max: [regular: 48, medium: 64, semibold: 64]],
+    ]
+    inputs.property 'families', families.toString()
+    outputs.dir outDir
+    doLast {
+        def root = outDir.get().dir('assets/phase-core/font/ui').asFile
+        root.deleteDir()
+        families.each { family, spec ->
+            def dir = new File(root, family)
+            dir.mkdirs()
+            spec.max.each { weight, max ->
+                (6..max).each { px ->
+                    boolean shipped = px <= 24 || (px <= 48 ? px % 2 == 0 : px % 4 == 0)
+                    if (!shipped) {
+                        return
+                    }
+                    def file = "phase-core:${spec.file}/${spec.file}-${weight}.ttf"
+                    def provider = [type: 'ttf', file: file, size: px as double, oversample: 1.0d, shift: [0.0d, 0.0d]]
+                    new File(dir, "${weight}_${px}.json").text = groovy.json.JsonOutput.toJson([providers: [provider]])
+                }
+            }
+        }
+    }
+}
+
+sourceSets.main.resources.srcDir(generateFontDefinitions)
+
+processResources {
+    // the v0.3 Inter files stay in the sources for reference; the UI is set in Onest, Unbounded and JetBrains Mono
+    exclude 'assets/phase-core/font/inter/**'
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 21
+    it.options.encoding = 'UTF-8'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+test {
+    useJUnitPlatform()
+}

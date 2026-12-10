@@ -1,0 +1,828 @@
+// Адаптер предпросмотра для `npm run dev` в обычном браузере: без окна Tauri бэкенда нет,
+// поэтому здесь — правдоподобные данные в памяти, чтобы проверять вёрстку всех разделов.
+// В собранном приложении этот модуль не используется (см. ./index.ts).
+import defaultSkin from "../../assets/skins/phase-default.png";
+import type {
+  ApiError,
+  Bootstrap,
+  CapeLibrary,
+  CatalogHit,
+  CatalogPage,
+  CatalogQuery,
+  ConfigInfo,
+  ContentKind,
+  ContinueItem,
+  CoreModStatus,
+  CrashInfo,
+  EventMap,
+  FriendList,
+  GameState,
+  InstalledItem,
+  InstallStage,
+  LanStatus,
+  Mascot,
+  Profile,
+  ProfileLog,
+  ProfileSounds,
+  ProfilesState,
+  QuickPlay,
+  ScreenshotInfo,
+  Settings,
+  SkinLibrary,
+  SoundKind,
+  UpdateItem,
+  WorldInfo,
+} from "./types";
+
+// Параметры предпросмотра: ?onboarding=1 — первый запуск без ников, ?crash=1 — прошлый запуск упал,
+// ?backdrop=moon — фон-луна, ?theme=light, ?accent=ice, ?noworlds=1 — профиль без миров,
+// ?noconfigs=1 — без конфигов, ?nofriends=1 — без друзей.
+const params = new URLSearchParams(typeof location === "undefined" ? "" : location.search);
+
+const listeners = new Map<string, Set<(p: unknown) => void>>();
+
+function emit<E extends keyof EventMap>(event: E, payload: EventMap[E]) {
+  listeners.get(event)?.forEach((cb) => cb(payload));
+}
+
+export async function mockListen<E extends keyof EventMap>(event: E, cb: (p: EventMap[E]) => void) {
+  if (!listeners.has(event)) listeners.set(event, new Set());
+  const set = listeners.get(event)!;
+  set.add(cb as (p: unknown) => void);
+  return () => set.delete(cb as (p: unknown) => void);
+}
+
+const now = Date.now();
+const fail = (code: ApiError["code"], message = ""): never => {
+  throw { code, message } satisfies ApiError;
+};
+const NICK = /^[A-Za-z0-9_]{3,16}$/;
+
+function uuidFor(nick: string) {
+  let h = 0;
+  for (const c of nick) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const hex = (h.toString(16) + "0".repeat(32)).slice(0, 32);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-3${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+const settings: Settings = {
+  language: params.get("lang") === "en" ? "en" : "ru",
+  accounts: params.has("onboarding")
+    ? []
+    : [
+        { nick: "Phase_Player", uuid: uuidFor("Phase_Player"), addedAt: now - 86_400_000 * 9 },
+        { nick: "MoonWalker", uuid: uuidFor("MoonWalker"), addedAt: now - 86_400_000 * 2 },
+      ],
+  activeAccount: params.has("onboarding") ? null : "Phase_Player",
+  ramMb: 4096,
+  gc: "g1",
+  extraJvmArgs: "",
+  window: { width: 1280, height: 720, fullscreen: false },
+  minimizeOnLaunch: true,
+  ramReviewed: true,
+  theme: params.get("theme") === "light" ? "light" : "dark",
+  accent: (["sun", "ice", "mint", "coral", "bone"].find((a) => a === params.get("accent")) ?? "sun") as Settings["accent"],
+  backdrop: params.get("backdrop") === "moon" ? "moon" : "screenshots",
+};
+
+const mkProfile = (id: string, name: string, hue: number, extra: Partial<Profile> = {}): Profile => ({
+  id,
+  name,
+  mcVersion: "1.21.1",
+  loader: "fabric",
+  loaderVersion: "0.16.14",
+  fpsPreset: "balanced",
+  companion: false,
+  createdAt: now - 86_400_000 * 12,
+  lastPlayedAt: now - 3_600_000 * 20,
+  playtimeSec: 3600 * 14 + 1260,
+  gameDir: `C:\\Users\\player\\AppData\\Roaming\\app.phasecore.launcher\\${id === "default" ? "game" : `profiles\\${id}`}`,
+  hue,
+  core: true,
+  ramMb: null,
+  pack: null,
+  ...extra,
+});
+
+const profiles: ProfilesState = {
+  profiles: [
+    mkProfile("default", "Основной", 226),
+    mkProfile("pvp-1", "PvP", 350, { fpsPreset: "max", playtimeSec: 3600 * 3, lastPlayedAt: now - 86_400_000 * 3, ramMb: 3072 }),
+    mkProfile("shaders-2", "Красивый мир", 268, { fpsPreset: "shaders", playtimeSec: 0, lastPlayedAt: null }),
+    mkProfile("vanilla-plus", "Ванила+", 160, { core: false, playtimeSec: 3600 * 6, lastPlayedAt: now - 86_400_000 * 6 }),
+  ],
+  activeId: "default",
+};
+
+const skins: SkinLibrary = {
+  skins: [{ id: "phase-default", name: "Phase", source: "builtin", nick: null, slim: false, addedAt: now - 86_400_000 * 12 }],
+  activeId: "phase-default",
+  mascot: "none",
+};
+
+const capes: CapeLibrary = {
+  capes: [
+    { id: "new-moon", name: "Новолуние", kind: "builtin", addedAt: 0 },
+    { id: "crescent", name: "Полумесяц", kind: "builtin", addedAt: 0 },
+    { id: "full-moon", name: "Полнолуние", kind: "builtin", addedAt: 0 },
+    { id: "eclipse", name: "Затмение", kind: "builtin", addedAt: 0 },
+  ],
+  activeId: "crescent",
+};
+
+let game: GameState = {
+  phase: "idle",
+  profileId: null,
+  pid: null,
+  startedAt: null,
+  lastExitCode: params.has("crash") ? 1 : null,
+  lastCrashed: params.has("crash"),
+  lastProfileId: params.has("crash") ? "default" : null,
+};
+
+// ---------------------------------------------------------------- миры, серверы, скриншоты
+const H = 3_600_000;
+const D = 24 * H;
+const WORLDS: Record<string, WorldInfo[]> = {
+  default: params.has("noworlds")
+    ? []
+    : [
+        { folder: "Birch Grove", name: "Берёзовая роща", lastPlayed: now - 2 * H, gameMode: 0, hardcore: false, day: 148, version: "1.21.1", icon: null },
+        { folder: "Rocky Shore", name: "Скалистый берег", lastPlayed: now - 26 * H, gameMode: 1, hardcore: false, day: 12, version: "1.21.1", icon: null },
+        { folder: "Hardcore Test", name: "Последний шанс", lastPlayed: now - 9 * D, gameMode: 0, hardcore: true, day: 31, version: "1.21.1", icon: null },
+      ],
+  "pvp-1": [{ folder: "Arena", name: "Тренировочная арена", lastPlayed: now - 3 * D, gameMode: 2, hardcore: false, day: 4, version: "1.21.1", icon: null }],
+};
+const SERVERS: Record<string, { name: string; address: string; lastJoinedAt: number | null }[]> = {
+  default: params.has("noworlds") ? [] : [{ name: "Сервер друга", address: "192.168.1.24:25565", lastJoinedAt: now - 3 * D }, { name: "Домашний", address: "home.lan", lastJoinedAt: null }],
+};
+const SHOTS: Record<string, ScreenshotInfo[]> = {
+  default: [0, 1, 2].map((i) => ({ profileId: "default", file: `2026-11-${28 - i}_19.4${i}.12.png`, takenAt: now - (i * 2 + 1) * D, width: 1920, height: 1080, sizeBytes: 2_400_000 })),
+  "pvp-1": [{ profileId: "pvp-1", file: "2026-11-20_21.02.40.png", takenAt: now - 13 * D, width: 1920, height: 1080, sizeBytes: 2_100_000 }],
+  "shaders-2": [{ profileId: "shaders-2", file: "2026-11-18_22.15.03.png", takenAt: now - 15 * D, width: 2560, height: 1440, sizeBytes: 4_800_000 }],
+};
+
+function continueOf(id: string): ContinueItem[] {
+  const worlds = (WORLDS[id] ?? []).map<ContinueItem>((w) => ({
+    kind: "world",
+    target: w.folder,
+    name: w.name,
+    icon: w.icon,
+    lastPlayedAt: w.lastPlayed,
+    gameMode: w.gameMode,
+    hardcore: w.hardcore,
+    day: w.day,
+    version: w.version,
+    address: null,
+  }));
+  const servers = (SERVERS[id] ?? []).map<ContinueItem>((sv) => ({
+    kind: "server",
+    target: sv.address,
+    name: sv.name,
+    icon: null,
+    lastPlayedAt: sv.lastJoinedAt,
+    gameMode: null,
+    hardcore: null,
+    day: null,
+    version: null,
+    address: sv.address,
+  }));
+  return [...worlds, ...servers].sort((a, b) => (b.lastPlayedAt ?? -1) - (a.lastPlayedAt ?? -1));
+}
+
+/** Картинка-«скриншот» для предпросмотра: блочный пейзаж, детерминированный по имени файла. */
+function paintShot(file: string, maxWidth: number | null): string {
+  let seed = 0;
+  for (const c of file) seed = (seed * 33 + c.charCodeAt(0)) >>> 0;
+  const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const w = Math.min(maxWidth ?? 1600, 1600);
+  const h = Math.round((w * 9) / 16);
+  const cv = document.createElement("canvas");
+  cv.width = w;
+  cv.height = h;
+  const g = cv.getContext("2d")!;
+  const dusk = rand() > 0.5;
+  const sky = g.createLinearGradient(0, 0, 0, h * 0.7);
+  sky.addColorStop(0, dusk ? "#2b3550" : "#6f9fd8");
+  sky.addColorStop(1, dusk ? "#e8a066" : "#cfe4f5");
+  g.fillStyle = sky;
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = dusk ? "#ffd59a" : "#fff7d6";
+  const sx = w * (0.55 + rand() * 0.3);
+  g.fillRect(sx, h * 0.16, w * 0.05, w * 0.05);
+  const px = Math.max(8, Math.round(w / 80));
+  const layers: [string, number, number][] = [
+    [dusk ? "#5b5f73" : "#7d93a8", 0.42, 0.14],
+    [dusk ? "#3c4a3a" : "#4f7a3d", 0.56, 0.12],
+    [dusk ? "#2a3326" : "#3d6330", 0.7, 0.1],
+  ];
+  for (const [col, base, amp] of layers) {
+    g.fillStyle = col;
+    let y = h * base;
+    for (let x = 0; x < w; x += px) {
+      y += (rand() - 0.5) * px * 1.6;
+      y = Math.min(h * (base + amp), Math.max(h * (base - amp), y));
+      g.fillRect(x, Math.round(y / px) * px, px, h);
+    }
+  }
+  g.fillStyle = dusk ? "#1f3550" : "#3f76b8";
+  g.fillRect(0, h * 0.84, w, h * 0.16);
+  for (let i = 0; i < 14; i++) {
+    const x = Math.round((rand() * w) / px) * px;
+    const y = Math.round((h * (0.55 + rand() * 0.2)) / px) * px;
+    g.fillStyle = "#5a3d24";
+    g.fillRect(x + px, y, px, px * 3);
+    g.fillStyle = dusk ? "#2f4a26" : "#2f6b28";
+    g.fillRect(x - px, y - px * 3, px * 5, px * 3);
+  }
+  return cv.toDataURL("image/jpeg", 0.86);
+}
+
+const UPDATES: Record<string, UpdateItem[]> = {
+  default: [
+    { file: "appleskin-fabric-mc1.21-3.0.6.jar", projectId: "EsAfCjCV", name: "AppleSkin", iconUrl: null, currentVersion: "3.0.6", newVersion: "3.0.7", versionId: "v-apple" },
+    { file: "xaeros-minimap-25.2.jar.disabled", projectId: "1bokaNcj", name: "Xaero's Minimap", iconUrl: null, currentVersion: "25.2", newVersion: "25.2.6", versionId: "v-xaero" },
+  ],
+};
+const logs: string[] = [];
+
+const CORE: [string, string, string | null][] = [
+  ["fabric-api", "Fabric API", "0.116.6+1.21.1"],
+  ["sodium", "Sodium", "0.6.13+mc1.21.1"],
+  ["sodium-extra", "Sodium Extra", "0.6.0+mc1.21.1"],
+  ["reeses-sodium-options", "Reese's Sodium Options", "1.8.3+mc1.21.4"],
+  ["lithium", "Lithium", "0.15.1+mc1.21.1"],
+  ["immediatelyfast", "ImmediatelyFast", "1.6.5+1.21.1-fabric"],
+  ["ferrite-core", "FerriteCore", "7.0.2-hotfix"],
+  ["entityculling", "Entity Culling", "1.8.2"],
+  ["moreculling", "More Culling", "1.0.5"],
+  ["modernfix", "ModernFix", "5.24.3+mc1.21.1"],
+  ["dynamic-fps", "Dynamic FPS", "3.9.4"],
+  ["fastquit", "FastQuit", "3.0.0+1.21"],
+];
+
+function coreFor(p: Profile): CoreModStatus[] {
+  const list: CoreModStatus[] = CORE.map(([slug, name, version]) => ({
+    slug,
+    name,
+    state: p.lastPlayedAt ? "installed" : "missing",
+    version: p.lastPlayedAt ? version : null,
+    presetOnly: null,
+  }));
+  list.push({
+    slug: "iris",
+    name: "Iris Shaders",
+    state: p.fpsPreset === "shaders" ? (p.lastPlayedAt ? "installed" : "missing") : "disabled",
+    version: p.fpsPreset === "shaders" && p.lastPlayedAt ? "1.8.8+1.21.1-fabric" : null,
+    presetOnly: "shaders",
+  });
+  return list;
+}
+
+const content: Record<string, Record<ContentKind, InstalledItem[]>> = {};
+function contentOf(pid: string) {
+  if (!content[pid]) {
+    const p = profiles.profiles.find((x) => x.id === pid)!;
+    const mods: InstalledItem[] = coreFor(p)
+      .filter((c) => c.state === "installed")
+      .map((c) => ({
+        fileName: `${c.slug}-${c.version}.jar`,
+        name: c.name,
+        version: c.version,
+        enabled: true,
+        managed: true,
+        projectId: c.slug,
+        iconUrl: null,
+        sizeBytes: 180_000 + c.slug.length * 41_000,
+      }));
+    if (pid === "default") {
+      mods.push(
+        { fileName: "phase-core-0.4.0.jar", name: "Phase Core", version: "0.4.0", enabled: true, managed: true, projectId: null, iconUrl: null, sizeBytes: 412_000 },
+        { fileName: "appleskin-fabric-mc1.21-3.0.6.jar", name: "AppleSkin", version: "3.0.6", enabled: true, managed: false, projectId: "EsAfCjCV", iconUrl: null, sizeBytes: 96_000 },
+        { fileName: "xaeros-minimap-25.2.jar.disabled", name: "Xaero's Minimap", version: "25.2", enabled: false, managed: false, projectId: "1bokaNcj", iconUrl: null, sizeBytes: 2_640_000 },
+      );
+    }
+    content[pid] = {
+      mod: mods,
+      resourcepack:
+        pid === "default"
+          ? [{ fileName: "Stay True 1.21.zip", name: "Stay True 1.21", version: null, enabled: true, managed: false, projectId: null, iconUrl: null, sizeBytes: 4_300_000 }]
+          : [],
+      shader:
+        pid === "shaders-2"
+          ? [{ fileName: "ComplementaryReimagined_r5.4.zip", name: "Complementary Reimagined", version: "r5.4", enabled: true, managed: false, projectId: "HVnmMxH1", iconUrl: null, sizeBytes: 1_200_000 }]
+          : [],
+    };
+  }
+  return content[pid];
+}
+
+// ---------------------------------------------------------------- конфиги, друзья, звуки
+type ConfigObject = Record<string, unknown> & { name: string; modules?: Record<string, { enabled?: boolean }> };
+const MODULE_IDS = ["fps", "coords", "ping", "keystrokes", "armor", "potions", "target_mark", "hitboxes", "hit_particles", "totem_counter", "trails", "jump_circles", "hand_tint", "fog", "sky", "block_outline", "zoom", "freelook", "fullbright", "toggle_sprint", "crosshair"];
+
+function mkConfig(name: string, accent: ConfigInfo["accent"], hudStyle: ConfigInfo["hudStyle"], enabled: number, updatedAt: number): ConfigObject {
+  const modules: Record<string, { enabled: boolean; settings: object }> = {};
+  MODULE_IDS.forEach((m, i) => (modules[m] = { enabled: i < enabled, settings: {} }));
+  return { schema: 1, kind: "phase-config", name, createdAt: updatedAt - 5 * D, updatedAt, accent, hudStyle, modules };
+}
+
+const CONFIGS: Record<string, { id: string; obj: ConfigObject }[]> = {
+  default: params.has("noconfigs")
+    ? []
+    : [
+        { id: "vecher-pvp", obj: mkConfig("Вечер PvP", "ice", "glass", 14, now - 2 * H) },
+        { id: "stroyka", obj: mkConfig("Стройка", "mint", "line", 9, now - 3 * D) },
+        { id: "turnir", obj: mkConfig("Турнир 1.21", "sun", "plate", 18, now - 12 * D) },
+        { id: "minimal", obj: mkConfig("Минимум для FPS", null, null, 3, now - 26 * D) },
+      ],
+  "pvp-1": [{ id: "arena-1v1", obj: mkConfig("Арена 1v1", "coral", "plate", 17, now - 4 * D) }],
+};
+
+function configInfos(pid: string): ConfigInfo[] {
+  return (CONFIGS[pid] ?? [])
+    .map(({ id, obj }) => ({
+      id,
+      name: obj.name,
+      builtIn: false as const,
+      updatedAt: typeof obj.updatedAt === "number" ? obj.updatedAt : null,
+      accent: (["sun", "ice", "mint", "coral", "bone"].includes(obj.accent as string) ? obj.accent : null) as ConfigInfo["accent"],
+      hudStyle: (["plate", "glass", "line"].includes(obj.hudStyle as string) ? obj.hudStyle : null) as ConfigInfo["hudStyle"],
+      enabledModules: Object.values(obj.modules ?? {}).filter((m) => m?.enabled === true).length,
+    }))
+    .sort((a, b) => (b.updatedAt ?? -Infinity) - (a.updatedAt ?? -Infinity));
+}
+
+function configId(pid: string, name: string): string {
+  const base = (name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "config").replace(/^phase(-|$)/, "my-phase$1");
+  const taken = (id: string) => (CONFIGS[pid] ?? []).some((c) => c.id === id);
+  let id = base;
+  for (let n = 2; taken(id); n++) id = `${base.slice(0, 40 - String(n).length - 1)}-${n}`;
+  return id;
+}
+
+const bad = (reason: string) => fail("invalid_input", `${reason}: mock`);
+
+async function importCode(pid: string, code: string): Promise<ConfigInfo[]> {
+  const compact = code.replace(/\s+/g, "");
+  if (!compact) bad("empty");
+  if (compact.length > 16 * 1024) bad("too_long");
+  if (!compact.startsWith("PHASE1:")) bad("prefix");
+  let text = "";
+  try {
+    const b64 = compact.slice(7).replace(/-/g, "+").replace(/_/g, "/");
+    const bytes = Uint8Array.from(atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4)), (c) => c.charCodeAt(0));
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
+    text = await new Response(stream).text();
+  } catch {
+    bad("corrupt");
+  }
+  if (text.length > 256 * 1024) bad("too_big");
+  let obj: unknown;
+  try {
+    obj = JSON.parse(text);
+  } catch {
+    bad("corrupt");
+  }
+  if (!obj || typeof obj !== "object" || Array.isArray(obj) || (obj as ConfigObject).kind !== "phase-config") bad("not_config");
+  const cfg = obj as ConfigObject;
+  if (typeof cfg.name !== "string" || ![...cfg.name.trim()].length || [...cfg.name].length > 40) bad("bad_name");
+  const list = (CONFIGS[pid] ??= []);
+  if (list.length >= 100) bad("limit");
+  list.push({ id: configId(pid, cfg.name), obj: { ...cfg, createdAt: Date.now(), updatedAt: Date.now() } });
+  return configInfos(pid);
+}
+
+async function exportCode(pid: string, id: string): Promise<string> {
+  const c = (CONFIGS[pid] ?? []).find((x) => x.id === id) ?? fail("not_found");
+  const { createdAt: _c, updatedAt: _u, ...rest } = c.obj;
+  const stream = new Blob([JSON.stringify(rest)]).stream().pipeThrough(new CompressionStream("deflate"));
+  const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+  const b64 = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return `PHASE1:${b64}`;
+}
+
+const friends: FriendList = params.has("nofriends")
+  ? { friends: [], updatedAt: 0 }
+  : {
+      friends: [
+        { name: "Alex_Mine", uuid: null },
+        { name: "MoonWalker", uuid: uuidFor("MoonWalker") },
+        { name: "Kira_07", uuid: null },
+        { name: "northwind", uuid: null },
+      ],
+      updatedAt: now - 3 * D,
+    };
+
+const SOUNDS: Record<string, ProfileSounds> = {
+  default: {
+    hit: [
+      { name: "crit-punch.ogg", bytes: 18_400 },
+      { name: "wood knock.ogg", bytes: 9_800 },
+    ],
+    kill: [{ name: "victory-bell.ogg", bytes: 64_200 }],
+  },
+};
+const soundsOf = (pid: string) => (SOUNDS[pid] ??= { hit: [], kill: [] });
+
+const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
+let gameTimer: ReturnType<typeof setInterval> | null = null;
+
+const STAGES: [InstallStage, number][] = [
+  ["java", 1],
+  ["version", 3],
+  ["libraries", 86],
+  ["assets", 3380],
+  ["fabric", 12],
+  ["mods", 14],
+  ["configs", 3],
+  ["skin", 1],
+  ["launch", 1],
+];
+
+async function runGame(profileId: string) {
+  game = { ...game, phase: "preparing", profileId, pid: null, startedAt: null };
+  emit("game://state", game);
+  for (const [stage, total] of STAGES) {
+    const steps = Math.min(total, 8);
+    for (let i = 1; i <= steps; i++) {
+      await delay(stage === "assets" ? 260 : 140);
+      if (game.phase !== "preparing") return;
+      emit("install://progress", {
+        profileId,
+        stage,
+        current: Math.round((total * i) / steps),
+        total,
+        detail: stage === "mods" ? CORE[Math.min(i, CORE.length - 1)][1] : null,
+      });
+    }
+  }
+  game = { ...game, phase: "running", profileId, pid: 18432, startedAt: Date.now(), lastExitCode: null };
+  emit("game://state", game);
+  const lines = [
+    "[main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.14",
+    "[main/INFO]: Loading 15 mods: phase-core 0.4.0, sodium 0.6.13, lithium 0.15.1, …",
+    "[Render thread/INFO]: Setting user: Phase_Player",
+    "[Render thread/INFO]: Backend library: LWJGL version 3.3.3",
+    "[Render thread/WARN]: Missing sound for event: minecraft:item.goat_horn.play",
+    "[Render thread/INFO]: [Phase Core] skin.json: скин Phase, плащ Полумесяц",
+    "[Render thread/INFO]: Reloading ResourceManager: vanilla, fabric, phase-core",
+    "[Render thread/INFO]: Sound engine started",
+  ];
+  let i = 0;
+  gameTimer = setInterval(() => {
+    const line = `[${new Date().toLocaleTimeString("ru-RU")}] ${lines[i % lines.length]}`;
+    logs.push(line);
+    if (logs.length > 2000) logs.shift();
+    emit("game://log", { entries: [{ line, stream: line.includes("WARN") ? "err" : "out", ts: Date.now() }] });
+    i++;
+  }, 700);
+}
+
+function stopGame(code: number | null, crashed: boolean) {
+  if (gameTimer) clearInterval(gameTimer);
+  gameTimer = null;
+  const profileId = game.profileId ?? profiles.activeId;
+  game = { phase: "idle", profileId: null, pid: null, startedAt: null, lastExitCode: code, lastCrashed: crashed, lastProfileId: profileId };
+  emit("game://state", game);
+  emit("game://exit", { profileId, code, crashed });
+}
+
+async function modrinthSearch(q: CatalogQuery, profileId: string): Promise<CatalogPage> {
+  const facets: string[][] =
+    q.kind === "mod"
+      ? [["project_type:mod"], ["categories:fabric"], ["versions:1.21.1"]]
+      : q.kind === "resourcepack"
+        ? [["project_type:resourcepack"], ["versions:1.21.1"]]
+        : q.kind === "modpack"
+          ? [["project_type:modpack"], ["categories:fabric"], ["versions:1.21.1"]]
+          : [["project_type:shader"], ["versions:1.21.1"], ["categories:iris", "categories:optifine"]];
+  if (q.category) facets.push([`categories:${q.category}`]);
+  const params = new URLSearchParams({
+    query: q.query,
+    facets: JSON.stringify(facets),
+    index: q.sort,
+    offset: String(q.offset),
+    limit: String(q.limit),
+  });
+  try {
+    const r = await fetch(`https://api.modrinth.com/v2/search?${params}`);
+    if (!r.ok) fail("network", `HTTP ${r.status}`);
+    const data = await r.json();
+    const installed = new Set(
+      q.kind === "modpack"
+        ? profiles.profiles.map((p) => p.pack?.projectId).filter(Boolean)
+        : contentOf(profileId)[q.kind].map((i) => i.projectId).filter(Boolean),
+    );
+    const hits: CatalogHit[] = data.hits.map((h: Record<string, unknown>) => ({
+      projectId: h.project_id,
+      slug: h.slug,
+      title: h.title,
+      author: h.author,
+      description: h.description,
+      downloads: h.downloads,
+      follows: h.follows,
+      iconUrl: (h.icon_url as string) || null,
+      galleryUrl: (h.featured_gallery as string) || ((h.gallery as string[]) ?? [])[0] || null,
+      categories: (h.display_categories as string[]) ?? [],
+      installed: installed.has(h.project_id as string) || (q.kind === "mod" && CORE.some(([slug]) => slug === h.slug)),
+    }));
+    return { hits, total: data.total_hits, offset: data.offset, limit: data.limit };
+  } catch (e) {
+    if (e && typeof e === "object" && "code" in e) throw e;
+    return fail("network", String(e));
+  }
+}
+
+const newId = (name: string) =>
+  `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "profile"}-${profiles.profiles.length + 1}`;
+const findProfile = (id: string) => profiles.profiles.find((p) => p.id === id) ?? fail("not_found");
+const clone = <T>(v: T): T => structuredClone(v);
+
+const handlers: Record<string, (a: never) => unknown> = {
+  app_bootstrap: () =>
+    ({
+      settings,
+      profiles,
+      skins,
+      capes,
+      system: {
+        appVersion: "0.3.0",
+        os: "windows",
+        arch: "x86_64",
+        totalMemoryMb: 16_384,
+        maxRamMb: 14_336,
+        recommendedRamMb: [4096, 6144],
+        dataDir: "C:\\Users\\player\\AppData\\Roaming\\app.phasecore.launcher",
+        javaVersion: "21.0.7+6",
+      },
+      game,
+    }) satisfies Bootstrap,
+  settings_update: ({ patch }) => {
+    Object.assign(settings, patch);
+    return settings;
+  },
+  account_add: ({ nick }: { nick: string }) => {
+    if (!NICK.test(nick)) fail("invalid_nick");
+    if (settings.accounts.some((a) => a.nick.toLowerCase() === nick.toLowerCase())) fail("invalid_input", "duplicate");
+    settings.accounts.push({ nick, uuid: uuidFor(nick), addedAt: Date.now() });
+    settings.activeAccount ??= nick;
+    return settings;
+  },
+  account_remove: ({ nick }: { nick: string }) => {
+    settings.accounts = settings.accounts.filter((a) => a.nick !== nick);
+    if (settings.activeAccount === nick) settings.activeAccount = settings.accounts[0]?.nick ?? null;
+    return settings;
+  },
+  account_set_active: ({ nick }: { nick: string }) => {
+    settings.activeAccount = nick;
+    return settings;
+  },
+  profiles_list: () => profiles,
+  profile_create: ({ name, base }: { name: string; base?: "phase" | "fabric" }) => {
+    const id = newId(name);
+    profiles.profiles.push(
+      mkProfile(id, name, Math.floor(Math.random() * 360), { lastPlayedAt: null, playtimeSec: 0, createdAt: Date.now(), core: base !== "fabric" }),
+    );
+    profiles.activeId = id;
+    return profiles;
+  },
+  profile_set_core: ({ id, enabled }: { id: string; enabled: boolean }) => {
+    findProfile(id).core = enabled;
+    return profiles;
+  },
+  profile_set_ram: ({ id, ramMb }: { id: string; ramMb: number | null }) => {
+    findProfile(id).ramMb = ramMb === null ? null : Math.min(14_336, Math.max(2048, Math.round(ramMb / 512) * 512));
+    return profiles;
+  },
+  profile_latest_log: ({ id }: { id: string }) => {
+    const p = findProfile(id);
+    if (!p.lastPlayedAt) return { lines: [], modifiedAt: null } satisfies ProfileLog;
+    return {
+      lines: [
+        "[12:04:11] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.14",
+        "[12:04:12] [main/INFO]: Loading 15 mods: phase-core 0.4.0, sodium 0.6.13, lithium 0.15.1, …",
+        "[12:04:15] [Render thread/INFO]: Setting user: Phase_Player",
+        "[12:04:16] [Render thread/WARN]: Missing sound for event: minecraft:item.goat_horn.play",
+        "[12:04:18] [Render thread/INFO]: [Phase Core] skin.json: скин Phase, плащ Полумесяц",
+        "[12:31:40] [Render thread/INFO]: Stopping!",
+      ],
+      modifiedAt: p.lastPlayedAt,
+    } satisfies ProfileLog;
+  },
+  profile_rename: ({ id, name }: { id: string; name: string }) => {
+    findProfile(id).name = name;
+    return profiles;
+  },
+  profile_duplicate: ({ id, name }: { id: string; name: string }) => {
+    const src = findProfile(id);
+    const nid = `${id}-copy-${profiles.profiles.length + 1}`;
+    profiles.profiles.push({ ...clone(src), id: nid, name, createdAt: Date.now(), lastPlayedAt: null, playtimeSec: 0 });
+    return profiles;
+  },
+  profile_delete: ({ id }: { id: string }) => {
+    if (profiles.profiles.length <= 1) fail("last_profile");
+    if (game.profileId === id && game.phase !== "idle") fail("game_running");
+    profiles.profiles = profiles.profiles.filter((p) => p.id !== id);
+    if (profiles.activeId === id) profiles.activeId = profiles.profiles[0].id;
+    return profiles;
+  },
+  profile_set_active: ({ id }: { id: string }) => {
+    findProfile(id);
+    profiles.activeId = id;
+    return profiles;
+  },
+  profile_set_preset: ({ id, preset }: { id: string; preset: Profile["fpsPreset"] }) => {
+    findProfile(id).fpsPreset = preset;
+    return profiles;
+  },
+  profile_set_companion: ({ id, enabled }: { id: string; enabled: boolean }) => {
+    findProfile(id).companion = enabled;
+    return profiles;
+  },
+  profile_overview: ({ id }: { id: string }) => {
+    const p = findProfile(id);
+    const c = contentOf(id);
+    return { profileId: id, mods: c.mod.length, resourcepacks: c.resourcepack.length, shaders: c.shader.length, ramMb: p.ramMb ?? settings.ramMb, sizeBytes: 418_000_000, core: coreFor(p) };
+  },
+  open_folder: () => undefined,
+  profile_configs: ({ profileId }: { profileId: string }) => configInfos(profileId),
+  config_copy: ({ fromProfileId, id, toProfileId }: { fromProfileId: string; id: string; toProfileId: string }) => {
+    const src = (CONFIGS[fromProfileId] ?? []).find((c) => c.id === id) ?? fail("not_found");
+    const list = (CONFIGS[toProfileId] ??= []);
+    if (list.length >= 100) bad("limit");
+    list.push({ id: configId(toProfileId, src.id), obj: clone(src.obj) });
+    return configInfos(toProfileId);
+  },
+  config_delete: ({ profileId, id }: { profileId: string; id: string }) => {
+    CONFIGS[profileId] = (CONFIGS[profileId] ?? []).filter((c) => c.id !== id);
+    return configInfos(profileId);
+  },
+  friends_get: () => friends,
+  friends_add: ({ name }: { name: string }) => {
+    const n = name.trim();
+    if (!NICK.test(n)) fail("invalid_nick");
+    if (friends.friends.some((f) => f.name.toLowerCase() === n.toLowerCase())) return friends;
+    if (friends.friends.length >= 200) bad("limit");
+    friends.friends.push({ name: n, uuid: null });
+    friends.updatedAt = Math.max(Date.now(), friends.updatedAt + 1);
+    return friends;
+  },
+  friends_remove: ({ name }: { name: string }) => {
+    const before = friends.friends.length;
+    friends.friends = friends.friends.filter((f) => f.name.toLowerCase() !== name.trim().toLowerCase());
+    if (friends.friends.length !== before) friends.updatedAt = Math.max(Date.now(), friends.updatedAt + 1);
+    return friends;
+  },
+  profile_sounds: ({ profileId }: { profileId: string }) => soundsOf(profileId),
+  sound_add: ({ profileId }: { profileId: string; kind: SoundKind; path: string }) => soundsOf(profileId),
+  sound_remove: ({ profileId, kind, name }: { profileId: string; kind: SoundKind; name: string }) => {
+    const s = soundsOf(profileId);
+    s[kind] = s[kind].filter((f) => f.name !== name);
+    return s;
+  },
+  profile_worlds: ({ profileId }: { profileId: string }) => WORLDS[profileId] ?? [],
+  profile_servers: ({ profileId }: { profileId: string }) =>
+    (SERVERS[profileId] ?? []).map((sv) => ({ ...sv, icon: null, quickPlay: true })),
+  continue_list: ({ profileId }: { profileId: string }) => continueOf(profileId),
+  profile_screenshots: ({ profileId, limit }: { profileId: string; limit: number }) => (SHOTS[profileId] ?? []).slice(0, limit),
+  // В предпросмотре число снимков можно ограничить: localStorage `phase.mock.shots` = 0, 1, 2…
+  backdrop_screenshots: ({ limit }: { limit: number }) =>
+    Object.values(SHOTS)
+      .flat()
+      .sort((a, b) => b.takenAt - a.takenAt)
+      .slice(0, Math.min(limit, Number(localStorage.getItem("phase.mock.shots") ?? limit))),
+  screenshot_image: ({ file, maxWidth }: { profileId: string; file: string; maxWidth: number | null }) => paintShot(file, maxWidth),
+  profile_crash: ({ profileId }: { profileId: string }) => {
+    if (!game.lastCrashed || game.lastProfileId !== profileId) return null;
+    const mod = contentOf(profileId).mod.find((m) => m.name === "Xaero's Minimap" || m.name === "AppleSkin");
+    return {
+      profileId,
+      reportFile: "crash-2026-12-02_21.14.07-client.txt",
+      reportPath: null,
+      createdAt: now - 40 * 60_000,
+      description: "Unexpected error",
+      suspects: mod ? [{ id: "appleskin", name: mod.name, file: mod.fileName, enabled: mod.enabled }] : [],
+      requirement: "Mod 'AppleSkin' (appleskin) 3.0.6 requires version 0.116.7 or later of fabric-api",
+    } satisfies CrashInfo;
+  },
+  content_update: ({ profileId, file }: { profileId: string; file: string }) => {
+    const list = UPDATES[profileId] ?? [];
+    const u = list.find((x) => x.file === file) ?? fail("not_found");
+    UPDATES[profileId] = list.filter((x) => x !== u);
+    const item = contentOf(profileId).mod.find((m) => m.fileName === file);
+    if (item) {
+      item.version = u.newVersion;
+      item.fileName = file.replace(u.currentVersion ?? "", u.newVersion);
+    }
+    return contentOf(profileId).mod;
+  },
+  skin_set_mascot: ({ mascot }: { mascot: Mascot }) => {
+    skins.mascot = mascot;
+    return skins;
+  },
+  content_list: ({ profileId, kind }: { profileId: string; kind: ContentKind }) => contentOf(profileId)[kind],
+  content_set_enabled: ({ profileId, kind, fileName, enabled }: { profileId: string; kind: ContentKind; fileName: string; enabled: boolean }) => {
+    const list = contentOf(profileId)[kind];
+    const item = list.find((i) => i.fileName === fileName) ?? fail("not_found");
+    item.enabled = enabled;
+    item.fileName = enabled ? item.fileName.replace(/\.disabled$/, "") : `${item.fileName}.disabled`;
+    return list;
+  },
+  content_delete: ({ profileId, kind, fileName }: { profileId: string; kind: ContentKind; fileName: string }) => {
+    const c = contentOf(profileId);
+    c[kind] = c[kind].filter((i) => i.fileName !== fileName);
+    return c[kind];
+  },
+  core_status: ({ profileId }: { profileId: string }) => coreFor(findProfile(profileId)),
+  skins_list: () => skins,
+  skin_add_nick: ({ nick }: { nick: string }) => {
+    if (!NICK.test(nick)) fail("invalid_nick");
+    const id = `n-${nick.toLowerCase()}`;
+    if (!skins.skins.some((s) => s.id === id)) skins.skins.push({ id, name: nick, source: "mojang", nick, slim: false, addedAt: Date.now() });
+    skins.activeId = id;
+    return skins;
+  },
+  skin_import: () => skins,
+  skin_set_active: ({ id }: { id: string }) => {
+    skins.activeId = id;
+    return skins;
+  },
+  skin_set_model: ({ id, slim }: { id: string; slim: boolean }) => {
+    const s = skins.skins.find((x) => x.id === id) ?? fail("not_found");
+    s.slim = slim;
+    return skins;
+  },
+  skin_rename: ({ id, name }: { id: string; name: string }) => {
+    (skins.skins.find((x) => x.id === id) ?? fail("not_found")).name = name;
+    return skins;
+  },
+  skin_delete: ({ id }: { id: string }) => {
+    skins.skins = skins.skins.filter((s) => s.id !== id || s.source === "builtin");
+    if (skins.activeId === id) skins.activeId = "phase-default";
+    return skins;
+  },
+  skin_texture: () => defaultSkin,
+  capes_list: () => capes,
+  cape_import: () => capes,
+  cape_set_active: ({ id }: { id: string | null }) => {
+    capes.activeId = id;
+    return capes;
+  },
+  cape_delete: ({ id }: { id: string }) => {
+    capes.capes = capes.capes.filter((c) => c.id !== id || c.kind === "builtin");
+    if (capes.activeId === id) capes.activeId = null;
+    return capes;
+  },
+  cape_texture: () => "",
+  system_info: () => handlers.app_bootstrap({} as never) && (handlers.app_bootstrap({} as never) as Bootstrap).system,
+  cache_info: () => ({ bytes: 46_700_000 }),
+  cache_clear: () => ({ bytes: 0 }),
+  game_play: ({ profileId, quick }: { profileId: string; quick: QuickPlay | null }) => {
+    if (game.phase !== "idle") fail("busy");
+    if (quick?.kind === "world" && !(WORLDS[profileId] ?? []).some((w) => w.folder === quick.target)) fail("not_found");
+    void runGame(profileId);
+    return undefined;
+  },
+  game_stop: () => {
+    stopGame(0, false);
+    return undefined;
+  },
+  game_state: () => game,
+  game_logs: () => logs,
+  lan_status: () =>
+    ({
+      installed: true,
+      running: false,
+      version: "1.0.4",
+      exePath: "C:\\Users\\player\\AppData\\Local\\Programs\\Phase\\Phase.exe",
+      companion: { available: true, version: "0.3.1", fileName: "phase-companion-fabric-1.21.1-0.3.1.jar", error: null },
+      checkedAt: Date.now(),
+    }) satisfies LanStatus,
+  lan_launch: () => ({ ...(handlers.lan_status({} as never) as LanStatus), running: true }),
+  lan_open_site: () => window.open("https://phase.yeskendir.com", "_blank", "noopener"),
+};
+
+export async function mockInvoke<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
+  await delay(cmd === "catalog_search" ? 0 : 90);
+  if (cmd === "catalog_search") return clone(await modrinthSearch(args.query as CatalogQuery, args.profileId as string)) as T;
+  if (cmd === "config_import_code") return clone(await importCode(args.profileId as string, args.code as string)) as T;
+  if (cmd === "config_export_code") return (await exportCode(args.profileId as string, args.id as string)) as T;
+  if (cmd === "content_updates") {
+    await delay(900);
+    return clone(UPDATES[args.profileId as string] ?? []) as T;
+  }
+  if (cmd === "catalog_install") {
+    const { profileId, projectId, kind } = args as { profileId: string; projectId: string; kind: ContentKind };
+    for (let i = 1; i <= 5; i++) {
+      await delay(180);
+      emit("content://progress", { profileId, projectId, stage: i < 5 ? "download" : "done", current: i, total: 5, message: null });
+    }
+    const list = contentOf(profileId)[kind];
+    list.push({ fileName: `${projectId}.jar`, name: projectId, version: "latest", enabled: true, managed: false, projectId, iconUrl: null, sizeBytes: 250_000 });
+    return clone(list) as T;
+  }
+  const h = handlers[cmd];
+  if (!h) return fail("unknown", `mock: ${cmd}`);
+  return clone(h(args as never)) as T;
+}

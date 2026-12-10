@@ -1,0 +1,535 @@
+//! Настройки лаунчера: `<appData>/settings.json`, валидация патчей, миграция с v0.1.
+
+use crate::error::{ApiError, ApiResult};
+use crate::net;
+use anyhow::Result;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::path::Path;
+
+pub const DEFAULT_RAM_MB: u32 = 4096;
+pub const MIN_RAM_MB: u32 = 2048;
+pub const RAM_STEP: u32 = 512;
+pub const MAX_EXTRA_JVM_LEN: usize = 1000;
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    #[default]
+    Ru,
+    En,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum GcMode {
+    #[default]
+    G1,
+    Zgc,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Theme {
+    #[default]
+    Dark,
+    Light,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Accent {
+    #[default]
+    Sun,
+    Ice,
+    Mint,
+    Coral,
+    Bone,
+}
+
+/// Фон лаунчера: свои скриншоты или арт с луной.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Backdrop {
+    #[default]
+    Screenshots,
+    Moon,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Account {
+    pub nick: String,
+    pub uuid: String,
+    pub added_at: i64,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct WindowSettings {
+    pub width: u32,
+    pub height: u32,
+    pub fullscreen: bool,
+}
+
+impl Default for WindowSettings {
+    fn default() -> Self {
+        Self {
+            width: 1280,
+            height: 720,
+            fullscreen: false,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Settings {
+    pub language: Language,
+    pub accounts: Vec<Account>,
+    pub active_account: Option<String>,
+    pub ram_mb: u32,
+    pub gc: GcMode,
+    pub extra_jvm_args: String,
+    pub window: WindowSettings,
+    pub minimize_on_launch: bool,
+    /// Память уже приведена к безопасному значению по умолчанию или выбрана пользователем.
+    pub ram_reviewed: bool,
+    pub theme: Theme,
+    pub accent: Accent,
+    pub backdrop: Backdrop,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            language: Language::Ru,
+            accounts: Vec::new(),
+            active_account: None,
+            ram_mb: DEFAULT_RAM_MB,
+            gc: GcMode::G1,
+            extra_jvm_args: String::new(),
+            window: WindowSettings::default(),
+            minimize_on_launch: true,
+            ram_reviewed: false,
+            theme: Theme::Dark,
+            accent: Accent::Sun,
+            backdrop: Backdrop::Screenshots,
+        }
+    }
+}
+
+#[derive(Deserialize, Debug, Clone, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingsPatch {
+    pub language: Option<Language>,
+    pub ram_mb: Option<u32>,
+    pub gc: Option<GcMode>,
+    pub extra_jvm_args: Option<String>,
+    pub window: Option<WindowSettings>,
+    pub minimize_on_launch: Option<bool>,
+    pub theme: Option<Theme>,
+    pub accent: Option<Accent>,
+    pub backdrop: Option<Backdrop>,
+}
+
+/// Скин из настроек v0.1, который нужно перенести в библиотеку.
+#[derive(Debug, Clone, PartialEq)]
+pub enum LegacySkin {
+    Mojang { nick: String, slim: bool },
+    File { path: String, slim: bool },
+}
+
+pub fn valid_nick(nick: &str) -> bool {
+    (3..=16).contains(&nick.len())
+        && nick.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// `min(total − 2048, 16384)`, шаг 512, не меньше 2048; при `total = 0` — 8192.
+pub fn max_ram_mb(total_mb: u64) -> u32 {
+    if total_mb == 0 {
+        return 8192;
+    }
+    let v = total_mb.saturating_sub(2048).min(16384) as u32;
+    (v / RAM_STEP * RAM_STEP).max(MIN_RAM_MB)
+}
+
+/// Память по умолчанию: 4 ГБ на ПК до 12 ГБ, иначе 6 ГБ — не больше.
+/// Больший хип у G1 даёт длинные паузы сборки мусора и микрофризы.
+pub fn safe_default_ram(total_mb: u64, max_ram: u32) -> u32 {
+    let ram = if total_mb == 0 || total_mb <= 12288 { DEFAULT_RAM_MB } else { 6144 };
+    normalize_ram(ram, max_ram)
+}
+
+/// Округление к шагу 512 в `[2048, max_ram]`.
+pub fn normalize_ram(ram: u32, max_ram: u32) -> u32 {
+    let rounded = (ram.saturating_add(RAM_STEP / 2)) / RAM_STEP * RAM_STEP;
+    rounded.clamp(MIN_RAM_MB, max_ram.max(MIN_RAM_MB))
+}
+
+pub fn validate_extra_jvm(s: &str) -> ApiResult<()> {
+    if s.chars().count() > MAX_EXTRA_JVM_LEN {
+        return Err(ApiError::invalid_input("Слишком длинные аргументы JVM"));
+    }
+    if s.contains(['\n', '\r']) {
+        return Err(ApiError::invalid_input("Аргументы JVM — одна строка"));
+    }
+    if s.chars().any(|c| c.is_control() && c != '\t') {
+        return Err(ApiError::invalid_input("Недопустимые символы в аргументах JVM"));
+    }
+    for tok in s.split_whitespace() {
+        let low = tok.to_ascii_lowercase();
+        if low.starts_with("-xmx") || low.starts_with("-xms") {
+            return Err(ApiError::invalid_input(
+                "Объём памяти задаётся ползунком, -Xmx и -Xms не нужны",
+            ));
+        }
+    }
+    Ok(())
+}
+
+pub fn validate_window(w: &WindowSettings) -> ApiResult<()> {
+    if !(640..=7680).contains(&w.width) || !(480..=4320).contains(&w.height) {
+        return Err(ApiError::invalid_input("Размер окна вне допустимых границ"));
+    }
+    Ok(())
+}
+
+/// Проверяет весь патч и только потом применяет его.
+pub fn apply_patch(s: &mut Settings, patch: SettingsPatch, max_ram: u32) -> ApiResult<()> {
+    if let Some(extra) = &patch.extra_jvm_args {
+        validate_extra_jvm(extra)?;
+    }
+    if let Some(w) = &patch.window {
+        validate_window(w)?;
+    }
+    if let Some(v) = patch.language {
+        s.language = v;
+    }
+    if let Some(v) = patch.ram_mb {
+        s.ram_mb = normalize_ram(v, max_ram);
+        s.ram_reviewed = true;
+    }
+    if let Some(v) = patch.gc {
+        s.gc = v;
+    }
+    if let Some(v) = patch.extra_jvm_args {
+        s.extra_jvm_args = v.trim().to_string();
+    }
+    if let Some(v) = patch.window {
+        s.window = v;
+    }
+    if let Some(v) = patch.minimize_on_launch {
+        s.minimize_on_launch = v;
+    }
+    if let Some(v) = patch.theme {
+        s.theme = v;
+    }
+    if let Some(v) = patch.accent {
+        s.accent = v;
+    }
+    if let Some(v) = patch.backdrop {
+        s.backdrop = v;
+    }
+    Ok(())
+}
+
+/// Приводит загруженные настройки к допустимым значениям.
+pub fn sanitize(s: &mut Settings, max_ram: u32) {
+    s.ram_mb = normalize_ram(s.ram_mb, max_ram);
+    if validate_extra_jvm(&s.extra_jvm_args).is_err() {
+        s.extra_jvm_args.clear();
+    }
+    if validate_window(&s.window).is_err() {
+        s.window = WindowSettings::default();
+    }
+    s.accounts.retain(|a| valid_nick(&a.nick));
+    let active_ok = s
+        .active_account
+        .as_ref()
+        .map(|n| s.accounts.iter().any(|a| &a.nick == n))
+        .unwrap_or(false);
+    if !active_ok {
+        s.active_account = s.accounts.first().map(|a| a.nick.clone());
+    }
+}
+
+/// Разбирает settings.json: формат v0.2 или v0.1 (с миграцией).
+pub fn migrate_value(v: &Value, now_ms: i64) -> (Settings, Option<LegacySkin>) {
+    let Some(obj) = v.as_object() else {
+        return (Settings::default(), None);
+    };
+    if obj.contains_key("accounts") || !(obj.contains_key("nick") || obj.contains_key("skinMode")) {
+        let s = serde_json::from_value::<Settings>(v.clone()).unwrap_or_default();
+        return (s, None);
+    }
+    let mut s = Settings::default();
+    let get_str = |k: &str| obj.get(k).and_then(Value::as_str).unwrap_or("").trim().to_string();
+    let nick = get_str("nick");
+    if valid_nick(&nick) {
+        s.accounts.push(Account {
+            uuid: crate::accounts::offline_uuid(&nick),
+            nick: nick.clone(),
+            added_at: now_ms,
+        });
+        s.active_account = Some(nick.clone());
+    }
+    if let Some(ram) = obj.get("ramMb").and_then(Value::as_u64) {
+        s.ram_mb = ram.min(u32::MAX as u64) as u32;
+    }
+    let slim = obj.get("slim").and_then(Value::as_bool).unwrap_or(false);
+    let legacy = match obj.get("skinMode").and_then(Value::as_str) {
+        Some("file") => {
+            let path = get_str("skinFilePath");
+            (!path.is_empty()).then_some(LegacySkin::File { path, slim })
+        }
+        Some("mojang") | None => {
+            let custom = obj.get("skinNickCustom").and_then(Value::as_bool).unwrap_or(false);
+            let skin_nick = get_str("skinNick");
+            let n = if custom && !skin_nick.is_empty() { skin_nick } else { nick };
+            valid_nick(&n).then_some(LegacySkin::Mojang { nick: n, slim })
+        }
+        _ => None,
+    };
+    (s, legacy)
+}
+
+pub struct Loaded {
+    pub settings: Settings,
+    pub legacy_skin: Option<LegacySkin>,
+    /// Файл был в формате v0.1 и требует перезаписи.
+    pub migrated: bool,
+}
+
+/// `safe_ram` — память по умолчанию для этого ПК (`safe_default_ram`).
+pub fn load(path: &Path, max_ram: u32, safe_ram: u32, now_ms: i64) -> Loaded {
+    let value = std::fs::read_to_string(path)
+        .ok()
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok());
+    let Some(value) = value else {
+        let settings = Settings {
+            ram_mb: safe_ram,
+            ram_reviewed: true,
+            ..Settings::default()
+        };
+        return Loaded {
+            settings,
+            legacy_skin: None,
+            migrated: false,
+        };
+    };
+    let (mut settings, legacy_skin) = migrate_value(&value, now_ms);
+    let mut migrated = value.is_object()
+        && !value.as_object().map(|o| o.contains_key("accounts")).unwrap_or(false)
+        && (value.get("nick").is_some() || value.get("skinMode").is_some());
+    sanitize(&mut settings, max_ram);
+    // Один раз снижаем завышенную память из старых версий; дальше решает пользователь.
+    if !settings.ram_reviewed {
+        settings.ram_mb = settings.ram_mb.min(safe_ram);
+        settings.ram_reviewed = true;
+        migrated = true;
+    }
+    Loaded {
+        settings,
+        legacy_skin,
+        migrated,
+    }
+}
+
+pub fn save(path: &Path, s: &Settings) -> Result<()> {
+    let text = serde_json::to_string_pretty(s)?;
+    net::write_atomic(path, text.as_bytes())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::util::TempDir;
+
+    #[test]
+    fn defaults_match_contract() {
+        let s = Settings::default();
+        assert_eq!(s.language, Language::Ru);
+        assert_eq!(s.ram_mb, 4096);
+        assert_eq!(s.gc, GcMode::G1);
+        assert_eq!(s.window, WindowSettings { width: 1280, height: 720, fullscreen: false });
+        assert!(s.minimize_on_launch);
+        let v = serde_json::to_value(&s).unwrap();
+        assert_eq!(v["activeAccount"], Value::Null);
+        assert_eq!(v["minimizeOnLaunch"], true);
+        assert_eq!(v["extraJvmArgs"], "");
+        let partial: Settings = serde_json::from_str(r#"{"language":"en"}"#).unwrap();
+        assert_eq!(partial.language, Language::En);
+        assert_eq!(partial.ram_mb, 4096);
+    }
+
+    #[test]
+    fn ram_rules() {
+        assert_eq!(max_ram_mb(0), 8192);
+        assert_eq!(max_ram_mb(8192), 6144);
+        assert_eq!(max_ram_mb(65536), 16384);
+        assert_eq!(max_ram_mb(3000), 2048);
+        assert_eq!(max_ram_mb(10000), 7680);
+        assert_eq!(normalize_ram(4000, 8192), 4096);
+        assert_eq!(normalize_ram(100, 8192), 2048);
+        assert_eq!(normalize_ram(99999, 8192), 8192);
+        assert_eq!(normalize_ram(4352, 8192), 4608);
+    }
+
+    #[test]
+    fn look_settings_defaults_and_patch() {
+        let s = Settings::default();
+        assert_eq!((s.theme, s.accent, s.backdrop), (Theme::Dark, Accent::Sun, Backdrop::Screenshots));
+        let v = serde_json::to_value(&s).unwrap();
+        assert_eq!((v["theme"].as_str(), v["accent"].as_str(), v["backdrop"].as_str()), (Some("dark"), Some("sun"), Some("screenshots")));
+        // старый settings.json без новых полей
+        let old: Settings = serde_json::from_str(r#"{"language":"en","ramMb":4096}"#).unwrap();
+        assert_eq!((old.theme, old.accent, old.backdrop), (Theme::Dark, Accent::Sun, Backdrop::Screenshots));
+        let patch: SettingsPatch =
+            serde_json::from_str(r#"{"theme":"light","accent":"coral","backdrop":"moon"}"#).unwrap();
+        let mut s = Settings::default();
+        apply_patch(&mut s, patch, 8192).unwrap();
+        assert_eq!((s.theme, s.accent, s.backdrop), (Theme::Light, Accent::Coral, Backdrop::Moon));
+        for bad in [r#"{"theme":"red"}"#, r#"{"accent":"neon"}"#, r#"{"backdrop":"x"}"#] {
+            assert!(serde_json::from_str::<SettingsPatch>(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn patch_validation() {
+        let mut s = Settings::default();
+        let bad_cases = [
+            SettingsPatch { extra_jvm_args: Some("-Xmx9G".into()), ..Default::default() },
+            SettingsPatch { extra_jvm_args: Some("-XX:+Foo -Xms1G".into()), ..Default::default() },
+            SettingsPatch { extra_jvm_args: Some("a\nb".into()), ..Default::default() },
+            SettingsPatch { extra_jvm_args: Some("x".repeat(1001)), ..Default::default() },
+            SettingsPatch {
+                window: Some(WindowSettings { width: 100, height: 700, fullscreen: false }),
+                ..Default::default()
+            },
+        ];
+        for p in bad_cases {
+            let err = apply_patch(&mut s, p, 8192).unwrap_err();
+            assert_eq!(err.code, crate::error::ErrorCode::InvalidInput);
+        }
+        assert_eq!(s, Settings::default());
+
+        // Неудачный патч не применяется частично.
+        let p = SettingsPatch {
+            ram_mb: Some(6144),
+            extra_jvm_args: Some("-Xmx1G".into()),
+            ..Default::default()
+        };
+        assert!(apply_patch(&mut s, p, 8192).is_err());
+        assert_eq!(s.ram_mb, 4096);
+
+        let ok = SettingsPatch {
+            ram_mb: Some(5000),
+            gc: Some(GcMode::Zgc),
+            extra_jvm_args: Some("  -XX:+UseStringDeduplication ".into()),
+            window: Some(WindowSettings { width: 1920, height: 1080, fullscreen: true }),
+            minimize_on_launch: Some(false),
+            language: Some(Language::En),
+            ..Default::default()
+        };
+        apply_patch(&mut s, ok, 8192).unwrap();
+        assert_eq!(s.ram_mb, 5120);
+        assert_eq!(s.gc, GcMode::Zgc);
+        assert_eq!(s.extra_jvm_args, "-XX:+UseStringDeduplication");
+        assert!(s.window.fullscreen && !s.minimize_on_launch && s.language == Language::En);
+    }
+
+    #[test]
+    fn migrates_v01_with_mojang_skin() {
+        let v: Value = serde_json::from_str(
+            r#"{"nick":"Steve_1","skinMode":"mojang","skinNick":"Notch","skinNickCustom":true,
+                "skinFilePath":"","slim":true,"ramMb":6144}"#,
+        )
+        .unwrap();
+        let (s, skin) = migrate_value(&v, 1000);
+        assert_eq!(s.accounts.len(), 1);
+        assert_eq!(s.accounts[0].nick, "Steve_1");
+        assert_eq!(s.accounts[0].added_at, 1000);
+        assert_eq!(s.accounts[0].uuid, crate::accounts::offline_uuid("Steve_1"));
+        assert_eq!(s.active_account.as_deref(), Some("Steve_1"));
+        assert_eq!(s.ram_mb, 6144);
+        assert_eq!(skin, Some(LegacySkin::Mojang { nick: "Notch".into(), slim: true }));
+    }
+
+    #[test]
+    fn migrates_v01_file_skin_and_ignores_garbage() {
+        let v: Value = serde_json::from_str(
+            r#"{"nick":"Alex","skinMode":"file","skinFilePath":"C:\\s\\me.png","slim":false}"#,
+        )
+        .unwrap();
+        let (_, skin) = migrate_value(&v, 0);
+        assert_eq!(skin, Some(LegacySkin::File { path: "C:\\s\\me.png".into(), slim: false }));
+        let (s, skin) = migrate_value(&serde_json::json!({"nick":"a b"}), 0);
+        assert!(s.accounts.is_empty() && s.active_account.is_none());
+        assert!(skin.is_none());
+        let (s, skin) = migrate_value(&serde_json::json!([1, 2]), 0);
+        assert_eq!(s, Settings::default());
+        assert!(skin.is_none());
+    }
+
+    #[test]
+    fn v02_file_is_not_migrated_and_sanitized() {
+        let dir = TempDir::new("settings");
+        let file = dir.path().join("settings.json");
+        let mut s = Settings::default();
+        s.accounts.push(Account { nick: "Notch".into(), uuid: "u".into(), added_at: 5 });
+        s.active_account = Some("Ghost".into());
+        s.ram_mb = 99999;
+        s.ram_reviewed = true;
+        save(&file, &s).unwrap();
+        let loaded = load(&file, 8192, 4096, 0);
+        assert!(!loaded.migrated);
+        assert_eq!(loaded.settings.ram_mb, 8192);
+        assert_eq!(loaded.settings.active_account.as_deref(), Some("Notch"));
+        assert!(loaded.legacy_skin.is_none());
+        std::fs::write(&file, r#"{"nick":"Steve"}"#).unwrap();
+        let loaded = load(&file, 8192, 4096, 7);
+        assert!(loaded.migrated);
+        assert_eq!(loaded.settings.accounts[0].added_at, 7);
+    }
+
+    #[test]
+    fn safe_ram_default_and_one_time_cap() {
+        assert_eq!(safe_default_ram(0, 8192), 4096);
+        assert_eq!(safe_default_ram(8192, 6144), 4096);
+        assert_eq!(safe_default_ram(16384, 14336), 6144);
+        assert_eq!(safe_default_ram(65536, 16384), 6144);
+        assert_eq!(safe_default_ram(4096, 2048), 2048);
+
+        let dir = TempDir::new("settings-ram");
+        let file = dir.path().join("settings.json");
+        let fresh = load(&file, 14336, 6144, 0);
+        assert_eq!(fresh.settings.ram_mb, 6144);
+        assert!(fresh.settings.ram_reviewed);
+
+        // Старый файл без отметки: 13.5 ГБ снижаются до безопасных 6 ГБ и файл перезаписывается.
+        std::fs::write(&file, r#"{"accounts":[],"ramMb":13824}"#).unwrap();
+        let old = load(&file, 14336, 6144, 0);
+        assert!(old.migrated);
+        assert_eq!(old.settings.ram_mb, 6144);
+        assert!(old.settings.ram_reviewed);
+
+        // Выбор пользователя после отметки не трогаем.
+        let mut s = old.settings;
+        apply_patch(&mut s, SettingsPatch { ram_mb: Some(12288), ..Default::default() }, 14336).unwrap();
+        save(&file, &s).unwrap();
+        let kept = load(&file, 14336, 6144, 0);
+        assert!(!kept.migrated);
+        assert_eq!(kept.settings.ram_mb, 12288);
+    }
+
+    #[test]
+    fn nick_validation() {
+        assert!(valid_nick("Notch"));
+        assert!(valid_nick("a_1"));
+        assert!(!valid_nick("ab"));
+        assert!(!valid_nick("abcdefghijklmnopq"));
+        assert!(!valid_nick("bad nick"));
+        assert!(!valid_nick("ник"));
+    }
+}

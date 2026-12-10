@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="soft" data-ground="sand" data-buttons="solid" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Phase Core: a Minecraft 1.21.1 client with its own launcher</title>
+<meta name="description" content="A free Minecraft 1.21.1 client on Fabric for Windows: the launcher installs Java 21 and the game itself, and in game Right Shift opens the Console with 46 modules for combat, looks and the screen.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Phase Core">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://phase.yeskendir.com/en/">
+<meta property="og:title" content="Phase Core: a Minecraft 1.21.1 client with its own launcher">
+<meta property="og:description" content="The launcher installs Java, Minecraft and Fabric itself, and in game Right Shift opens the Console: combat, looks, HUD and world.">
+<meta property="og:image" content="https://phase.yeskendir.com/share-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0b0d">
+<link rel="canonical" href="https://phase.yeskendir.com/en/">
+<link rel="alternate" hreflang="ru" href="https://phase.yeskendir.com/">
+<link rel="alternate" hreflang="en" href="https://phase.yeskendir.com/en/">
+<link rel="alternate" hreflang="x-default" href="https://phase.yeskendir.com/">
+<meta name="site-kind" content="gaming">
+<meta name="page-type" content="software">
+<link rel="preload" href="/assets/fonts/unbounded-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/onest-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/system.css">
+<link rel="stylesheet" href="/assets/ui/cards.css">
+<link rel="stylesheet" href="/assets/motion/motion.css">
+<link rel="stylesheet" href="/assets/layout/layout.css">
+<link rel="stylesheet" href="/assets/site.css">
+<style>
+:root {
+  /* start.mjs brand with the Regolith colours; the inverse side is the design system's day side */
+  --p-bg: #0b0b0d; --p-surface: #131315; --p-ink: #ede9e1; --p-muted: #a29e96;
+  --p-accent: #f2b65a; --p-accent-ink: #1a1307; --p-action: #f2b65a; --p-action-ink: #1a1307;
+  --p-inv-bg: #f3f0ea; --p-inv-surface: #ffffff; --p-inv-ink: #17150f; --p-inv-muted: #57534b;
+  --p-inv-accent: #9a5f0e; --p-inv-accent-ink: #ffffff; --p-inv-action: #f2b65a; --p-inv-action-ink: #1a1307;
+  /* the type is the project's own (Unbounded, Onest, JetBrains Mono, self-hosted), not the dealt pairing */
+  --font-display: "Unbounded Variable", "Segoe UI", system-ui, sans-serif;
+  --font-text: "Onest Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --display-weight: 500; --display-tracking: -0.02em; --display-tracking-xl: -0.025em;
+}
+</style>
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="/assets/moments/moments.js">
+<link rel="modulepreload" href="/assets/moments/lib.js">
+<link rel="modulepreload" href="/assets/moments/pinned-chapters/moment.js">
+<link rel="modulepreload" href="/assets/moments/counter-rolls/moment.js">
+</head>
+<body>
+<!-- type: software, kind gaming (a game client)
+     deal: hero film (no film here: the frame holds a still from the game and no play control), nav nav-mega,
+           close close-word, footer footer-dark, rhythm dark-band (the launcher on the day side),
+           buttons solid (block re-dealt: the design system's buttons are 12px round),
+           mark: the client's own moon (docs/design-system.md)
+     type: start.mjs brand with the Regolith colours; the faces are the project's Unbounded, Onest and
+           JetBrains Mono (self-hosted), not the dealt pairing
+     moments: pinned-chapters (#world), counter-rolls (#fps); liquid-type re-dealt (an SVG filter, which the
+              design system's motion rule forbids)
+     effect: none -->
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="/en/" aria-label="Phase Core, home"><svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" data-grow d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg><span class="wordmark">Phase <span class="wordmark__b">Core</span></span></a>
+    <nav class="nav__links" aria-label="Sections">
+      <div class="nav__item">
+        <a class="nav__link" href="#client">Game <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-3">
+              <p class="t-label">Combat</p>
+              <a href="#combat">Target mark<span>Four styles over the opponent</span></a>
+              <a href="#combat">Shards and totems<span>Hits and saves at a glance</span></a>
+              <a href="#combat">Friends<span>Their own colour, never a target</span></a>
+            </div>
+            <div class="menu-col span-3">
+              <p class="t-label">Looks and screen</p>
+              <a href="#world">Hat, trails, mascot<span>Your character, lit from the side</span></a>
+              <a href="#hud">HUD and Island<span>Three styles, events on top</span></a>
+              <a href="#client">Console<span>46 modules on Right Shift</span></a>
+            </div>
+            <a class="menu-card span-3 start-10" href="#client">
+              <div class="panel"><img class="frame__img" src="/assets/img/ba-pult-b-en-960.webp" width="960" height="423" alt="The Console over the world: the Character section and the player model" loading="lazy"></div>
+              <span class="t-card">Before and after</span>
+              <span class="t-small muted">Drag the line across a game frame</span>
+            </a>
+          </div>
+        </div>
+      </div>
+      <div class="nav__item"><a class="nav__link" href="#launcher">Launcher</a></div>
+      <div class="nav__item"><a class="nav__link" href="#fps">FPS</a></div>
+      <div class="nav__item"><a class="nav__link" href="#faq">Questions</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="nav__link nav__lang" href="/" hreflang="ru" lang="ru" aria-label="Русская версия">RU</a>
+      <a class="btn btn--primary" href="/en/download/">Download for Windows</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero hero--film" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text hero__in">
+      <div class="hero__media hero__fill">
+        <picture>
+          <source media="(max-width: 639px)" type="image/avif" srcset="/assets/img/hero-phone-en.avif">
+          <source media="(max-width: 639px)" type="image/webp" srcset="/assets/img/hero-phone-en.webp">
+          <source type="image/avif" srcset="/assets/img/hero-en-960.avif 960w, /assets/img/hero-en.avif 1410w" sizes="(min-width: 1440px) 1280px, calc(100vw - 48px)">
+          <img src="/assets/img/hero-en.webp" srcset="/assets/img/hero-en-960.webp 960w, /assets/img/hero-en.webp 1410w" sizes="(min-width: 1440px) 1280px, calc(100vw - 48px)" width="1410" height="788" alt="A frame from the game with shaders: a player in a hat jumps with a warm trail and a jump circle behind, a husk in a hitbox frame nearby" style="--ly-pos: 70% 50%; --ly-pos-phone: 50% 0%" fetchpriority="high" data-source="client" data-subject="a player character with Phase Core visuals in Minecraft">
+        </picture>
+        <div class="hero__over">
+          <div>
+            <h1 id="hero-h">A client for Minecraft 1.21.1</h1>
+            <p class="hero__lead">Its own launcher installs Java 21, the game and Fabric. In game, Right Shift opens the Console: 46 modules for combat, looks and the screen.</p>
+            <div class="btn-row">
+              <a class="btn btn--primary" href="/en/download/">Download for Windows<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+              <a class="btn btn--secondary" href="#client">See the frames</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="section" id="client" aria-labelledby="client-h">
+    <div class="wrap">
+      <div class="client-head">
+        <div class="section-head">
+          <h2 id="client-h">The same world with Phase Core and without</h2>
+          <p class="muted">Frames from the game, shot from one spot. <label for="cmp-x">Drag the line or pick a module.</label></p>
+        </div>
+        <div class="tabs" role="tablist" aria-label="What to compare">
+          <button class="tab" type="button" role="tab" id="ct-1" aria-selected="true" aria-controls="cmp-1">Console</button>
+          <button class="tab" type="button" role="tab" id="ct-2" aria-selected="false" aria-controls="cmp-2" tabindex="-1">Fog</button>
+          <button class="tab" type="button" role="tab" id="ct-3" aria-selected="false" aria-controls="cmp-3" tabindex="-1">Night light</button>
+        </div>
+      </div>
+      <div class="compare-stage fill">
+        <div class="compare" id="cmp-1" role="tabpanel" aria-labelledby="ct-1" style="--pos: 62% 50%">
+          <picture class="compare__a"><source type="image/avif" srcset="/assets/img/ba-pult-a-en-960.avif 960w, /assets/img/ba-pult-a-en.avif 1600w" sizes="(max-width: 639px) 280vw, (min-width: 1440px) 1280px, calc(100vw - 48px)"><img src="/assets/img/ba-pult-a-en.webp" srcset="/assets/img/ba-pult-a-en-960.webp 960w, /assets/img/ba-pult-a-en.webp 1600w" sizes="(max-width: 639px) 280vw, (min-width: 1440px) 1280px, calc(100vw - 48px)" width="1600" height="705" alt="The world with shaders: a sword in hand and the target card for a husk" loading="lazy"></picture>
+          <picture class="compare__b"><source type="image/avif" srcset="/assets/img/ba-pult-b-en-960.avif 960w, /assets/img/ba-pult-b-en.avif 1600w" sizes="(max-width: 639px) 280vw, (min-width: 1440px) 1280px, calc(100vw - 48px)"><img src="/assets/img/ba-pult-b-en.webp" srcset="/assets/img/ba-pult-b-en-960.webp 960w, /assets/img/ba-pult-b-en.webp 1600w" sizes="(max-width: 639px) 280vw, (min-width: 1440px) 1280px, calc(100vw - 48px)" width="1600" height="705" alt="The same frame with the Console open: the Character section, module tiles and the player model" loading="lazy"></picture>
+          <span class="compare__tag">World</span><span class="compare__tag compare__tag--b">Console open</span>
+          <span class="compare__line" aria-hidden="true"><i></i></span>
+        </div>
+        <div class="compare" id="cmp-2" role="tabpanel" aria-labelledby="ct-2" hidden>
+          <picture class="compare__a"><source type="image/avif" srcset="/assets/img/ba-fog-a-en-960.avif 960w, /assets/img/ba-fog-a-en.avif 1600w" sizes="(max-width: 639px) 280vw, (min-width: 1440px) 1280px, calc(100vw - 48px)"><img src="/assets/img/ba-fog-a-en.webp" srcset="/assets/img/ba-fog-a-en-960.webp 960w, /assets/img/ba-fog-a-en.webp 1600w" sizes="(max-width: 639px) 280vw, (min-width: 1440px) 1280px, calc(100vw - 48px)" width="1600" height="705" alt="Plains by day under the usual blue sky" loading="lazy"></picture>
+          <picture class="compare__b"><source type="image/avif" srcset="/assets/img/ba-fog-b-en-960.avif 960w, /assets/img/ba-fog-b-en.avif 1600w" sizes="(max-width: 639px) 280vw, (min-width: 1440px) 1280px, calc(100vw - 48px)"><img src="/assets/img/ba-fog-b-en.webp" srcset="/assets/img/ba-fog-b-en-960.webp 960w, /assets/img/ba-fog-b-en.webp 1600w" sizes="(max-width: 639px) 280vw, (min-width: 1440px) 1280px, calc(100vw - 48px)" width="1600" height="705" alt="The same plains: the fog closer and tinted the theme's warm colour" loading="lazy"></picture>
+          <span class="compare__tag">Module off</span><span class="compare__tag compare__tag--b">Fog in the theme colour</span>
+          <span class="compare__line" aria-hidden="true"><i></i></span>
+        </div>
+        <div class="compare" id="cmp-3" role="tabpanel" aria-labelledby="ct-3" hidden>
+          <picture class="compare__a"><source type="image/avif" srcset="/assets/img/ba-night-a-en-960.avif 960w, /assets/img/ba-night-a-en.avif 1600w" sizes="(max-width: 639px) 280vw, (min-width: 1440px) 1280px, calc(100vw - 48px)"><img src="/assets/img/ba-night-a-en.webp" srcset="/assets/img/ba-night-a-en-960.webp 960w, /assets/img/ba-night-a-en.webp 1600w" sizes="(max-width: 639px) 280vw, (min-width: 1440px) 1280px, calc(100vw - 48px)" width="1600" height="705" alt="Plains at night: dark ground under the stars" loading="lazy"></picture>
+          <picture class="compare__b"><source type="image/avif" srcset="/assets/img/ba-night-b-en-960.avif 960w, /assets/img/ba-night-b-en.avif 1600w" sizes="(max-width: 639px) 280vw, (min-width: 1440px) 1280px, calc(100vw - 48px)"><img src="/assets/img/ba-night-b-en.webp" srcset="/assets/img/ba-night-b-en-960.webp 960w, /assets/img/ba-night-b-en.webp 1600w" sizes="(max-width: 639px) 280vw, (min-width: 1440px) 1280px, calc(100vw - 48px)" width="1600" height="705" alt="The same night with a soft light: the ground and the chest show, the sky stays dark" loading="lazy"></picture>
+          <span class="compare__tag">Night as it is</span><span class="compare__tag compare__tag--b">Soft light</span>
+          <span class="compare__line" aria-hidden="true"><i></i></span>
+        </div>
+        <input class="compare__range" id="cmp-x" type="range" min="0" max="100" value="50">
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="combat" aria-labelledby="combat-h">
+    <div class="wrap">
+      <div class="section-head section-head--split">
+        <div>
+          <h2 id="combat-h">Combat in Phase Core reads at a glance</h2>
+          <p class="muted">Marks, shards and totem counts in your accent colour.</p>
+        </div>
+        <a class="link" href="#hud">Target card and HUD</a>
+      </div>
+      <div class="grid combat-row">
+        <article class="card card--row span-3">
+          <h3>Target mark</h3>
+          <p>An orbit, a crescent, a sign or brackets on whoever you fight.</p>
+          <div class="panel panel--flush"><picture><source type="image/avif" srcset="/assets/img/combat-target.avif"><img class="frame__img" src="/assets/img/combat-target.webp" width="510" height="680" alt="A husk in the target mark's brackets, a pig beside it" style="--pos: 30% 50%" loading="lazy"></picture></div>
+        </article>
+        <article class="card card--row card--top span-3">
+          <h3>Shards on a hit</h3>
+          <p>A hit scatters moon shards, a crit more. The sounds can be your own.</p>
+          <div class="panel panel--top"><picture><source type="image/avif" srcset="/assets/img/combat-shards.avif"><img class="frame__img" src="/assets/img/combat-shards.webp" width="480" height="620" alt="A husk after a hit, with shaders: moon shards and pale arcs around it" loading="lazy"></picture></div>
+        </article>
+        <article class="card card--row span-3">
+          <h3>Totem count</h3>
+          <p>A player a totem saves bursts into a ring of shards, and the target card keeps count.</p>
+          <div class="panel panel--flush"><picture><source type="image/avif" srcset="/assets/img/combat-totem.avif"><img class="frame__img" src="/assets/img/combat-totem.webp" width="510" height="680" alt="A burst of shards around a husk a totem has saved" style="--pos: 30% 50%" loading="lazy"></picture></div>
+        </article>
+        <article class="card card--row card--top span-3">
+          <h3>Friends in their colour</h3>
+          <p>A friend is never your target, and whoever a friend hits gets a crescent.</p>
+          <div class="panel panel--top"><picture><source type="image/avif" srcset="/assets/img/combat-friend.avif"><img class="frame__img" src="/assets/img/combat-friend.webp" width="510" height="680" alt="A crescent over a husk a friend has hit" style="--pos: 30% 50%" loading="lazy"></picture></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="world" style="--h: 2" aria-labelledby="world-h" data-moment="pinned-chapters">
+    <div class="wrap mo-pc__grid">
+      <div class="mo-pc__text">
+        <h2 id="world-h">Your character in Phase Core</h2>
+        <ol class="mo-pc__steps">
+          <li class="mo-pc__step">
+            <h3>Hat</h3>
+            <p>A low cone over your head follows its tilt. One side catches the light, the other falls into night.</p>
+            <figure class="mo-pc__visual"><picture><source type="image/avif" srcset="/assets/img/world-hat-640.avif 640w, /assets/img/world-hat.avif 960w" sizes="(min-width: 1024px) 940px, calc(100vw - 48px)"><img src="/assets/img/world-hat.webp" srcset="/assets/img/world-hat-640.webp 640w, /assets/img/world-hat.webp 960w" sizes="(min-width: 1024px) 940px, calc(100vw - 48px)" width="960" height="720" alt="A player seen from behind in a cone hat lit from the side" loading="lazy"></picture></figure>
+          </li>
+          <li class="mo-pc__step">
+            <h3>Trails</h3>
+            <p>A ribbon follows you as you move, from your accent to bone, and fades with time.</p>
+            <figure class="mo-pc__visual"><picture><source type="image/avif" srcset="/assets/img/world-trail-640.avif 640w, /assets/img/world-trail.avif 960w" sizes="(min-width: 1024px) 940px, calc(100vw - 48px)"><img src="/assets/img/world-trail.webp" srcset="/assets/img/world-trail-640.webp 640w, /assets/img/world-trail.webp 960w" sizes="(min-width: 1024px) 940px, calc(100vw - 48px)" width="960" height="720" alt="A running player with a warm trail ribbon behind" loading="lazy"></picture></figure>
+          </li>
+          <li class="mo-pc__step">
+            <h3>Jump circles</h3>
+            <p>A thin ring spreads over the ground when you jump and fades in half a second.</p>
+            <figure class="mo-pc__visual"><picture><source type="image/avif" srcset="/assets/img/world-circle-640.avif 640w, /assets/img/world-circle.avif 960w" sizes="(min-width: 1024px) 940px, calc(100vw - 48px)"><img src="/assets/img/world-circle.webp" srcset="/assets/img/world-circle-640.webp 640w, /assets/img/world-circle.webp 960w" sizes="(min-width: 1024px) 940px, calc(100vw - 48px)" width="960" height="720" alt="A player mid-jump with a ring on the ground below" loading="lazy"></picture></figure>
+          </li>
+          <li class="mo-pc__step">
+            <h3>Mascot</h3>
+            <p>A small moon with eyes floats by your shoulder. Three kinds: Sputnik, Ember and Rime.</p>
+            <figure class="mo-pc__visual"><picture><source type="image/avif" srcset="/assets/img/world-mascot-640.avif 640w, /assets/img/world-mascot.avif 960w" sizes="(min-width: 1024px) 940px, calc(100vw - 48px)"><img src="/assets/img/world-mascot.webp" srcset="/assets/img/world-mascot-640.webp 640w, /assets/img/world-mascot.webp 960w" sizes="(min-width: 1024px) 940px, calc(100vw - 48px)" width="960" height="720" alt="A player with the Ember mascot by the shoulder, a dark moon with a warm side" loading="lazy"></picture></figure>
+          </li>
+        </ol>
+      </div>
+      <div class="mo-pc__visuals frame"></div>
+    </div>
+  </section>
+
+  <section class="section g2 g2m" id="hud" aria-labelledby="hud-h">
+    <div class="wrap">
+      <div class="group">
+        <div class="section-head section-head--split">
+          <div>
+            <h2 id="hud-h">The Phase Core HUD: three styles, the Island and the pause</h2>
+            <p class="muted">12 HUD widgets move in the editor and share one style.</p>
+          </div>
+          <a class="link" href="#client">The Console in a frame</a>
+        </div>
+        <div class="grid">
+          <article class="card card--row span-8">
+            <h3>Plate, Glass or Line</h3>
+            <p>Coordinates, heading, biome, FPS and ping in one style. Each widget goes anywhere.</p>
+            <div class="panel panel--flush"><img class="frame__img" src="/assets/img/look-hud-en.webp" srcset="/assets/img/look-hud-en-700.webp 700w, /assets/img/look-hud-en.webp 1400w" sizes="(min-width: 1024px) 860px, calc(100vw - 48px)" width="1400" height="562" alt="The HUD in the Glass style: coordinates, heading, biome and an effect" style="--pos: 0% 0%" loading="lazy"></div>
+          </article>
+          <article class="card card--row span-4">
+            <h3>Phase Island</h3>
+            <p>A totem, a win, a screenshot, worn armour and an effect running out.</p>
+            <div class="panel panel--flush"><img class="frame__img" src="/assets/img/look-island-en.webp" width="650" height="532" alt="The Island at the top of the screen: a totem popped, 2 left" style="--pos: 50% 0%" loading="lazy"></div>
+          </article>
+        </div>
+      </div>
+      <div class="grid">
+        <article class="card card--row span-4">
+          <h3>Pause with the moon's phase</h3>
+          <p>The pause sheet shows the world's moon phase, the day, the time and your coordinates.</p>
+          <div class="panel panel--flush"><img class="frame__img" src="/assets/img/look-pause-en.webp" width="660" height="540" alt="The pause sheet with the moon's phase, the world's name, the day and the time" style="--pos: 0% 0%" loading="lazy"></div>
+        </article>
+        <article class="card card--row span-4">
+          <h3>Target card</h3>
+          <p>The name, health and armour of whoever you hit. It sits left of the sword.</p>
+          <div class="panel panel--flush"><img class="frame__img" src="/assets/img/hud-target-en.webp" width="1000" height="660" alt="The target card for a husk: 10.5 of 20 health, armour 2, a moon ring" style="--pos: 40% 55%" loading="lazy"></div>
+        </article>
+        <article class="card card--row span-4">
+          <h3>Hands your way</h3>
+          <p>Set the position, size, tilt and tint of your hands in an editor right in the world.</p>
+          <div class="panel panel--flush"><img class="frame__img" src="/assets/img/look-hands.webp" width="660" height="540" alt="The player's hand holding an item in a warm tint" loading="lazy"></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section ground-inverse" id="launcher" aria-labelledby="launcher-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="section-head span-6"><h2 id="launcher-h">The launcher opens your last world in one click</h2></div>
+        <div class="span-6 start-7 stack-4">
+          <p>Continue starts the game straight in a world or on a server, with no main menu. The backdrop comes from your screenshots.</p>
+          <a class="link" href="/en/download/#first-run">What happens on the first launch</a>
+        </div>
+      </div>
+      <div class="ui ui-launch app fill launch" role="img" aria-label="The launcher's Play screen: the last world, Stone Ravine, the Continue and Main menu buttons, the Main profile and the Continue row of worlds and a server">
+        <img class="launch__bg" src="/assets/img/launcher-backdrop.webp" srcset="/assets/img/launcher-backdrop-560.webp 560w, /assets/img/launcher-backdrop.webp 1120w" sizes="(min-width: 1440px) 1280px, calc(100vw - 48px)" width="1120" height="480" alt="" loading="lazy">
+        <div class="launch__bar">
+          <span class="launch__logo"><svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg>Phase <span class="wordmark__b">Core</span></span>
+          <span class="launch__sp"></span>
+          <span class="launch__search"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>Find or launch<kbd>Ctrl K</kbd></span>
+          <span class="launch__sp"></span>
+          <span class="launch__lan"><i></i>Phase LAN</span>
+          <span class="launch__me"><span class="launch__head"></span></span>
+          <span class="launch__win"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 5h8"/></svg><svg viewBox="0 0 10 10" aria-hidden="true"><rect x="1.5" y="1.5" width="7" height="7"/></svg><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1.5 1.5 7 7m0-7-7 7"/></svg></span>
+        </div>
+        <div class="launch__body">
+          <span class="launch__rail"><span class="is-on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></svg>Play</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"/></svg>Mods</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg>Profiles</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg>Wardrobe</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 21a8 8 0 0 0-16 0"/><circle cx="10" cy="8" r="5"/><path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"/></svg>Network</span><span class="launch__rail-end"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg>Settings</span></span>
+          <div class="launch__content">
+        <div class="launch__main">
+          <span class="launch__label">You left off here</span>
+          <span class="launch__world">Stone Ravine</span>
+          <span class="launch__meta"><b>Singleplayer</b> · survival · day 214 · 2 h ago</span>
+          <span class="launch__acts">
+            <span class="launch__go"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="10.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 2.5A10.5 10.5 0 0 0 13 23.5Z" fill="currentColor"/></svg>Continue</span>
+            <span class="launch__menu">Main menu</span>
+          </span>
+          <span class="launch__profile">
+            <span class="launch__badge">MA</span>
+            <span><span class="launch__pname">Main</span><span class="launch__pmeta">1.21.1 · Fabric<span class="launch__pcore"> · “Balanced” core</span> · 4 GB</span></span>
+            <span class="launch__change">Change</span>
+          </span>
+        </div>
+        <div class="launch__row">
+          <span class="launch__rowhead"><b>Continue</b><span>worlds and servers — straight in, no main menu</span></span>
+          <span class="launch__cards">
+            <span class="launch__card is-on"><img src="/assets/img/row-ravine.webp" srcset="/assets/img/row-ravine-240.webp 240w, /assets/img/row-ravine.webp 480w" sizes="(max-width: 639px) 45vw, 300px" width="480" height="209" alt="" loading="lazy"><span class="launch__kind">World</span><span class="launch__ctitle">Stone Ravine</span><span class="launch__csub">2 h ago</span></span>
+            <span class="launch__card"><img src="/assets/img/row-cherry.webp" srcset="/assets/img/row-cherry-240.webp 240w, /assets/img/row-cherry.webp 480w" sizes="(max-width: 639px) 45vw, 300px" width="480" height="209" alt="" loading="lazy"><span class="launch__kind">World</span><span class="launch__ctitle">Cherry Grove</span><span class="launch__csub">1 d ago</span></span>
+            <span class="launch__card"><img src="/assets/img/row-night.webp" srcset="/assets/img/row-night-240.webp 240w, /assets/img/row-night.webp 480w" sizes="(max-width: 639px) 45vw, 300px" width="480" height="209" alt="" loading="lazy"><span class="launch__kind">Server</span><span class="launch__ctitle">Friend's server</span><span class="launch__csub">3 d ago</span></span>
+            <span class="launch__card"><img src="/assets/img/row-sky.webp" srcset="/assets/img/row-sky-240.webp 240w, /assets/img/row-sky.webp 480w" sizes="(max-width: 639px) 45vw, 300px" width="480" height="209" alt="" loading="lazy"><span class="launch__kind">World</span><span class="launch__ctitle">Cloud Island</span><span class="launch__csub">9 d ago</span></span>
+          </span>
+        </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="profiles" aria-labelledby="profiles-h">
+    <div class="wrap">
+      <div class="grid tour-grid">
+        <div class="span-5 tour-col">
+          <div class="section-head">
+            <h2 id="profiles-h">Profiles, mods and friends in the launcher</h2>
+          </div>
+          <div class="tabs" role="tablist" aria-label="What the launcher does">
+            <button class="tab" type="button" role="tab" id="t-1" aria-selected="true" aria-controls="tab-1 screen-1">Build a profile</button>
+            <button class="tab" type="button" role="tab" id="t-2" aria-selected="false" aria-controls="tab-2 screen-2" tabindex="-1">Speed up the game</button>
+            <button class="tab" type="button" role="tab" id="t-3" aria-selected="false" aria-controls="tab-3 screen-3" tabindex="-1">Play with friends</button>
+            <button class="tab" type="button" role="tab" id="t-4" aria-selected="false" aria-controls="tab-4 screen-4" tabindex="-1">Change your look</button>
+            <button class="tab" type="button" role="tab" id="t-5" aria-selected="false" aria-controls="tab-5 screen-5" tabindex="-1">Share a config</button>
+          </div>
+          <div class="tour-panels">
+            <div role="tabpanel" id="tab-1" aria-labelledby="t-1">
+              <p>A wizard builds a profile from the Phase preset, plain Fabric or an .mrpack file. Mods, resource packs and shaders install from Modrinth into the profile you pick.</p>
+            </div>
+            <div role="tabpanel" id="tab-2" aria-labelledby="t-2" hidden>
+              <p>An FPS core built on Sodium installs itself, up to 13 mods, with the Max FPS, Balanced and With shaders presets. Each profile keeps its own memory and JVM flags.</p>
+            </div>
+            <div role="tabpanel" id="tab-3" aria-labelledby="t-3" hidden>
+              <p>The Network tab finds Phase LAN games and shows which friends are playing. The list holds up to 200 friends, each in their own colour.</p>
+            </div>
+            <div role="tabpanel" id="tab-4" aria-labelledby="t-4" hidden>
+              <p>The Wardrobe shows your model in 3D: a skin from a Mojang name or a .png, Phase capes or your own, three mascots.</p>
+            </div>
+            <div role="tabpanel" id="tab-5" aria-labelledby="t-5" hidden>
+              <p>The mod's configs keep their own names and travel as a PHASE1: code. Paste a friend's code and their settings are yours.</p>
+            </div>
+          </div>
+          <a class="link tour-link" href="/en/download/">Download for Windows</a>
+        </div>
+        <div class="frame frame--split frame--fill span-6 start-7">
+          <div class="stage stage--fade-br">
+            <div class="at-corner to-edge shot" id="screen-1" style="--ax:56px;--ay:56px"><img src="/assets/img/tab-profiles-en.webp" width="1080" height="720" alt="The Profiles tab: a grid of profiles with covers from screenshots and the new profile button" loading="lazy"></div>
+            <div class="at-corner to-edge shot" id="screen-2" style="--ax:56px;--ay:56px" hidden><img src="/assets/img/tab-core-en.webp" width="1080" height="720" alt="A profile page: the FPS core on the Balanced preset and its list of mods" loading="lazy"></div>
+            <div class="at-corner to-edge shot" id="screen-3" style="--ax:56px;--ay:56px" hidden><img src="/assets/img/tab-network-en.webp" width="1080" height="720" alt="The Network tab: Phase LAN status and friends in game" loading="lazy"></div>
+            <div class="at-corner to-edge shot" id="screen-4" style="--ax:56px;--ay:56px" hidden><img src="/assets/img/tab-wardrobe-en.webp" width="1080" height="720" alt="The Wardrobe: the player's 3D model and the skins, capes and mascots tabs" loading="lazy"></div>
+            <div class="at-corner to-edge shot" id="screen-5" style="--ax:56px;--ay:56px" hidden><img src="/assets/img/tab-configs-en.webp" width="1080" height="720" alt="A profile's configs: the saved configs and a field for a PHASE1: code" loading="lazy"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section ground-surface" id="fps" aria-labelledby="fps-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="fps-h">FPS with Phase Core visuals and without</h2>
+        <p class="fps-lead">One world, one viewpoint, the visuals on and off. The difference is within the noise, with shaders and without.</p>
+      </div>
+      <div class="fps-chart fill" data-moment="counter-rolls">
+        <div class="fps-group">
+          <p class="fps-group__name">Without shaders</p>
+          <div class="fps-bar is-on"><p class="t-small muted">Phase visuals on</p><span class="fps-bar__track" aria-hidden="true"><i style="--v: 1"></i></span><p class="fps-bar__val"><span class="t-stat">609</span> <span class="fps-unit">FPS</span></p></div>
+          <div class="fps-bar"><p class="t-small muted">Visuals off</p><span class="fps-bar__track" aria-hidden="true"><i style="--v: .982"></i></span><p class="fps-bar__val"><span class="t-stat">598</span> <span class="fps-unit">FPS</span></p></div>
+        </div>
+        <div class="fps-group">
+          <p class="fps-group__name">With Complementary shaders</p>
+          <div class="fps-bar is-on"><p class="t-small muted">Phase visuals on</p><span class="fps-bar__track" aria-hidden="true"><i style="--v: .236"></i></span><p class="fps-bar__val"><span class="t-stat">144</span> <span class="fps-unit">FPS</span></p></div>
+          <div class="fps-bar"><p class="t-small muted">Visuals off</p><span class="fps-bar__track" aria-hidden="true"><i style="--v: .238"></i></span><p class="fps-bar__val"><span class="t-stat">145</span> <span class="fps-unit">FPS</span></p></div>
+        </div>
+      </div>
+      <p class="fps-note">Measured on 4 December 2026: RTX 3050 Laptop 6 GB, 1080p, vsync off, Sodium 0.8.13, Iris 1.8.14-beta.1, Complementary Reimagined r5.10.1. Average over 10 seconds (20 samples) after a warm-up.</p>
+    </div>
+  </section>
+
+  <section class="section" id="faq" aria-labelledby="faq-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 faq-side">
+          <h2 id="faq-h">Questions about Phase Core</h2>
+          <p class="muted">The price, servers and your look, in short.</p>
+          <a class="link" href="/en/download/">Requirements and the first launch</a>
+          <div class="frame frame--photo faq-pic"><picture><source type="image/avif" srcset="/assets/img/horizon-wide.avif"><img class="frame__img" src="/assets/img/horizon-wide.webp" width="560" height="1000" alt="The Horizon lobby in game: an eclipse over the warm arc of the horizon" loading="lazy"></picture></div>
+        </div>
+        <div class="faq span-6 start-7">
+          <div class="faq__item"><h3>How much does Phase Core cost?</h3><p>Nothing. The launcher and the mod are free, with no subscription and no shop, and their code is open <a href="https://github.com/phase-mc/phase-core">on GitHub</a> under GPL-3.0.</p></div>
+          <div class="faq__item"><h3>Do I need a Microsoft account for Phase Core?</h3><p>No. You play under an offline name from the launcher, so servers that check for a licence will not let that name in.</p></div>
+          <div class="faq__item"><h3>Can I play on servers?</h3><p>Yes. Modules a server restricts are marked and switched off by the Console itself.</p></div>
+          <div class="faq__item"><h3>Do Sodium and Iris work with Phase Core?</h3><p>Yes. Sodium is part of the FPS core and Iris of the With shaders preset. The visuals are tested with Complementary shaders.</p></div>
+          <div class="faq__item"><h3>Who sees my look?</h3><p>Your look from the Wardrobe shows only in Phase Core, and only you see your mascot.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing footer--dark ground-inverse" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--word">
+      <div class="section-head section-head--split">
+        <div>
+          <h2 id="close-h">Download Phase Core for Windows</h2>
+          <p class="muted">Free. Windows 10 and 11, 64-bit. Java installs itself.</p>
+        </div>
+        <a class="btn btn--primary btn--xl" href="/en/download/">Download for Windows<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+      </div>
+      <p class="close__word" aria-hidden="true">Phase Core</p>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4 stack-4">
+          <svg class="moon footer__moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg>
+          <p class="footer__lede">A launcher and a mod for Minecraft 1.21.1</p>
+        </div>
+        <div class="span-2 footer__col"><h3>In game</h3><ul><li><a href="#client">Frames</a></li><li><a href="#combat">Combat</a></li><li><a href="#world">Character</a></li><li><a href="#hud">HUD</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Launcher</h3><ul><li><a href="#launcher">Play</a></li><li><a href="#profiles">Profiles</a></li><li><a href="#fps">FPS</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Download</h3><ul><li><a href="/en/download/">For Windows</a></li><li><a href="/en/download/#first-run">First launch</a></li><li><a href="https://github.com/phase-mc/phase-core">Source code</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Language</h3><ul><li aria-current="page">English</li><li><a href="/" hreflang="ru" lang="ru">Русский</a></li></ul></div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 Phase Core</span>
+        <span class="disclaimer">Phase Core is an unofficial product for Minecraft, not connected with Mojang or Microsoft.</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="/assets/system.js"></script>
+<script type="module" src="/assets/motion/motion.js"></script>
+<script type="module" src="/assets/layout/layout.js"></script>
+<script type="module" src="/assets/site.js"></script>
+</body>
+</html>

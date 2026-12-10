@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "loader": "fabric",
+      "mc": "1.21.1",
+      "version": "0.1.0",
+      "url": "https://github.com/phase-mc/phase-companion/releases/download/v0.1.0/phase-companion-0.1.0-fabric.jar",
+      "size": 1234,
+      "blake3": "abababababababababababababababababababababababababababababababab"
+    },
+    {
+      "loader": "fabric",
+      "mc": "1.20.4",
+      "version": "0.2.0",
+      "url": "https://github.com/phase-mc/phase-companion/releases/download/v0.2.0/phase-companion-0.2.0-fabric-1.20.4.jar",
+      "size": 1234,
+      "blake3": "abababababababababababababababababababababababababababababababab"
+    },
+    {
+      "loader": "fabric",
+      "mc": "1.21.1",
+      "version": "0.2.0",
+      "url": "https://github.com/phase-mc/phase-companion/releases/download/v0.2.0/phase-companion-0.2.0-fabric.jar",
+      "size": 1234,
+      "blake3": "abababababababababababababababababababababababababababababababab"
+    }
+  ]
+}

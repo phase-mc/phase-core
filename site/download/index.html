@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ru" data-type="software" data-radius="soft" data-ground="sand" data-buttons="solid" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Скачать Phase Core: лаунчер 0.3.0 для Windows</title>
+<meta name="description" content="Установщик Phase Core для Windows 10 и 11, 64 бита. Java 21, Minecraft 1.21.1 и Fabric лаунчер скачает сам при первом запуске.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Phase Core">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:url" content="https://phase.yeskendir.com/download/">
+<meta property="og:title" content="Скачать Phase Core: лаунчер 0.3.0 для Windows">
+<meta property="og:description" content="Установщик для Windows 10 и 11: игру, Java 21 и Fabric лаунчер поставит сам.">
+<meta property="og:image" content="https://phase.yeskendir.com/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0b0d">
+<link rel="canonical" href="https://phase.yeskendir.com/download/">
+<link rel="alternate" hreflang="ru" href="https://phase.yeskendir.com/download/">
+<link rel="alternate" hreflang="en" href="https://phase.yeskendir.com/en/download/">
+<link rel="alternate" hreflang="x-default" href="https://phase.yeskendir.com/download/">
+<meta name="site-kind" content="gaming">
+<meta name="page-type" content="software">
+<link rel="preload" href="/assets/fonts/unbounded-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/onest-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/system.css">
+<link rel="stylesheet" href="/assets/ui/cards.css">
+<link rel="stylesheet" href="/assets/motion/motion.css">
+<link rel="stylesheet" href="/assets/layout/layout.css">
+<link rel="stylesheet" href="/assets/site.css">
+<style>
+:root {
+  --p-bg: #0b0b0d; --p-surface: #131315; --p-ink: #ede9e1; --p-muted: #a29e96;
+  --p-accent: #f2b65a; --p-accent-ink: #1a1307; --p-action: #f2b65a; --p-action-ink: #1a1307;
+  --p-inv-bg: #f3f0ea; --p-inv-surface: #ffffff; --p-inv-ink: #17150f; --p-inv-muted: #57534b;
+  --p-inv-accent: #9a5f0e; --p-inv-accent-ink: #ffffff; --p-inv-action: #f2b65a; --p-inv-action-ink: #1a1307;
+  --font-display: "Unbounded Variable", "Segoe UI", system-ui, sans-serif;
+  --font-text: "Onest Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --display-weight: 500; --display-tracking: -0.02em; --display-tracking-xl: -0.025em;
+}
+</style>
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+</head>
+<body>
+<!-- the download page: the same system as the home page. Every download button carries data-release:
+     until RELEASE_URL in /assets/release.js holds the installer's address it stays a disabled «Скоро» -->
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">К содержанию</a>
+    <a class="nav__logo" href="/" aria-label="Phase Core, на главную"><svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" data-grow d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg><span class="wordmark">Phase <span class="wordmark__b">Core</span></span></a>
+    <nav class="nav__links" aria-label="Разделы">
+      <div class="nav__item"><a class="nav__link" href="/#client">Игра</a></div>
+      <div class="nav__item"><a class="nav__link" href="/#launcher">Лаунчер</a></div>
+      <div class="nav__item"><a class="nav__link" href="/#fps">FPS</a></div>
+      <div class="nav__item"><a class="nav__link" href="/#faq">Вопросы</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="nav__link nav__lang" href="/en/download/" hreflang="en" lang="en" aria-label="English version">EN</a>
+      <button class="btn btn--primary" type="button" disabled data-release data-ready="Скачать для Windows">Скоро</button>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Меню">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero hero--split" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text grid hero__grid">
+      <div class="hero__text span-5">
+        <h1 id="hero-h">Phase Core для Windows</h1>
+        <p class="hero__lead">Лаунчер сам скачает Java 21, Minecraft 1.21.1 и Fabric при первом запуске и откроет мир одной кнопкой. Бесплатно, без подписки.</p>
+        <div class="btn-row">
+          <button class="btn btn--primary" type="button" disabled data-release data-ready="Скачать для Windows">Скоро</button>
+          <a class="btn btn--secondary" href="#first-run">Как пройдёт первый запуск</a>
+        </div>
+        <p class="release-note" data-release-note>Установщик появится в релизах на GitHub. Пока его там нет, кнопка неактивна.</p>
+        <p class="file-name">Phase Core_0.3.0_x64-setup.exe</p>
+        <dl class="hero__facts">
+          <div><dt>Лаунчер</dt><dd>0.3.0</dd></div>
+          <div><dt>Мод</dt><dd>0.4.0</dd></div>
+          <div><dt>Minecraft</dt><dd>1.21.1</dd></div>
+        </dl>
+      </div>
+      <div class="hero__media span-6 start-7">
+        <img src="/assets/img/dl-play-ru.webp" width="660" height="740" alt="Экран «Играть» после установки: последний мир, кнопка «Продолжить», профиль «Основной» и ряд миров и серверов" style="--ly-pos: 0% 0%; --ly-pos-phone: 0% 0%" fetchpriority="high" data-source="client" data-subject="лаунчер Phase Core после установки">
+      </div>
+    </div></div>
+  </section>
+
+  <section class="section ground-surface" id="first-run" aria-labelledby="first-run-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-4 dl-side">
+          <h2 id="first-run-h">Требования и первый запуск</h2>
+          <p class="muted">От установщика до мира проходит несколько минут, и почти всё это время лаунчер качает игру.</p>
+          <div class="req-card">
+            <h3>Что нужно для игры</h3>
+            <dl class="req">
+              <div><dt>Система</dt><dd>Windows 10 или 11, 64&nbsp;бита</dd></div>
+              <div><dt>Java</dt><dd>Java 21 от Adoptium ставится сама</dd></div>
+              <div><dt>Игра</dt><dd>Minecraft 1.21.1 и Fabric ставятся сами</dd></div>
+              <div><dt>Интернет</dt><dd>Нужен при первом запуске</dd></div>
+              <div><dt>Аккаунт</dt><dd>Оффлайн-ник, без аккаунта Microsoft</dd></div>
+              <div><dt>Язык</dt><dd>Русский, английский в настройках</dd></div>
+            </dl>
+          </div>
+        </div>
+        <ol class="steps-list span-6 start-7">
+          <li><div><h3>Запустите установщик</h3><p>Откройте Phase Core_0.3.0_x64-setup.exe и пройдите шаги установки.</p></div></li>
+          <li><div><h3>Пройдите три шага</h3><p>Лаунчер спросит ник и цвет акцента. Профиль с FPS-ядром Phase уже настроен.</p></div></li>
+          <li><div><h3>Нажмите «Продолжить»</h3><p>Первый запуск скачает Java 21, Minecraft 1.21.1 и Fabric. Дальше игра стартует сразу.</p></div></li>
+          <li><div><h3>Откройте Пульт</h3><p>В игре нажмите Right Shift: модули, HUD и конфиги разложены по шести категориям.</p></div></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing footer--dark ground-inverse" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--word">
+      <div class="section-head section-head--split">
+        <div>
+          <h2 id="close-h">Скачайте Phase Core для Windows</h2>
+          <p class="muted">Бесплатно. Windows 10 и 11, 64 бита. Java ставится сама.</p>
+        </div>
+        <button class="btn btn--primary btn--xl" type="button" disabled data-release data-ready="Скачать для Windows">Скоро</button>
+      </div>
+      <p class="close__word" aria-hidden="true">Phase Core</p>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4 stack-4">
+          <svg class="moon footer__moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg>
+          <p class="footer__lede">Лаунчер и мод для Minecraft 1.21.1</p>
+        </div>
+        <div class="span-2 footer__col"><h3>В игре</h3><ul><li><a href="/#client">Кадры</a></li><li><a href="/#combat">Бой</a></li><li><a href="/#world">Облик</a></li><li><a href="/#hud">HUD</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Лаунчер</h3><ul><li><a href="/#launcher">Играть</a></li><li><a href="/#profiles">Профили</a></li><li><a href="/#fps">FPS</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Скачать</h3><ul><li aria-current="page">Для Windows</li><li><a href="#first-run">Первый запуск</a></li><li><a href="https://github.com/phase-mc/phase-core">Исходный код</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Язык</h3><ul><li><a href="/en/download/" hreflang="en" lang="en">English</a></li><li aria-current="page">Русский</li></ul></div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 Phase Core</span>
+        <span class="disclaimer">Phase Core — неофициальный продукт для Minecraft, не связан с Mojang и Microsoft.</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="/assets/system.js"></script>
+<script type="module" src="/assets/motion/motion.js"></script>
+<script type="module" src="/assets/layout/layout.js"></script>
+<script type="module" src="/assets/site.js"></script>
+</body>
+</html>

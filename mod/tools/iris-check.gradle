@@ -1,0 +1,36 @@
+// Live check with Sodium + Iris in a production-like client: the built jar runs with intermediary names, as players
+// run it, next to Fabric API, Sodium and Iris from their official mavens. The plain dev run (runClient) cannot load
+// Iris: its own mixin fails to parse there. Kept out of build.gradle on purpose; run from mod/:
+//
+//   ./gradlew prodClient --init-script tools/iris-check.gradle
+//
+// The game folder is build/prod-run; put a shader pack into build/prod-run/shaderpacks and set it in
+// build/prod-run/config/iris.properties (enableShaders=true, shaderPack=<file>.zip). Results of v0.4: docs/checks/v0.4-live.md.
+allprojects {
+    repositories {
+        maven {
+            name = 'Modrinth'
+            url = 'https://api.modrinth.com/maven'
+            content { includeGroup 'maven.modrinth' }
+        }
+        maven {
+            name = 'Fabric'
+            url = 'https://maven.fabricmc.net/'
+        }
+    }
+    pluginManager.withPlugin('net.fabricmc.fabric-loom-remap') {
+        def prodRuntime = configurations.maybeCreate('productionRuntimeMods')
+        prodRuntime.transitive = false
+        dependencies {
+            productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+            productionRuntimeMods 'maven.modrinth:sodium:mc1.21.1-0.8.13-fabric'
+            productionRuntimeMods 'maven.modrinth:iris:1.8.14-beta.1+1.21.1-fabric'
+        }
+        def loader = plugins.findPlugin('net.fabricmc.fabric-loom-remap').class.classLoader
+        def taskType = loader.loadClass('net.fabricmc.loom.task.prod.ClientProductionRunTask')
+        tasks.register('prodClient', taskType) {
+            runDir = layout.buildDirectory.dir('prod-run')
+            jvmArgs.add('-Xmx3G')
+        }
+    }
+}

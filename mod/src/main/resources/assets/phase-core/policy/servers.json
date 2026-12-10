@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "features": {
+    "freelook": ["hypixel.net", "minemen.club"],
+    "target_hud.ring": ["hypixel.net", "minemen.club"],
+    "target_render": ["hypixel.net", "minemen.club"],
+    "target_render.tr_walls": ["hypixel.net", "minemen.club"],
+    "friends.friend_marks": ["hypixel.net", "minemen.club"]
+  }
+}

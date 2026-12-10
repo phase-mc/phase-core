@@ -1,0 +1,116 @@
+[
+  {
+    "id": "beta1",
+    "project_id": "AANobbMI",
+    "version_number": "0.6.1-beta",
+    "version_type": "beta",
+    "date_published": "2024-10-05T12:00:00.000000Z",
+    "game_versions": [
+      "1.21.1"
+    ],
+    "loaders": [
+      "fabric"
+    ],
+    "files": [
+      {
+        "hashes": {
+          "sha1": "1111111111111111111111111111111111111111",
+          "sha512": "aa"
+        },
+        "url": "https://cdn.modrinth.com/data/AANobbMI/versions/beta1/sodium-fabric-0.6.1-beta.jar",
+        "filename": "sodium-fabric-0.6.1-beta.jar",
+        "primary": true,
+        "size": 100
+      }
+    ],
+    "dependencies": []
+  },
+  {
+    "id": "rel2",
+    "project_id": "AANobbMI",
+    "version_number": "0.6.0",
+    "version_type": "release",
+    "date_published": "2024-09-20T12:00:00.000000Z",
+    "game_versions": [
+      "1.21",
+      "1.21.1"
+    ],
+    "loaders": [
+      "fabric"
+    ],
+    "files": [
+      {
+        "hashes": {
+          "sha1": "2222222222222222222222222222222222222222",
+          "sha512": "bb"
+        },
+        "url": "https://cdn.modrinth.com/data/AANobbMI/versions/rel2/sodium-fabric-0.6.0-sources.jar",
+        "filename": "sodium-fabric-0.6.0-sources.jar",
+        "primary": false,
+        "size": 50
+      },
+      {
+        "hashes": {
+          "sha1": "3333333333333333333333333333333333333333",
+          "sha512": "cc"
+        },
+        "url": "https://cdn.modrinth.com/data/AANobbMI/versions/rel2/sodium-fabric-0.6.0.jar",
+        "filename": "sodium-fabric-0.6.0.jar",
+        "primary": true,
+        "size": 100
+      }
+    ],
+    "dependencies": [
+      {
+        "version_id": null,
+        "project_id": "P7dR8mSH",
+        "file_name": null,
+        "dependency_type": "required"
+      },
+      {
+        "version_id": null,
+        "project_id": "OPTIONAL1",
+        "file_name": null,
+        "dependency_type": "optional"
+      },
+      {
+        "version_id": null,
+        "project_id": "INCOMPAT1",
+        "file_name": null,
+        "dependency_type": "incompatible"
+      },
+      {
+        "version_id": null,
+        "project_id": null,
+        "file_name": "x.jar",
+        "dependency_type": "required"
+      }
+    ]
+  },
+  {
+    "id": "rel1",
+    "project_id": "AANobbMI",
+    "version_number": "0.5.11",
+    "version_type": "release",
+    "date_published": "2024-08-01T12:00:00.000000Z",
+    "game_versions": [
+      "1.21.1"
+    ],
+    "loaders": [
+      "fabric"
+    ],
+    "files": [
+      {
+        "hashes": {
+          "sha1": "4444444444444444444444444444444444444444",
+          "sha512": "dd"
+        },
+        "url": "https://cdn.modrinth.com/data/AANobbMI/versions/rel1/sodium-fabric-0.5.11.jar",
+        "filename": "sodium-fabric-0.5.11.jar",
+        "primary": true,
+        "size": 100
+      }
+    ],
+    "dependencies": []
+  }
+]

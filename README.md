@@ -1,0 +1,82 @@
+# Phase Core
+
+Клиент Minecraft 1.21.1 на Fabric: лаунчер для Windows и внутриигровой мод. Бесплатно, без подписки и магазина,
+код открыт под GPL-3.0.
+
+Сайт: https://phase.yeskendir.com · Скачать: [Releases](https://github.com/phase-mc/phase-core/releases)
+
+## Что внутри
+
+- **Лаунчер** (`launcher/`, Tauri 2, Svelte 5, Rust) сам ставит Java 21, Minecraft, Fabric и FPS-ядро
+  совместимой связкой. Разделы: «Играть» (последний мир одной кнопкой), «Моды» (установленное и поиск на
+  Modrinth), «Профили» (сборки, разбор краша, обновления, импорт `.mrpack`), «Гардероб», «Сеть» (Phase LAN) и
+  «Настройки». Оффлайн-ник без аккаунта Microsoft.
+- **Мод** (`mod/`, Fabric 1.21.1, Java 21): лобби, Пульт по Right Shift, HUD в трёх стилях и Островок,
+  редакторы HUD и рук, визуалы боя и мира, облик из гардероба. Русский и английский.
+- **Сайт** (`site/`): статические страницы на GitHub Pages.
+
+Как лаунчер и мод договариваются (файлы `launcher-sync.json`, `skin.json`, API лаунчера) — в
+[`docs/contract.md`](docs/contract.md). Замеры FPS с визуалами и шейдерами — в
+[`docs/checks/v0.4-live.md`](docs/checks/v0.4-live.md).
+
+## Сеть и данные
+
+Лаунчер ходит только на хосты из списка `ALLOWED_HOSTS` в `launcher/src-tauri/src/net.rs`, остальные он
+отклоняет:
+
+- Mojang и Minecraft: `piston-meta.mojang.com`, `launchermeta.mojang.com`, `piston-data.mojang.com`,
+  `libraries.minecraft.net`, `resources.download.minecraft.net`, а для скина по нику — `api.mojang.com`,
+  `sessionserver.mojang.com`, `textures.minecraft.net`;
+- Fabric: `meta.fabricmc.net`, `maven.fabricmc.net`;
+- Modrinth: `api.modrinth.com`, `cdn.modrinth.com`;
+- Adoptium (Java 21): `api.adoptium.net`;
+- GitHub (файлы релизов Adoptium и Phase Companion): `github.com`, `objects.githubusercontent.com`,
+  `release-assets.githubusercontent.com`, `github-releases.githubusercontent.com`.
+
+Телеметрии нет, своих серверов и аккаунтов нет.
+
+## Сборка из исходников
+
+Нужны Node.js 22+, Rust (stable) и JDK 21.
+
+```powershell
+# мод: jar в mod/build/libs/ (Linux и macOS: ./gradlew build)
+cd mod
+.\gradlew.bat build
+
+# лаунчер: проверки и установщик в launcher/src-tauri/target/release/bundle/nsis/
+cd ..\launcher
+npm ci
+npm run check
+npm test
+npm run tauri build
+```
+
+`npm run tauri dev` запускает лаунчер в режиме разработки. Rust-тесты: `cargo test` в `launcher/src-tauri`.
+
+## Официальные сборки
+
+Релизы собирает GitHub Actions из этого репозитория (`.github/workflows/release.yml`), рядом с файлами лежит
+`SHA256SUMS.txt`. Проверить скачанный установщик:
+
+```powershell
+Get-FileHash ".\Phase Core_*_x64-setup.exe" -Algorithm SHA256
+```
+
+## Лицензия
+
+Код — GNU GPL v3.0 only, см. [`LICENSE`](LICENSE). Название «Phase Core», знак луны и маскоты — не часть
+лицензии: форк выходит под своим именем и значком, подробности в [`NOTICE.md`](NOTICE.md).
+
+Phase Core — неофициальный продукт для Minecraft, не связан с Mojang и Microsoft.
+
+---
+
+## English
+
+Phase Core is a Minecraft 1.21.1 Fabric client: a Windows launcher (Tauri 2, Svelte 5, Rust) that installs
+Java 21, Minecraft, Fabric and a compatible FPS core, plus an in-game mod with a lobby, a control panel on Right
+Shift, HUD styles, combat and world visuals and a wardrobe. Free, no telemetry, code under GPL-3.0-only. The
+name, the moon mark and the mascots are not licensed for forks (see `NOTICE.md`). Build steps are above;
+official builds come from GitHub Actions with `SHA256SUMS.txt`. Not an official Minecraft product, not
+approved by or associated with Mojang or Microsoft.
