@@ -3,7 +3,7 @@
 Клиент Minecraft 1.21.1 на Fabric: лаунчер для Windows и внутриигровой мод. Бесплатно, без подписки и магазина,
 код открыт под GPL-3.0.
 
-Сайт: https://phase.yeskendir.com · Скачать: [Releases](https://github.com/phase-mc/phase-core/releases)
+Сайт: https://core.phase.yeskendir.com · Скачать: [Releases](https://github.com/phase-mc/phase-core/releases)
 
 ## Что внутри
 
@@ -37,7 +37,7 @@
 
 ## Сборка из исходников
 
-Нужны Node.js 22+, Rust (stable) и JDK 21.
+Нужны Node.js 22+, Rust (stable) и JDK 25+: Gradle с Fabric Loom 1.19 запускается на Java 25 и новее, а сам мод собирается под Java 21.
 
 ```powershell
 # мод: jar в mod/build/libs/ (Linux и macOS: ./gradlew build)

@@ -1,31 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
-    <loc>https://phase.yeskendir.com/</loc>
+    <loc>https://core.phase.yeskendir.com/</loc>
     <lastmod>2026-12-09</lastmod>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://phase.yeskendir.com/"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://phase.yeskendir.com/en/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://phase.yeskendir.com/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/"/>
   </url>
   <url>
-    <loc>https://phase.yeskendir.com/en/</loc>
+    <loc>https://core.phase.yeskendir.com/en/</loc>
     <lastmod>2026-12-09</lastmod>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://phase.yeskendir.com/"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://phase.yeskendir.com/en/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://phase.yeskendir.com/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/"/>
   </url>
   <url>
-    <loc>https://phase.yeskendir.com/download/</loc>
+    <loc>https://core.phase.yeskendir.com/download/</loc>
     <lastmod>2026-12-09</lastmod>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://phase.yeskendir.com/download/"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://phase.yeskendir.com/en/download/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://phase.yeskendir.com/download/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/download/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/download/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/download/"/>
   </url>
   <url>
-    <loc>https://phase.yeskendir.com/en/download/</loc>
+    <loc>https://core.phase.yeskendir.com/en/download/</loc>
     <lastmod>2026-12-09</lastmod>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://phase.yeskendir.com/download/"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://phase.yeskendir.com/en/download/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://phase.yeskendir.com/download/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/download/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/download/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/download/"/>
   </url>
 </urlset>

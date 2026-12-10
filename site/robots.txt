@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://phase.yeskendir.com/sitemap.xml
+Sitemap: https://core.phase.yeskendir.com/sitemap.xml
