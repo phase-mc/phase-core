@@ -30,6 +30,8 @@ jobs:
           New-Item -ItemType Directory out | Out-Null
           Copy-Item launcher/src-tauri/target/release/bundle/nsis/*-setup.exe out/
           Get-ChildItem mod/build/libs/phase-core-*.jar | Where-Object { $_.Name -notmatch 'sources|dev' } | Copy-Item -Destination out/
+          # GitHub stores a space in an asset name as a dot: rename first, so SHA256SUMS.txt names the files as the release does
+          Get-ChildItem out | Where-Object { $_.Name -match ' ' } | Rename-Item -NewName { $_.Name -replace ' ', '.' }
           Get-ChildItem out | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content out/SHA256SUMS.txt -Encoding ascii
       - name: Draft release
         shell: pwsh
