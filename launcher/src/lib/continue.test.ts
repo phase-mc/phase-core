@@ -7,6 +7,7 @@ const world = (target: string, lastPlayedAt: number | null): ContinueItem => ({
   target,
   name: target,
   icon: null,
+  cover: null,
   lastPlayedAt,
   gameMode: 0,
   hardcore: false,

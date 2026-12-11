@@ -100,6 +100,9 @@ PHASE1:eNodTUEKwkAM_IrkvIqCp31FwQfIuk27i9tsaVKxlII37_7Ff9QfmW0gGTIzzMzAPmDnwJ4M3
 ### `sounds/hit/`, `sounds/kill/` (v0.4) — свои звуки удара и победы
 Файлы `.ogg` (Vorbis) до 1 МБ, имя `[A-Za-z0-9 _.-]{1,64}.ogg` (расширение в нижнем регистре; основа не начинается и не кончается точкой или пробелом, без `..`, не `con`/`prn`/`aux`/`nul`/`comN`/`lptN`), не больше 32 в каждой папке. Обе стороны проверяют одно и то же правило; ссылки и файлы с другим именем не используются. Мод их только читает. Лаунчер кладёт туда выбранные файлы (копия с проверкой) и удаляет по запросу игрока.
 
+### `saves/<мир>/phase-cover.png` (v0.5) — обложка мира
+Не в `config/phase-core/`, а в корне папки мира. Мод пишет её в одиночной игре раз за сессию — тот же кадр, что ваниль берёт для `icon.png` (мир отрисован и догружен, без интерфейса), обрезанный по центру до 16:9: PNG 640x360. Запись вне потока рендера; ошибка записи — только в лог. Обе стороны читают файл, только если это обычный файл (не ссылка), не больше 1 МиБ и с сигнатурой PNG; иначе — ванильный `icon.png` 64x64. Лобби мода показывает обложку обрезанной в свой квадрат, лаунчер читает её только для миров из «Продолжить» (≤ 20, после обрезки списка) и отдаёт data URL в `ContinueItem.cover` (у серверов `null`), рисует без пиксельного режима; `icon` остаётся запасным вариантом. `WorldInfo` обложку не несёт: списки миров бывают до 300.
+
 ## 2. Папки лаунчера
 `<appData>` — это `app_data_dir` Tauri.
 ```
@@ -221,7 +224,7 @@ interface GameState { phase: GamePhase; profileId: string | null; pid: number | 
 // Settings (v0.4) дополнительно: theme: "dark" | "light"; accent: "sun" | "ice" | "mint" | "coral" | "bone"; backdrop: "screenshots" | "moon"
 interface WorldInfo { folder: string; name: string; lastPlayed: number; gameMode: 0 | 1 | 2 | 3; hardcore: boolean; day: number; version: string | null; icon: string | null }
 interface ServerInfo { name: string; address: string; icon: string | null; lastJoinedAt: number | null; quickPlay: boolean }
-interface ContinueItem { kind: "world" | "server"; target: string; name: string; icon: string | null; lastPlayedAt: number | null;
+interface ContinueItem { kind: "world" | "server"; target: string; name: string; icon: string | null; cover: string | null; lastPlayedAt: number | null;
   gameMode: number | null; hardcore: boolean | null; day: number | null; version: string | null; address: string | null }
 interface QuickPlay { kind: "world" | "server"; target: string }
 interface ScreenshotInfo { profileId: string; file: string; takenAt: number; width: number; height: number; sizeBytes: number }

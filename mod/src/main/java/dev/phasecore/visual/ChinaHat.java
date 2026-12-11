@@ -28,6 +28,7 @@ import java.util.List;
  * «Шляпа»: a shallow cone over the head that follows its turn and tilt. Lit from the side like the moon: the side that
  * faces the fixed light is bright, the other one sinks into the night colour, and a thin rim of the accent runs along
  * the brim, warmer where the light falls. Seen only by the player, on friends if asked; never through walls.
+ * Under a shader pack the fill and the rim keep at least 85% opacity, or a bright sky would wash the hat out.
  */
 public final class ChinaHat extends Module {
     private static final int SEG = WorldLayers.SEGMENTS;
@@ -47,7 +48,7 @@ public final class ChinaHat extends Module {
     private final FloatSetting size = add(new FloatSetting("hat_size", 1f, 0.6f, 1.6f, 0.1f, FloatSetting.Format.MULTIPLIER));
     private final BoolSetting firstPerson = add(new BoolSetting("hat_first_person", false));
     private final BoolSetting friends = add(new BoolSetting("hat_friends", false));
-    private final BoolSetting hideF1 = add(new BoolSetting("hat_hide_f1", true));
+    private final BoolSetting hideHud = add(new BoolSetting("hat_hide_hud", false));
 
     private final Quaternionf turn = new Quaternionf();
     private final Vector3f normal = new Vector3f();
@@ -83,7 +84,7 @@ public final class ChinaHat extends Module {
             return;
         }
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client.world == null || client.player == null || hideF1.on() && client.options.hudHidden) {
+        if (client.world == null || client.player == null || hideHud.on() && client.options.hudHidden) {
             return;
         }
         Camera camera = context.camera();
@@ -139,6 +140,9 @@ public final class ChinaHat extends Module {
     private void cone(VertexConsumer v, MatrixStack.Entry e, float k) {
         int accent = color.argb();
         float a = opacity.value();
+        if (ShadowPass.shaderPackInUse()) {
+            a = Math.max(a, 0.85f);
+        }
         float r = RADIUS * k;
         float h = HEIGHT * k;
         float y0 = -DROP * k;

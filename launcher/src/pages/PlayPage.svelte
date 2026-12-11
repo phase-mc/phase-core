@@ -149,7 +149,7 @@
   }
 
   function cover(c: ContinueItem, i: number): string | null {
-    return c.icon ?? (covers.length ? covers[i % covers.length] : null);
+    return c.cover ?? c.icon ?? (covers.length ? covers[i % covers.length] : null);
   }
 
   function metaOf(c: ContinueItem): string {
@@ -306,7 +306,7 @@
               ondblclick={() => !app.busy && app.play(quickOf(c))}
             >
               {#if src}
-                <img class="cv" class:pixel={!!c.icon} {src} alt="" />
+                <img class="cv" class:pixel={!c.cover && !!c.icon} {src} alt="" />
               {:else}
                 <ProfileArt hue={(profile?.hue ?? 226) + i * 40} />
               {/if}

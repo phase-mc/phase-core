@@ -246,6 +246,7 @@ export interface ContinueItem {
   target: string;
   name: string;
   icon: string | null;
+  cover: string | null;
   lastPlayedAt: number | null;
   gameMode: number | null;
   hardcore: boolean | null;

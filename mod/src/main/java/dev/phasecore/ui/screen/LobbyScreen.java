@@ -250,7 +250,8 @@ public final class LobbyScreen extends PhaseScreen {
         float iy = g.snap(y + inset);
         Identifier icon = world != null ? quick.worldIcon() : quick.serverIcon();
         if (icon != null) {
-            g.texture(icon, ix, iy, THUMB, THUMB, 0, 0, 64, 64, 64, 64);
+            int side = world != null ? quick.worldIconSide() : 64;
+            g.texture(icon, ix, iy, THUMB, THUMB, 0, 0, side, side, side, side);
         } else {
             g.round(ix, iy, THUMB, THUMB, 5f, Colors.SURFACE_2);
             g.moonPhase(ix + THUMB / 2f, iy + THUMB / 2f, 14f, MoonPhase.MARK, false, Colors.withAlpha(Colors.BONE, 0.85f),

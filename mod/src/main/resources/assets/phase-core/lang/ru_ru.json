@@ -1074,7 +1074,7 @@
   "phase-core.setting.hat_size": "Размер",
   "phase-core.setting.hat_first_person": "В первом лице",
   "phase-core.setting.hat_friends": "На друзьях",
-  "phase-core.setting.hat_hide_f1": "Прятать вместе с HUD (F1)",
+  "phase-core.setting.hat_hide_hud": "Прятать вместе с HUD (F1)",
   "phase-core.setting.trail_from": "Откуда",
   "phase-core.setting.trail_color": "Цвет",
   "phase-core.setting.trail_length": "Длина, блоков",

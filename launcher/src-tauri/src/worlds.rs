@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 
 const MAX_WORLDS: usize = 300;
 const MAX_ICON_BYTES: u64 = 512 << 10;
+const MAX_COVER_BYTES: u64 = 1 << 20;
 const MAX_SERVERS: usize = 200;
 pub const CONTINUE_LIMIT: usize = 20;
 
@@ -48,6 +49,7 @@ pub struct ContinueItem {
     pub target: String,
     pub name: String,
     pub icon: Option<String>,
+    pub cover: Option<String>,
     pub last_played_at: Option<i64>,
     pub game_mode: Option<u8>,
     pub hardcore: Option<bool>,
@@ -63,6 +65,15 @@ pub fn png_data_url(png: &[u8]) -> String {
 fn read_small_png(path: &Path) -> Option<String> {
     let meta = std::fs::symlink_metadata(path).ok()?;
     if !meta.is_file() || meta.len() > MAX_ICON_BYTES {
+        return None;
+    }
+    let bytes = std::fs::read(path).ok()?;
+    bytes.starts_with(b"\x89PNG").then(|| png_data_url(&bytes))
+}
+
+fn read_cover_png(path: &Path) -> Option<String> {
+    let meta = std::fs::symlink_metadata(path).ok()?;
+    if !meta.is_file() || meta.len() > MAX_COVER_BYTES {
         return None;
     }
     let bytes = std::fs::read(path).ok()?;
@@ -229,6 +240,7 @@ pub fn make_continue(worlds: Vec<WorldInfo>, servers: Vec<ServerInfo>) -> Vec<Co
             target: w.folder,
             name: w.name,
             icon: w.icon,
+            cover: None,
             last_played_at: Some(w.last_played),
             game_mode: Some(w.game_mode),
             hardcore: Some(w.hardcore),
@@ -242,6 +254,7 @@ pub fn make_continue(worlds: Vec<WorldInfo>, servers: Vec<ServerInfo>) -> Vec<Co
         target: s.address.clone(),
         name: s.name,
         icon: s.icon,
+        cover: None,
         last_played_at: s.last_joined_at,
         game_mode: None,
         hardcore: None,
@@ -261,7 +274,19 @@ pub fn make_continue(worlds: Vec<WorldInfo>, servers: Vec<ServerInfo>) -> Vec<Co
 }
 
 pub fn continue_list(game_dir: &Path) -> Vec<ContinueItem> {
-    make_continue(list_worlds(game_dir), list_servers(game_dir))
+    let mut items = make_continue(list_worlds(game_dir), list_servers(game_dir));
+    fill_covers(game_dir, &mut items);
+    items
+}
+
+/// Обложки читаются только для миров из уже обрезанного списка «Продолжить».
+fn fill_covers(game_dir: &Path, items: &mut [ContinueItem]) {
+    for it in items.iter_mut().filter(|i| i.kind == "world") {
+        if is_safe_file_name(&it.target) {
+            let path = game_dir.join("saves").join(&it.target).join("phase-cover.png");
+            it.cover = read_cover_png(&path);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -330,6 +355,10 @@ mod tests {
         std::fs::write(saves.join("file.txt"), b"x").unwrap();
         let png = b"\x89PNG\r\n\x1a\nxxxx";
         std::fs::write(saves.join("new").join("icon.png"), png).unwrap();
+        std::fs::write(saves.join("new").join("phase-cover.png"), png).unwrap();
+        let mut big = png.to_vec();
+        big.resize((MAX_COVER_BYTES + 1) as usize, 0);
+        std::fs::write(saves.join("old").join("phase-cover.png"), big).unwrap();
 
         let w = list_worlds(d.path());
         assert_eq!(w.len(), 2);
@@ -342,6 +371,11 @@ mod tests {
         assert_eq!(w[1].day, 1);
         assert!(w[1].icon.is_none());
         assert!(list_worlds(&d.path().join("nope")).is_empty());
+
+        let items = continue_list(d.path());
+        let by = |t: &str| items.iter().find(|i| i.target == t).unwrap();
+        assert!(by("new").cover.as_ref().unwrap().starts_with("data:image/png;base64,"));
+        assert!(by("old").cover.is_none());
     }
 
     #[test]

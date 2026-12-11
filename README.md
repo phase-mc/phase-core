@@ -5,6 +5,14 @@
 
 Сайт: https://core.phase.yeskendir.com · Скачать: [Releases](https://github.com/phase-mc/phase-core/releases)
 
+![Игрок в шляпе Phase и плаще с луной на вишнёвом холме, кадр из Phase Core с шейдерами](site/assets/img/hero-1920.webp)
+
+| Пульт на Right Shift | Лаунчер, экран «Играть» |
+| --- | --- |
+| ![Пульт Phase Core, категория «Персонаж»](site/assets/img/pult-960.webp) | ![Лаунчер Phase Core, экран «Играть»](site/assets/img/launcher-ru-960.webp) |
+| **Бой: метка цели и карточка противника** | **Пауза листом** |
+| ![Метка цели и карточка противника с HUD Phase Core](site/assets/img/combat-960.webp) | ![Пауза Phase Core: лист с миром и плитки разделов](site/assets/img/pause-960.webp) |
+
 ## Что внутри
 
 - **Лаунчер** (`launcher/`, Tauri 2, Svelte 5, Rust) сам ставит Java 21, Minecraft, Fabric и FPS-ядро
@@ -60,7 +68,7 @@ npm run tauri build
 `SHA256SUMS.txt`. Проверить скачанный установщик:
 
 ```powershell
-Get-FileHash ".\Phase Core_*_x64-setup.exe" -Algorithm SHA256
+Get-FileHash ".\Phase.Core_*_x64-setup.exe" -Algorithm SHA256
 ```
 
 ## Лицензия
@@ -73,6 +81,8 @@ Phase Core — неофициальный продукт для Minecraft, не 
 ---
 
 ## English
+
+![The Phase Core launcher, Play screen](site/assets/img/launcher-en-960.webp)
 
 Phase Core is a Minecraft 1.21.1 Fabric client: a Windows launcher (Tauri 2, Svelte 5, Rust) that installs
 Java 21, Minecraft, Fabric and a compatible FPS core, plus an in-game mod with a lobby, a control panel on Right

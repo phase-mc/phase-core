@@ -13,6 +13,7 @@ import net.minecraft.client.network.ServerAddress;
 import net.minecraft.client.network.ServerInfo;
 import net.minecraft.client.option.ServerList;
 import net.minecraft.client.texture.NativeImage;
+import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtSizeTracker;
@@ -55,6 +56,13 @@ public final class QuickPlay {
     /** The newest world, kept while a reload runs so the card does not blink. */
     private LevelSummary newest;
     private WorldIcon newestIcon;
+    /** The sharp cover of the offered world (phase-cover.png, cropped to a square), when the world has one. */
+    private NativeImageBackedTexture coverTexture;
+    /** Modified time of the cover file as last read; -1 when the file was absent. */
+    private long coverStamp = -1L;
+    private static final Identifier COVER_ID = Identifier.of("phase-core", "lobby/world_cover");
+    /** Side of the square the cover is cut to, in texels. */
+    public static final int COVER_SIDE = 256;
     private long newestDay = -1;
     private int totalWorlds = -1;
     private ServerList servers;
@@ -127,17 +135,82 @@ public final class QuickPlay {
                 newestIcon.close();
                 newestIcon = null;
             }
+            closeCover();
+            coverStamp = -1L;
         }
         if (summary != null) {
             if (newestIcon == null) {
                 loadWorldIcon(summary);
+            } else if (summary.getIconPath() != null) {
+                // same world played again in this session: pick up a fresher cover
+                loadCover(summary.getIconPath());
             }
             readDay(summary);
         }
     }
 
+    private void closeCover() {
+        if (coverTexture != null) {
+            client.getTextureManager().destroyTexture(COVER_ID);
+            coverTexture.close();
+            coverTexture = null;
+        }
+    }
+
+    /** phase-cover.png of the world: a plain file up to 1 MiB with the PNG signature, cut to a centred square. */
+    private void loadCover(Path icon) {
+        Path cover = icon.resolveSibling("phase-cover.png");
+        try {
+            long stamp = -1L;
+            if (Files.isRegularFile(cover, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                stamp = Files.getLastModifiedTime(cover, java.nio.file.LinkOption.NOFOLLOW_LINKS).toMillis();
+            }
+            if (stamp == coverStamp) {
+                return;
+            }
+            coverStamp = stamp;
+            if (stamp < 0L) {
+                closeCover();
+                return;
+            }
+            if (Files.size(cover) > 1024L * 1024L) {
+                closeCover();
+                return;
+            }
+            byte[] bytes = Files.readAllBytes(cover);
+            if (bytes.length < 8 || (bytes[0] & 0xFF) != 0x89 || bytes[1] != 'P' || bytes[2] != 'N' || bytes[3] != 'G') {
+                closeCover();
+                return;
+            }
+            try (NativeImage source = NativeImage.read(new java.io.ByteArrayInputStream(bytes))) {
+                int side = Math.min(source.getWidth(), source.getHeight());
+                if (side < 16) {
+                    closeCover();
+                    return;
+                }
+                NativeImage square = new NativeImage(COVER_SIDE, COVER_SIDE, false);
+                try {
+                    source.resizeSubRectTo((source.getWidth() - side) / 2, (source.getHeight() - side) / 2, side, side, square);
+                } catch (RuntimeException e) {
+                    square.close();
+                    throw e;
+                }
+                closeCover();
+                coverTexture = new NativeImageBackedTexture(square);
+                coverTexture.setFilter(true, false);
+                client.getTextureManager().registerTexture(COVER_ID, coverTexture);
+            }
+        } catch (Exception e) {
+            closeCover();
+            coverStamp = -1L;
+        }
+    }
+
     private void loadWorldIcon(LevelSummary summary) {
         Path icon = summary.getIconPath();
+        if (icon != null) {
+            loadCover(icon);
+        }
         if (icon == null || !Files.isRegularFile(icon)) {
             return;
         }
@@ -248,6 +321,7 @@ public final class QuickPlay {
             newestIcon.close();
             newestIcon = null;
         }
+        closeCover();
         if (serverIcon != null) {
             serverIcon.close();
             serverIcon = null;
@@ -293,7 +367,15 @@ public final class QuickPlay {
     }
 
     public Identifier worldIcon() {
+        if (coverTexture != null) {
+            return COVER_ID;
+        }
         return newestIcon == null ? null : newestIcon.getTextureId();
+    }
+
+    /** Side in texels of the texture {@link #worldIcon()} returns: the cover's, or the game's 64. */
+    public int worldIconSide() {
+        return coverTexture != null ? COVER_SIDE : 64;
     }
 
     public Identifier serverIcon() {

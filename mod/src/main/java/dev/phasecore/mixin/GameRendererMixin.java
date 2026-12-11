@@ -26,6 +26,13 @@ public abstract class GameRendererMixin {
         Motion.frame();
     }
 
+    /** The sharp world cover: taken right after the game's own icon check, once the world is drawn and before the HUD. */
+    @Inject(method = "render", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/render/GameRenderer;updateWorldIcon()V", shift = At.Shift.AFTER))
+    private void phasecore$worldCover(RenderTickCounter tickCounter, boolean tick, CallbackInfo ci) {
+        dev.phasecore.visual.WorldCover.tick(MinecraftClient.getInstance());
+    }
+
     /** Zoom narrows the world FOV only; the held item keeps its normal FOV. */
     @ModifyReturnValue(method = "getFov", at = @At("RETURN"))
     private double phasecore$zoom(double fov, Camera camera, float tickDelta, boolean changingFov) {

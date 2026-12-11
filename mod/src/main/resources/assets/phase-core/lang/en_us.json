@@ -1074,7 +1074,7 @@
   "phase-core.setting.hat_size": "Size",
   "phase-core.setting.hat_first_person": "In first person",
   "phase-core.setting.hat_friends": "On friends",
-  "phase-core.setting.hat_hide_f1": "Hide with the HUD (F1)",
+  "phase-core.setting.hat_hide_hud": "Hide with the HUD (F1)",
   "phase-core.setting.trail_from": "From",
   "phase-core.setting.trail_color": "Colour",
   "phase-core.setting.trail_length": "Length, blocks",
