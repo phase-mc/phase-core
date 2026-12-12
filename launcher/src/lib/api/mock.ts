@@ -299,7 +299,7 @@ function contentOf(pid: string) {
       }));
     if (pid === "default") {
       mods.push(
-        { fileName: "phase-core-0.4.0.jar", name: "Phase Core", version: "0.4.0", enabled: true, managed: true, projectId: null, iconUrl: null, sizeBytes: 412_000 },
+        { fileName: "phase-core-0.5.0.jar", name: "Phase Core", version: "0.5.0", enabled: true, managed: true, projectId: null, iconUrl: null, sizeBytes: 412_000 },
         { fileName: "appleskin-fabric-mc1.21-3.0.6.jar", name: "AppleSkin", version: "3.0.6", enabled: true, managed: false, projectId: "EsAfCjCV", iconUrl: null, sizeBytes: 96_000 },
         { fileName: "xaeros-minimap-25.2.jar.disabled", name: "Xaero's Minimap", version: "25.2", enabled: false, managed: false, projectId: "1bokaNcj", iconUrl: null, sizeBytes: 2_640_000 },
       );
@@ -463,7 +463,7 @@ async function runGame(profileId: string) {
   emit("game://state", game);
   const lines = [
     "[main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.14",
-    "[main/INFO]: Loading 15 mods: phase-core 0.4.0, sodium 0.6.13, lithium 0.15.1, …",
+    "[main/INFO]: Loading 15 mods: phase-core 0.5.0, sodium 0.6.13, lithium 0.15.1, …",
     "[Render thread/INFO]: Setting user: Phase_Player",
     "[Render thread/INFO]: Backend library: LWJGL version 3.3.3",
     "[Render thread/WARN]: Missing sound for event: minecraft:item.goat_horn.play",
@@ -549,7 +549,7 @@ const handlers: Record<string, (a: never) => unknown> = {
       skins,
       capes,
       system: {
-        appVersion: "0.3.0",
+        appVersion: "0.5.0",
         os: "windows",
         arch: "x86_64",
         totalMemoryMb: 16_384,
@@ -603,7 +603,7 @@ const handlers: Record<string, (a: never) => unknown> = {
     return {
       lines: [
         "[12:04:11] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.14",
-        "[12:04:12] [main/INFO]: Loading 15 mods: phase-core 0.4.0, sodium 0.6.13, lithium 0.15.1, …",
+        "[12:04:12] [main/INFO]: Loading 15 mods: phase-core 0.5.0, sodium 0.6.13, lithium 0.15.1, …",
         "[12:04:15] [Render thread/INFO]: Setting user: Phase_Player",
         "[12:04:16] [Render thread/WARN]: Missing sound for event: minecraft:item.goat_horn.play",
         "[12:04:18] [Render thread/INFO]: [Phase Core] skin.json: скин Phase, плащ Полумесяц",

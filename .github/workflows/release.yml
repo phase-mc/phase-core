@@ -23,7 +23,7 @@ jobs:
         working-directory: launcher
         run: |
           npm ci
-          npm run tauri build
+          npm run release
       - name: Collect files and checksums
         shell: pwsh
         run: |

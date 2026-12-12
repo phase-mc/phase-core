@@ -52,13 +52,15 @@
 cd mod
 .\gradlew.bat build
 
-# лаунчер: проверки и установщик в launcher/src-tauri/target/release/bundle/nsis/
+# лаунчер: проверки и установщик с модом внутри в launcher/src-tauri/target/release/bundle/nsis/
 cd ..\launcher
 npm ci
 npm run check
 npm test
-npm run tauri build
+npm run release
 ```
+
+`npm run release` берёт из `mod/build/libs/` jar той версии, что указана в `mod/gradle.properties`, и кладёт его в установщик рядом с лаунчером: установленный лаунчер ставит этот мод в каждый профиль. Без собранного мода команда остановится с подсказкой.
 
 `npm run tauri dev` запускает лаунчер в режиме разработки. Rust-тесты: `cargo test` в `launcher/src-tauri`.
 

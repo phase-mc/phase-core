@@ -107,7 +107,7 @@ const EMPTY_SETTINGS: Settings = {
 };
 
 const EMPTY_SYSTEM: SystemInfo = {
-  appVersion: "0.3.0",
+  appVersion: "0.5.0",
   os: "",
   arch: "",
   totalMemoryMb: 0,

@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Download Phase Core: launcher 0.3.0 for Windows</title>
+<title>Download Phase Core: launcher 0.5.0 for Windows</title>
 <meta name="description" content="The Phase Core installer for Windows 10 and 11, 64-bit. The launcher downloads Java 21, Minecraft 1.21.1 and Fabric itself on the first launch.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Phase Core">
 <meta property="og:locale" content="en_US">
 <meta property="og:url" content="https://core.phase.yeskendir.com/en/download/">
-<meta property="og:title" content="Download Phase Core: launcher 0.3.0 for Windows">
+<meta property="og:title" content="Download Phase Core: launcher 0.5.0 for Windows">
 <meta property="og:description" content="An installer for Windows 10 and 11: the launcher sets up the game, Java 21 and Fabric itself.">
 <meta property="og:image" content="https://core.phase.yeskendir.com/share-en.jpg">
 <meta property="og:image:width" content="1200">
@@ -60,8 +60,8 @@
         <h1 class="h-l" id="dl-h">Phase Core <span class="dim">for Windows.</span></h1>
         <p class="lead">On the first launch the launcher downloads Java 21, Minecraft 1.21.1 and Fabric itself, then opens your world in one click. Free, no subscription.</p>
         <div class="file">
-          <div class="file__name">Phase.Core_0.3.0_x64-setup.exe</div>
-          <div class="file__meta"><span>Launcher <b>0.3.0</b></span><span>Mod <b>0.4.0</b></span><span>Minecraft <b>1.21.1</b></span></div>
+          <div class="file__name">Phase.Core_0.5.0_x64-setup.exe</div>
+          <div class="file__meta"><span>Launcher <b>0.5.0</b></span><span>Mod <b>0.5.0</b></span><span>Minecraft <b>1.21.1</b></span></div>
           <button class="btn btn--sun" type="button" disabled data-release data-ready="Download for Windows"><span data-label>Soon</span></button>
           <p class="note" data-release-note>The installer will appear in the <a href="https://github.com/phase-mc/phase-core/releases">GitHub releases</a>. Until it is there, the button stays off.</p>
         </div>
@@ -81,7 +81,7 @@
         <p class="lead">It takes a few minutes, and most of that time the launcher is downloading the game.</p>
       </div>
       <ol class="steps rise">
-        <li><h3>Run the installer</h3><p>Open Phase.Core_0.3.0_x64-setup.exe and go through the setup steps.</p></li>
+        <li><h3>Run the installer</h3><p>Open Phase.Core_0.5.0_x64-setup.exe and go through the setup steps.</p></li>
         <li><h3>Go through three steps</h3><p>The launcher asks for a name and an accent colour. A profile with the Phase FPS core is already set up.</p></li>
         <li><h3>Press Continue</h3><p>The first launch downloads Java 21, Minecraft 1.21.1 and Fabric. After that the game starts right away.</p></li>
         <li><h3>Open the Console</h3><p>In game, press Right Shift: modules, the HUD and configs sit in six categories.</p></li>
@@ -108,7 +108,7 @@
       <div class="rise">
         <ol class="points">
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg><div><b>Download two files</b><span>The installer and SHA256SUMS.txt from the same GitHub release.</span></div></li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"/></svg><div><b>Hash it in PowerShell</b><span>In the installer's folder:</span><pre class="code"><code>(Get-FileHash ".\Phase.Core_0.3.0_x64-setup.exe" -Algorithm SHA256).Hash</code></pre></div></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"/></svg><div><b>Hash it in PowerShell</b><span>In the installer's folder:</span><pre class="code"><code>(Get-FileHash ".\Phase.Core_0.5.0_x64-setup.exe" -Algorithm SHA256).Hash</code></pre></div></li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg><div><b>Compare the lines</b><span>The hash must match the installer's line in SHA256SUMS.txt. If it does not, do not run the file.</span></div></li>
         </ol>
         <p class="note">To build the launcher and the mod yourself, follow the <a href="https://github.com/phase-mc/phase-core#readme">README</a>.</p>
