@@ -47,7 +47,7 @@
   "profileId": "default",
   "profileName": "Основной",
   "fpsPreset": "balanced",
-  "launcherVersion": "0.5.0",
+  "launcherVersion": "0.5.1",
   "accent": "sun",
   "theme": "dark"
 }

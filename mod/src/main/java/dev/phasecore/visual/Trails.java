@@ -36,6 +36,8 @@ public final class Trails extends Module {
     private static final double MIN_STEP = 0.07;
     /** A friend's ring is freed when the friend was not seen this long, ms. */
     private static final double FORGET_MS = 3000.0;
+    /** How many lengthwise strips stand in for the light across the ribbon under a shader pack. */
+    private static final int PACK_STRIPS = 12;
 
     private final ChoiceSetting from = add(new ChoiceSetting("trail_from", "feet", "feet", "spine"));
     private final ColorSetting color = add(ColorSetting.themed("trail_color", ColorSetting.THEME));
@@ -242,6 +244,7 @@ public final class Trails extends Module {
             }
         }
         int accent = color.argb();
+        int strips = ShadowPass.shaderPackInUse() ? PACK_STRIPS : 1;
         float half = width.value() * 0.5f;
         float sxPrev = 0f;
         float syPrev = 1f;
@@ -293,11 +296,23 @@ public final class Trails extends Module {
             float xB = px[i] - sx * w;
             float yB = py[i] - sy * w;
             float zB = pz[i] - sz * w;
-            if (i > 0) {
+            if (i > 0 && strips == 1) {
                 v.vertex(e, lxA, lyA, lzA).color(cAPrev);
                 v.vertex(e, xA, yA, zA).color(cA);
                 v.vertex(e, xB, yB, zB).color(cB);
                 v.vertex(e, lxB, lyB, lzB).color(cBPrev);
+            } else if (i > 0) {
+                // shader packs may paint a whole triangle with the colour of one vertex: a warm and a dark edge on the
+                // same quad would turn into saw teeth, so here every strip has one colour across
+                for (int s = 0; s < strips; s++) {
+                    float k0 = (float) s / strips;
+                    float k1 = (float) (s + 1) / strips;
+                    int c = Colors.lerp(cA, cB, (s + 0.5f) / strips);
+                    v.vertex(e, lxA + (lxB - lxA) * k0, lyA + (lyB - lyA) * k0, lzA + (lzB - lzA) * k0).color(c);
+                    v.vertex(e, xA + (xB - xA) * k0, yA + (yB - yA) * k0, zA + (zB - zA) * k0).color(c);
+                    v.vertex(e, xA + (xB - xA) * k1, yA + (yB - yA) * k1, zA + (zB - zA) * k1).color(c);
+                    v.vertex(e, lxA + (lxB - lxA) * k1, lyA + (lyB - lyA) * k1, lzA + (lzB - lzA) * k1).color(c);
+                }
             }
             lxA = xA;
             lyA = yA;

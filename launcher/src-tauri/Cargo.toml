@@ -1,6 +1,6 @@
 [package]
 name = "phase-core-launcher"
-version = "0.5.0"
+version = "0.5.1"
 description = "Phase Core launcher"
 license = "GPL-3.0-only"
 repository = "https://github.com/phase-mc/phase-core"
