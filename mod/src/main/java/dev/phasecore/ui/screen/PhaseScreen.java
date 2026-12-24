@@ -200,7 +200,7 @@ public abstract class PhaseScreen extends Screen {
         float x = (uw - w) / 2f;
         float y = uh - h - 14f + (1f - t) * 6f;
         g.pushAlpha(t);
-        g.shadow(x, y + 2, w, h, 6f, 10f, 0x55000000);
+        g.shadow(x, y, w, h, 6f, 0f, 2f, 2f, 10f, 0x55000000);
         g.round(x, y, w, h, 6f, Colors.withAlpha(Colors.SURFACE_1, 0.96f));
         g.stroke(x, y, w, h, 6f, g.px(), Colors.LINE_STRONG);
         Txt.draw(g, toast, x + 12f, y + (h - Txt.height(g, Txt.BODY)) / 2f, Txt.BODY, Colors.BONE);

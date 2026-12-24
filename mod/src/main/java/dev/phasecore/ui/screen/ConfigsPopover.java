@@ -180,7 +180,7 @@ final class ConfigsPopover implements PhaseScreen.Popover {
     @Override
     public void render(Gfx g, Ui ui, float x, float y, float w, float h) {
         // a tall list over the tiles and the live preview: a fully opaque surface, so nothing shows through it
-        g.shadow(x, y + 4, w, h, W.POPOVER_R, 14f, 0x59000000);
+        g.shadow(x, y, w, h, W.POPOVER_R, 0f, 4f, 4f, 14f, 0x59000000);
         g.round(x, y, w, h, W.POPOVER_R, Colors.SURFACE_2);
         g.stroke(x, y, w, h, W.POPOVER_R, g.px(), Colors.LINE_STRONG);
         g.rim(x, y, w, h, W.POPOVER_R, ThemeAccent.current());

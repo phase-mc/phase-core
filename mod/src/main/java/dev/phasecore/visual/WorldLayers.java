@@ -37,6 +37,15 @@ public final class WorldLayers extends RenderLayer {
             false, true, MultiPhaseParameters.builder().program(COLOR_PROGRAM).layering(VIEW_OFFSET_Z_LAYERING)
                     .transparency(TRANSLUCENT_TRANSPARENCY).cull(DISABLE_CULLING).writeMaskState(COLOR_MASK).build(false));
 
+    /**
+     * Only the depth of the same quads, drawn right after them under a shader pack. Packs lay clouds and distance fog over
+     * the picture later and take the distance from the depth, so without it they cover the shape as if it were as far as
+     * whatever is behind it.
+     */
+    static final RenderLayer QUADS_DEPTH = RenderLayer.of("phase_core_quads_depth", VertexFormats.POSITION_COLOR,
+            VertexFormat.DrawMode.QUADS, 1536, false, false, MultiPhaseParameters.builder().program(COLOR_PROGRAM)
+                    .layering(VIEW_OFFSET_Z_LAYERING).cull(DISABLE_CULLING).writeMaskState(DEPTH_MASK).build(false));
+
     /** The same quads without the depth test: the target mark through walls, where allowed. */
     static final RenderLayer QUADS_WALLS = RenderLayer.of("phase_core_quads_walls", VertexFormats.POSITION_COLOR,
             VertexFormat.DrawMode.QUADS, 1536, false, true, MultiPhaseParameters.builder().program(COLOR_PROGRAM)

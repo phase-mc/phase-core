@@ -267,7 +267,7 @@ public final class SettingsScreen extends PhaseScreen {
         float px = g.snap((uw - pw) / 2f);
         float py = g.snap(padY);
         // one window on surface-1 with the rim of light; a little glass over the world, solid over the menus
-        g.shadow(px, py + 20f, pw, ph - 10f, W.MODAL_R, 30f, Colors.withAlpha(0xFF000000, 0.5f));
+        g.shadow(px, py, pw, ph, W.MODAL_R, 0f, 20f, 10f, 30f, Colors.withAlpha(0xFF000000, 0.5f));
         g.panel(px, py, pw, ph, W.MODAL_R, Colors.withAlpha(Colors.SURFACE_1, inWorld() ? 0.93f : 0.97f), Colors.LINE);
         ui.block("settings#panel", px, py, pw, ph);
 

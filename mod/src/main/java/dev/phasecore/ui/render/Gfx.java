@@ -326,13 +326,18 @@ public final class Gfx {
         }
     }
 
-    /** Soft halo around a rounded rect, fading out over {@code size} units (for popovers and modals). */
-    public void shadow(float x, float y, float w, float h, float r, float size, int color) {
+    /**
+     * Soft shadow of the panel {@code x, y, w, h}, fading out over {@code size} units; drawn before the panel itself.
+     * Its body is the panel moved in by {@code inset} on the left and right, with its top lowered by {@code top} and its
+     * bottom by {@code bottom}. The part of the body that shows under the panel's lower edge is filled; nothing is
+     * filled behind the panel, so a see-through one keeps its look.
+     */
+    public void shadow(float x, float y, float w, float h, float r, float inset, float top, float bottom, float size, int color) {
         int c = tint(color);
         if (Colors.alpha(c) == 0 || size <= 0) {
             return;
         }
-        outline(x, y, w, h, r);
+        outline(x + inset, y + top, w - inset * 2f, h - top + bottom, r);
         VertexConsumer vc = shapes();
         Matrix4f m = matrix();
         int clear = c & 0x00FFFFFF;
@@ -342,6 +347,22 @@ public final class Gfx {
             quad(vc, m, ox[i], oy[i], c, ox[j], oy[j], c, ox[j] + nx[j] * size, oy[j] + ny[j] * size, clear,
                     ox[i] + nx[i] * size, oy[i] + ny[i] * size, clear);
         }
+        // the second half of the outline is its bottom, from right to left: without this fill a lighter strip would
+        // stay between the panel and its lowered shadow
+        for (int i = n / 2; i < n - 1; i++) {
+            float ya = Math.min(oy[i], bottomEdge(ox[i], x, y, w, h, r));
+            float yb = Math.min(oy[i + 1], bottomEdge(ox[i + 1], x, y, w, h, r));
+            if (oy[i] > ya || oy[i + 1] > yb) {
+                quad(vc, m, ox[i], ya, c, ox[i + 1], yb, c, ox[i + 1], oy[i + 1], c, ox[i], oy[i], c);
+            }
+        }
+    }
+
+    /** Height of the lower edge of a rounded rect at {@code px}, following its corners. */
+    static float bottomEdge(float px, float x, float y, float w, float h, float r) {
+        float k = Math.max(0f, Math.min(r, Math.min(w, h) / 2f));
+        float into = Math.min(k, Math.max(0f, Math.max(x + k - px, px - (x + w - k))));
+        return y + h - k + (float) Math.sqrt(k * k - into * into);
     }
 
     /**

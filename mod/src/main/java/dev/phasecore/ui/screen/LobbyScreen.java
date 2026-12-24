@@ -240,7 +240,7 @@ public final class LobbyScreen extends PhaseScreen {
         // the card rises a little under the pointer; it is hit where it rests, so the edge never flickers
         ui.click(id, x, y, CARD_W, CARD_H, continueNow);
         y = g.snap(y - hv);
-        g.shadow(x + 6f, y + 18f, CARD_W - 12f, CARD_H - 12f, CARD_R, 26f, Colors.withAlpha(0xFF000000, 0.32f));
+        g.shadow(x, y, CARD_W, CARD_H, CARD_R, 6f, 18f, 6f, 26f, Colors.withAlpha(0xFF000000, 0.32f));
         g.round(x, y, CARD_W, CARD_H, CARD_R, Colors.withAlpha(Colors.SURFACE_1, 0.70f + 0.12f * hv));
         g.rim(x, y, CARD_W, CARD_H, CARD_R, accent);
 

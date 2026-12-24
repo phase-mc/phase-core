@@ -14,6 +14,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.render.Camera;
+import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.util.math.MatrixStack;
@@ -28,7 +29,8 @@ import java.util.List;
  * «Шляпа»: a shallow cone over the head that follows its turn and tilt. Lit from the side like the moon: the side that
  * faces the fixed light is bright, the other one sinks into the night colour, and a thin rim of the accent runs along
  * the brim, warmer where the light falls. Seen only by the player, on friends if asked; never through walls.
- * Under a shader pack the fill and the rim keep at least 85% opacity, or a bright sky would wash the hat out.
+ * Under a shader pack the fill and the rim keep at least 85% opacity, or a bright sky would wash the hat out, and the hat
+ * also writes its depth, or the pack would lay clouds and distance fog over it.
  */
 public final class ChinaHat extends Module {
     private static final int SEG = WorldLayers.SEGMENTS;
@@ -87,6 +89,15 @@ public final class ChinaHat extends Module {
         if (client.world == null || client.player == null || hideHud.on() && client.options.hudHidden) {
             return;
         }
+        hats(context, consumers, client, WorldLayers.QUADS);
+        if (ShadowPass.shaderPackInUse()) {
+            // after all the colour, so the far side of the cone still shows through the near one
+            hats(context, consumers, client, WorldLayers.QUADS_DEPTH);
+        }
+    }
+
+    private void hats(WorldRenderContext context, VertexConsumerProvider.Immediate consumers, MinecraftClient client,
+                      RenderLayer layer) {
         Camera camera = context.camera();
         float delta = context.tickCounter().getTickDelta(false);
         boolean friendsToo = friends.on() && Features.on(Features.friends);
@@ -99,12 +110,12 @@ public final class ChinaHat extends Module {
                 continue;
             }
             if (v == null) {
-                v = consumers.getBuffer(WorldLayers.QUADS);
+                v = consumers.getBuffer(layer);
             }
             draw(v, context.matrixStack(), camera.getPos(), p, delta);
         }
         if (v != null) {
-            consumers.draw(WorldLayers.QUADS);
+            consumers.draw(layer);
         }
     }
 

@@ -309,7 +309,7 @@ final class KeyboardMap implements Form.Block {
         if (y < 4f) {
             y = top + 30f;
         }
-        g.shadow(x, y + 3f, w, h, 8f, 10f, 0x59000000);
+        g.shadow(x, y, w, h, 8f, 0f, 3f, 3f, 10f, 0x59000000);
         g.round(x, y, w, h, 8f, Colors.withAlpha(Colors.SURFACE_1, 0.96f));
         g.stroke(x, y, w, h, 8f, g.px(), Colors.LINE_STRONG);
         Txt.draw(g, Txt.fit(g, head, Txt.BODY, w - 20f, Weight.SEMIBOLD), x + 10f, y + 9f, Txt.BODY, Colors.BONE, Weight.SEMIBOLD);

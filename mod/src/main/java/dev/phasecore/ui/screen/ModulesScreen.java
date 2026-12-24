@@ -397,7 +397,7 @@ public final class ModulesScreen extends PhaseScreen implements ModuleList.Host,
         g.pushAlpha(o * (1f - (1f - PEEK) * p));
 
         float r = 11f;
-        g.shadow(x, y + 14f, w, h, r, 28f, Colors.withAlpha(0xFF000000, 0.45f));
+        g.shadow(x, y, w, h, r, 0f, 14f, 14f, 28f, Colors.withAlpha(0xFF000000, 0.45f));
         // without a world behind it the window is a dense surface rather than glass
         g.round(x, y, w, h, r, inWorld() ? Colors.GLASS : Colors.withAlpha(Colors.SURFACE_1, 0.97f));
         g.rim(x, y, w, h, r, ThemeAccent.current());

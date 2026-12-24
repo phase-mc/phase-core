@@ -88,7 +88,7 @@ public final class Controls {
     /** Primary action: accent fill (its hover shade on hover) and a soft accent shadow; returns the text colour. */
     public static int primary(Gfx g, float x, float y, float w, float h, float r, float hover) {
         int accent = ThemeAccent.current();
-        g.shadow(x + 2, y + 3, w - 4, h - 2, r, 7f, Colors.withAlpha(accent, 0.14f + 0.08f * hover));
+        g.shadow(x, y, w, h, r, 2f, 3f, 1f, 7f, Colors.withAlpha(accent, 0.14f + 0.08f * hover));
         g.round(x, y, w, h, r, Colors.lerp(accent, Colors.hover(accent), hover));
         return Colors.ON_SUN;
     }

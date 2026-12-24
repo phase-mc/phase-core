@@ -320,7 +320,7 @@ public final class W {
 
     /** Popover surface: surface-1, strong line, rim of light and a deep soft shadow. */
     public static void popover(Gfx g, float x, float y, float w, float h) {
-        g.shadow(x, y + 4, w, h, POPOVER_R, 14f, 0x59000000);
+        g.shadow(x, y, w, h, POPOVER_R, 0f, 4f, 4f, 14f, 0x59000000);
         g.round(x, y, w, h, POPOVER_R, Colors.withAlpha(Colors.SURFACE_1, 0.96f));
         g.stroke(x, y, w, h, POPOVER_R, g.px(), Colors.LINE_STRONG);
         g.rim(x, y, w, h, POPOVER_R, ThemeAccent.current());

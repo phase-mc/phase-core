@@ -569,7 +569,7 @@ final class Pages {
 
         @Override
         public void render(Gfx g, Ui ui, float x, float y, float w, float h) {
-            g.shadow(x, y + 6f, w, h, W.MODAL_R, 18f, Colors.SHADOW);
+            g.shadow(x, y, w, h, W.MODAL_R, 0f, 6f, 6f, 18f, Colors.SHADOW);
             g.round(x, y, w, h, W.MODAL_R, Colors.withAlpha(Colors.SURFACE_1, 0.96f));
             g.stroke(x, y, w, h, W.MODAL_R, g.px(), Colors.LINE_STRONG);
             Txt.drawBold(g, Txt.tr("phase-core.settings.fabulous.title"), x + 16f, y + 16f, Txt.BODY, Colors.BONE);
