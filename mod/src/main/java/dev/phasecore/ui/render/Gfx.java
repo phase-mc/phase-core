@@ -734,7 +734,7 @@ public final class Gfx {
 
     /**
      * Clips to a rect given in drawing units. {@code unitToGui} converts units to GUI pixels
-     * (GuiGraphics scissors ignore the matrix stack).
+     * (the matrix stack is left out of it).
      */
     public void scissor(float x, float y, float w, float h, float unitToGui, float offsetX, float offsetY) {
         flush();
@@ -742,7 +742,14 @@ public final class Gfx {
         int y1 = (int) Math.floor((y + offsetY) * unitToGui);
         int x2 = (int) Math.ceil((x + offsetX + w) * unitToGui);
         int y2 = (int) Math.ceil((y + offsetY + h) * unitToGui);
+        //? if >=1.21.11 {
+        /*// here the game moves the clip area with the matrix, and this one is in GUI pixels already
+        ctx.pose().pushMatrix().identity();
         ctx.enableScissor(x1, y1, Math.max(x1, x2), Math.max(y1, y2));
+        ctx.pose().popMatrix();
+        *///?} else {
+        ctx.enableScissor(x1, y1, Math.max(x1, x2), Math.max(y1, y2));
+        //?}
     }
 
     public void endScissor() {
