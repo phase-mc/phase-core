@@ -1,0 +1,30 @@
+name: Installer check
+# Installs a published version over an older one, opens and removes it. Started by hand, publishes nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: 'Version to check', required: true, default: '0.5.3' }
+      previous: { description: 'Version it goes over', required: true, default: '0.5.2' }
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.repository == 'phase-mc/phase-core'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install, update, open and remove the launcher
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+          PREVIOUS: ${{ inputs.previous }}
+        run: |
+          foreach ($v in $env:VERSION, $env:PREVIOUS) { if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Not a version: $v" } }
+          $url = { param($v) "https://github.com/phase-mc/phase-core/releases/download/v$v/Phase.Core_${v}_x64-setup.exe" }
+          Invoke-WebRequest (& $url $env:VERSION) -OutFile setup.exe
+          ./launcher/scripts/smoke-installer.ps1 -Setup setup.exe -Version $env:VERSION -Previous (& $url $env:PREVIOUS)
+      - name: Picture of the failed check
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: smoke, path: '${{ runner.temp }}/smoke.png', if-no-files-found: ignore }

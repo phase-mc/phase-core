@@ -29,19 +29,35 @@ function Install([string]$file) {
   if (-not (Test-Path $exe)) { throw "$exe is missing after the installation" }
 }
 
+# What the machine shows when the window does not come: processes, the debug port and a picture of the screen.
+function Show-State {
+  Write-Host '--- state'
+  Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'phase-core|msedgewebview2|setup|WerFault' } | ForEach-Object { Write-Host "$($_.ProcessId) $($_.Name) $($_.CommandLine)" }
+  try { Write-Host (Invoke-WebRequest "http://127.0.0.1:$port/json" -TimeoutSec 3).Content } catch { Write-Host "port ${port}: $_" }
+  $wv = Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue
+  Write-Host "WebView2 $($wv.pv)"
+  try {
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+    $bmp = [System.Drawing.Bitmap]::new($b.Width, $b.Height)
+    [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+    $bmp.Save((Join-Path $env:RUNNER_TEMP 'smoke.png'))
+  } catch { Write-Host "no picture: $_" }
+}
+
 # Starts the launcher, waits for its page inside the window, closes it.
 function Open-Launcher {
   $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$port"
   $p = Start-Process $exe -PassThru
   try {
     $page = $null
-    foreach ($i in 1..45) {
+    foreach ($i in 1..90) { # the first start of WebView2 on a fresh machine is slow
       Start-Sleep 1
       if ($p.HasExited) { throw "The launcher closed itself with code $($p.ExitCode)" }
       try { $page = (Invoke-RestMethod "http://127.0.0.1:$port/json" -TimeoutSec 2) | Where-Object { $_.type -eq 'page' -and $_.url -match 'tauri' } | Select-Object -First 1 } catch { }
       if ($page) { break }
     }
-    if (-not $page) { throw 'The launcher window did not load its page in 45 seconds' }
+    if (-not $page) { Show-State; throw 'The launcher window did not load its page in 90 seconds' }
     Start-Sleep 5
     $p.Refresh()
     if ($p.HasExited) { throw "The launcher closed itself with code $($p.ExitCode)" }

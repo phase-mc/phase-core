@@ -54,6 +54,10 @@ jobs:
           $previous = gh release view --json assets --jq '[.assets[].url | select(endswith("-setup.exe"))][0]'
           if ($LASTEXITCODE -or -not $previous -or $previous -eq 'null') { throw 'No installer in the last published release: the update over it cannot be checked' }
           ./launcher/scripts/smoke-installer.ps1 -Setup "out/Phase.Core_${version}_x64-setup.exe" -Version $version -Previous "$previous"
+      - name: Picture of the failed check
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: smoke, path: '${{ runner.temp }}/smoke.png', if-no-files-found: ignore }
       - name: Update manifest
         shell: pwsh
         env:
