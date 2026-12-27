@@ -549,7 +549,7 @@ const handlers: Record<string, (a: never) => unknown> = {
       skins,
       capes,
       system: {
-        appVersion: "0.5.2",
+        appVersion: "0.5.3",
         os: "windows",
         arch: "x86_64",
         totalMemoryMb: 16_384,

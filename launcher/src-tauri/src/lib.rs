@@ -19,6 +19,8 @@ mod nbt;
 mod net;
 mod paths;
 mod presets;
+#[cfg(test)]
+mod probe;
 mod profiles;
 mod progress;
 mod screenshots;

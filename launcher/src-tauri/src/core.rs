@@ -12,7 +12,7 @@ use crate::progress::Reporter;
 use anyhow::{Context, Result};
 use futures::stream::{self, StreamExt};
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 pub const LOCAL_MOD_SLUG: &str = "phase-core";
@@ -45,6 +45,9 @@ const PRESET_ONLY_SLUG: &str = "iris";
 /// Сколько последних версий каждого мода семьи пробуем.
 const FAMILY_DEPTH: usize = 6;
 const MAX_JAR_BYTES: u64 = 64 << 20;
+/// Моды-библиотеки, без которых моды ядра не стартуют и которые не входят в само ядро
+/// (More Culling и Fast Quit требуют Cloth Config).
+const LIBRARIES: &[&str] = &["cloth-config"];
 
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -414,6 +417,132 @@ fn guard_family_on_disk(index: &ContentIndex, dir: &Path) -> Vec<(String, String
     off
 }
 
+// ---------- библиотеки модов ядра ----------
+
+struct Library {
+    version: String,
+    file_name: String,
+    data: Vec<u8>,
+}
+
+/// Откуда берётся обязательная зависимость по id проекта.
+trait LibrarySource {
+    async fn fetch(&mut self, project_id: &str) -> Result<Library>;
+}
+
+struct ModrinthLibrary<'a>(&'a reqwest::Client);
+
+impl LibrarySource for ModrinthLibrary<'_> {
+    async fn fetch(&mut self, project_id: &str) -> Result<Library> {
+        let versions = content::fetch_versions(self.0, project_id, ContentKind::Mod).await?;
+        let (v, f) = content::pick_version(&versions, ContentKind::Mod)
+            .ok_or_else(|| anyhow::anyhow!("нет версии под Fabric 1.21.1"))?;
+        let data = net::get_bytes_max(self.0, &f.url, MAX_JAR_BYTES).await?;
+        if !net::bytes_match(&data, &f.hash()?) {
+            anyhow::bail!("файл повреждён при загрузке");
+        }
+        Ok(Library {
+            version: v.version_number.clone(),
+            file_name: f.filename.clone(),
+            data,
+        })
+    }
+}
+
+/// Проект уже есть в `mods/` (включённый или выключенный игроком).
+fn has_project(index: &ContentIndex, dir: &Path, project_id: &str) -> bool {
+    index.items.iter().any(|(key, r)| {
+        r.project_id.as_deref() == Some(project_id)
+            && key.strip_prefix("mods/").is_some_and(|base| existing_path(dir, base).is_some())
+    })
+}
+
+/// `fabric.mod.json` всех jar в `mods/`; `enabled_only` — без `.disabled`.
+fn mod_metas(dir: &Path, enabled_only: bool) -> Vec<FabricMeta> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .filter(|e| {
+            let name = e.file_name().to_string_lossy().to_string();
+            let name = if enabled_only { name.as_str() } else { content::base_name(&name) };
+            name.ends_with(".jar")
+        })
+        .filter_map(|e| fabric_meta::read_jar(&e.path()))
+        .collect()
+}
+
+/// Доставляет обязательные зависимости версии мода ядра, которых в папке нет.
+async fn ensure_deps(
+    src: &mut impl LibrarySource,
+    dir: &Path,
+    index: &mut ContentIndex,
+    required: &[String],
+    core_projects: &HashSet<String>,
+) -> Result<()> {
+    for pid in required {
+        if core_projects.contains(pid) || has_project(index, dir, pid) {
+            continue;
+        }
+        let lib = src.fetch(pid).await?;
+        // Игрок мог положить ту же библиотеку сам — второй копии не нужно.
+        let id = fabric_meta::read_jar_bytes(&lib.data).map(|m| m.id);
+        if id.is_some_and(|id| mod_metas(dir, false).iter().any(|m| m.id == id)) {
+            continue;
+        }
+        net::write_atomic(&dir.join(&lib.file_name), &lib.data)?;
+        index.items.insert(
+            index_key(ContentKind::Mod, &lib.file_name),
+            ContentRecord {
+                project_id: Some(pid.clone()),
+                version: Some(lib.version).filter(|s| !s.is_empty()),
+                ..Default::default()
+            },
+        );
+    }
+    Ok(())
+}
+
+/// Библиотека, вложенная в сам jar мода (`META-INF/jars/`).
+fn bundles(jar: &Path, id: &str) -> bool {
+    let prefix = format!("META-INF/jars/{id}");
+    std::fs::File::open(jar)
+        .ok()
+        .and_then(|f| zip::ZipArchive::new(f).ok())
+        .is_some_and(|z| z.file_names().any(|n| n.is_ok_and(|n| n.starts_with(&prefix))))
+}
+
+/// Выключает (`.disabled`) моды ядра, для которых на диске нет нужной библиотеки, чтобы
+/// Fabric Loader не остановил запуск. Возвращает слаг и id библиотеки.
+fn guard_libraries(index: &ContentIndex, dir: &Path) -> Vec<(String, &'static str)> {
+    let present = mod_metas(dir, true);
+    let mut off = Vec::new();
+    for (slug, _) in CORE_MODS {
+        let Some((base, _)) = index.find(ContentKind::Mod, Some(slug), None) else {
+            continue;
+        };
+        let Some((path, true)) = existing_path(dir, &base) else {
+            continue;
+        };
+        let Some(meta) = fabric_meta::read_jar(&path) else {
+            continue;
+        };
+        let missing = LIBRARIES.iter().copied().find(|lib| {
+            meta.depends.get(*lib).is_some_and(|alts| {
+                !present.iter().any(|m| m.answers_to(lib) && fabric_meta::matches_any(&m.version, alts))
+                    && !bundles(&path, lib)
+            })
+        });
+        if let Some(lib) = missing {
+            if set_file_state(dir, &base, false).is_ok() {
+                off.push((slug.to_string(), lib));
+            }
+        }
+    }
+    off
+}
+
 /// Синхронизирует ядро. Возвращает предупреждения. Фатальна только недоступность `fabric-api`
 /// без локальной копии.
 pub async fn sync(
@@ -443,6 +572,12 @@ pub async fn sync(
         .await;
     let (family_resolved, fetched) = resolve_family(client, cache_dir, &dir, &family).await;
     resolved.extend(family_resolved);
+    let core_projects: HashSet<String> = resolved
+        .values()
+        .filter_map(|r| r.as_ref().ok().map(|(v, _)| v.project_id.clone()))
+        .collect();
+    let mut libraries = ModrinthLibrary(client);
+    let mut library_errors: HashMap<&str, String> = HashMap::new();
 
     let mut warnings = Vec::new();
     let mut sodium_unavailable = false;
@@ -478,6 +613,13 @@ pub async fn sync(
                 let r: Result<()> = async {
                     ensure_file(client, &dir, &file, &fetched).await?;
                     set_file_state(&dir, &file.filename, want_enabled)?;
+                    if want_enabled {
+                        // Неудача не отменяет мод: если библиотеки так и нет, его выключит проверка ниже.
+                        let required = content::required_deps(&version);
+                        if let Err(e) = ensure_deps(&mut libraries, &dir, &mut index, &required, &core_projects).await {
+                            library_errors.insert(slug, format!("{e:#}"));
+                        }
+                    }
                     drop_other_versions(game_dir, ContentKind::Mod, &mut index, Some(slug), None, &file.filename);
                     index.items.insert(
                         index_key(ContentKind::Mod, &file.filename),
@@ -534,6 +676,12 @@ pub async fn sync(
     for (slug, reason) in guard_family_on_disk(&index, &dir) {
         let name = core_name(&slug).unwrap_or_else(|| slug.clone());
         warnings.push(format!("Мод {name} выключен на этот запуск: {reason}"));
+        index.core_disabled.insert(slug);
+    }
+    for (slug, lib) in guard_libraries(&index, &dir) {
+        let name = core_name(&slug).unwrap_or_else(|| slug.clone());
+        let cause = library_errors.get(slug.as_str()).map(|e| format!(" ({e})")).unwrap_or_default();
+        warnings.push(format!("Мод {name} выключен на этот запуск: нет библиотеки {lib}{cause}"));
         index.core_disabled.insert(slug);
     }
     index.save(game_dir)?;
@@ -943,6 +1091,65 @@ mod tests {
         let off = guard_family_on_disk(&idx, &mods);
         assert_eq!(off.iter().map(|o| o.0.as_str()).collect::<Vec<_>>(), ["sodium-extra"]);
         assert!(mods.join("extra-0.9.7.jar.disabled").is_file());
+    }
+
+    struct FakeLibrary(Option<Vec<u8>>, u32);
+
+    impl LibrarySource for FakeLibrary {
+        async fn fetch(&mut self, _: &str) -> Result<Library> {
+            self.1 += 1;
+            let data = self.0.clone().ok_or_else(|| anyhow::anyhow!("нет сети"))?;
+            Ok(Library { version: "15.0.140".into(), file_name: "cloth-config.jar".into(), data })
+        }
+    }
+
+    /// `mods/` с двумя модами, требующими Cloth Config, и одним без зависимостей.
+    fn needs_cloth() -> (TempDir, PathBuf, ContentIndex) {
+        let d = TempDir::new("libs");
+        let mods = d.path().join("mods");
+        std::fs::create_dir_all(&mods).unwrap();
+        let mut idx = ContentIndex::default();
+        for (slug, depends) in [("moreculling", r#"{"cloth-config":">=15.0.0"}"#), ("fastquit", r#"{"cloth-config":"*"}"#), ("lithium", "{}")] {
+            let file = format!("{slug}.jar");
+            let json = format!(r#"{{"id":"{slug}","version":"1","depends":{depends}}}"#);
+            std::fs::write(mods.join(&file), fabric_meta::test_jar(&json)).unwrap();
+            idx.items.insert(
+                index_key(ContentKind::Mod, &file),
+                ContentRecord { slug: Some(slug.into()), core: true, ..Default::default() },
+            );
+        }
+        (d, mods, idx)
+    }
+
+    fn deliver(src: &mut FakeLibrary, mods: &Path, idx: &mut ContentIndex) -> Result<()> {
+        let required = ["9s6osm5g".to_string(), "P7dR8mSH".to_string()];
+        let core: HashSet<String> = ["P7dR8mSH".to_string()].into();
+        futures::executor::block_on(ensure_deps(src, mods, idx, &required, &core))
+    }
+
+    #[test]
+    fn required_library_is_delivered_once() {
+        let (_d, mods, mut idx) = needs_cloth();
+        let mut src = FakeLibrary(Some(fabric_meta::test_jar(r#"{"id":"cloth-config","version":"15.0.140"}"#)), 0);
+        deliver(&mut src, &mods, &mut idx).unwrap();
+        deliver(&mut src, &mods, &mut idx).unwrap();
+        assert_eq!(src.1, 1, "основной мод ядра не запрашивается, библиотека — один раз");
+        assert!(mods.join("cloth-config.jar").is_file());
+        let rec = idx.record(ContentKind::Mod, "cloth-config.jar").unwrap();
+        assert!(!rec.core && rec.project_id.as_deref() == Some("9s6osm5g"));
+        assert!(guard_libraries(&idx, &mods).is_empty());
+        assert!(mods.join("moreculling.jar").is_file() && mods.join("fastquit.jar").is_file());
+    }
+
+    #[test]
+    fn mods_without_their_library_are_switched_off() {
+        let (_d, mods, mut idx) = needs_cloth();
+        assert!(deliver(&mut FakeLibrary(None, 0), &mods, &mut idx).is_err());
+        let off = guard_libraries(&idx, &mods);
+        let slugs: Vec<&str> = off.iter().map(|o| o.0.as_str()).collect();
+        assert_eq!(slugs, ["moreculling", "fastquit"]);
+        assert!(mods.join("moreculling.jar.disabled").is_file() && mods.join("fastquit.jar.disabled").is_file());
+        assert!(mods.join("lithium.jar").is_file());
     }
 
     #[test]
