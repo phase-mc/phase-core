@@ -1,5 +1,5 @@
 plugins {
-    id 'net.fabricmc.fabric-loom-remap' version '1.19.6'
+    id 'net.fabricmc.fabric-loom-remap' version '1.19.7'
 }
 
 version = project.mod_version
@@ -13,9 +13,21 @@ repositories {
     mavenCentral()
 }
 
+// Classes that only got another name or package in 1.21.11. Everything else that differs between versions sits in
+// dev.phasecore.compat, in the mixins and in versions/<minecraft>/src/.
+stonecutter {
+    replacements.string(current.parsed.matches('>=1.21.11')) {
+        replace 'ResourceLocation', 'Identifier'
+        replace 'net.minecraft.Util;', 'net.minecraft.util.Util;'
+        replace 'net.minecraft.client.renderer.RenderType;', 'net.minecraft.client.renderer.rendertype.RenderType;'
+        replace 'net.minecraft.client.resources.PlayerSkin;', 'net.minecraft.world.entity.player.PlayerSkin;'
+        replace 'EditServerScreen', 'ManageServerScreen'
+    }
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+    mappings loom.officialMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
@@ -62,8 +74,28 @@ processResources {
     // the v0.3 Inter files stay in the sources for reference; the UI is set in Onest, Unbounded and JetBrains Mono
     exclude 'assets/phase-core/font/inter/**'
     inputs.property 'version', project.version
+    inputs.property 'minecraft_version', project.minecraft_version
     filesMatching('fabric.mod.json') {
-        expand 'version': project.version
+        expand 'version': project.version, 'minecraft_version': project.minecraft_version
+    }
+}
+
+// Gradle runs on JDK 25 (gradle/gradle-daemon-jvm.properties), but the game starts on the Java its players have.
+tasks.withType(JavaExec).configureEach {
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+}
+
+loom {
+    // the test client keeps its folders in mod/run/, one per Minecraft version
+    runs.configureEach { runDir = "../../run/${project.minecraft_version}" }
+}
+
+// The mod jars of all versions land in mod/build/libs/, where the launcher's release script and CI take them. The jar
+// for 1.21.1 has the plain name, the others name their Minecraft version.
+tasks.named('remapJar') {
+    destinationDirectory = rootProject.layout.buildDirectory.dir('libs')
+    if (project.minecraft_version != '1.21.1') {
+        archiveClassifier = "mc${project.minecraft_version}"
     }
 }
 
@@ -79,4 +111,6 @@ java {
 
 test {
     useJUnitPlatform()
+    // the tests read src/ by relative paths, and this project lives in versions/<minecraft>/
+    workingDir = rootProject.projectDir
 }

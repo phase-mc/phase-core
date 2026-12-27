@@ -1,39 +1,35 @@
 package dev.phasecore;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import dev.phasecore.compat.Keys;
 import dev.phasecore.config.ConfigManager;
 import dev.phasecore.config.PhaseConfig;
 import dev.phasecore.config.StartDefaults;
-import net.minecraft.client.option.GameOptions;
-import net.minecraft.sound.SoundCategory;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
+import net.minecraft.sounds.SoundSource;
 import org.lwjgl.glfw.GLFW;
 
 /** Key bindings of the client; they also appear in vanilla Controls. */
 public final class PhaseKeys {
-    public static final String CATEGORY = "key.categories.phase-core";
     public static final String SAVE_TOOLBAR_ID = "key.saveToolbarActivator";
     public static final String KEY_C = "key.keyboard.c";
 
-    public static KeyBinding modules;
-    public static KeyBinding zoom;
-    public static KeyBinding freelook;
-    public static KeyBinding lockSlot;
+    public static KeyMapping modules;
+    public static KeyMapping zoom;
+    public static KeyMapping freelook;
+    public static KeyMapping lockSlot;
 
     private PhaseKeys() {
     }
 
     public static void register() {
-        modules = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.phase-core.overlay", InputUtil.Type.KEYSYM,
-                GLFW.GLFW_KEY_RIGHT_SHIFT, CATEGORY));
-        zoom = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.phase-core.zoom", InputUtil.Type.KEYSYM,
-                GLFW.GLFW_KEY_C, CATEGORY));
-        freelook = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.phase-core.freelook", InputUtil.Type.KEYSYM,
-                GLFW.GLFW_KEY_LEFT_ALT, CATEGORY));
-        lockSlot = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.phase-core.lock_slot", InputUtil.Type.KEYSYM,
-                GLFW.GLFW_KEY_B, CATEGORY));
+        modules = KeyBindingHelper.registerKeyBinding(Keys.create("key.phase-core.overlay", GLFW.GLFW_KEY_RIGHT_SHIFT));
+        zoom = KeyBindingHelper.registerKeyBinding(Keys.create("key.phase-core.zoom", GLFW.GLFW_KEY_C));
+        freelook = KeyBindingHelper.registerKeyBinding(Keys.create("key.phase-core.freelook", GLFW.GLFW_KEY_LEFT_ALT));
+        lockSlot = KeyBindingHelper.registerKeyBinding(Keys.create("key.phase-core.lock_slot", GLFW.GLFW_KEY_B));
     }
 
     /**
@@ -75,26 +71,26 @@ public final class PhaseKeys {
     }
 
     /** The one-time comfortable defaults of {@link StartDefaults} on the real game options. */
-    static void applyStartDefaults(MinecraftClient client, ConfigManager configManager) {
+    static void applyStartDefaults(Minecraft client, ConfigManager configManager) {
         if (configManager.data().startDefaultsApplied) {
             return;
         }
-        GameOptions o = client.options;
-        boolean rawSupported = InputUtil.isRawMouseMotionSupported();
+        Options o = client.options;
+        boolean rawSupported = InputConstants.isRawMouseInputSupported();
         StartDefaults.Options options = new StartDefaults.Options() {
             @Override
             public double get(String key) {
                 return switch (key) {
-                    case StartDefaults.RAW_INPUT -> o.getRawMouseInput().getValue() ? 1 : 0;
-                    case StartDefaults.AUTO_JUMP -> o.getAutoJump().getValue() ? 1 : 0;
-                    case StartDefaults.BRIGHTNESS -> o.getGamma().getValue();
-                    case StartDefaults.FOV -> o.getFov().getValue();
-                    case StartDefaults.FOV_EFFECTS -> o.getFovEffectScale().getValue();
-                    case StartDefaults.DAMAGE_TILT -> o.getDamageTiltStrength().getValue();
-                    case StartDefaults.DISTORTION -> o.getDistortionEffectScale().getValue();
-                    case StartDefaults.VSYNC -> o.getEnableVsync().getValue() ? 1 : 0;
-                    case StartDefaults.MAX_FPS -> o.getMaxFps().getValue();
-                    case StartDefaults.MUSIC -> o.getSoundVolumeOption(SoundCategory.MUSIC).getValue();
+                    case StartDefaults.RAW_INPUT -> o.rawMouseInput().get() ? 1 : 0;
+                    case StartDefaults.AUTO_JUMP -> o.autoJump().get() ? 1 : 0;
+                    case StartDefaults.BRIGHTNESS -> o.gamma().get();
+                    case StartDefaults.FOV -> o.fov().get();
+                    case StartDefaults.FOV_EFFECTS -> o.fovEffectScale().get();
+                    case StartDefaults.DAMAGE_TILT -> o.damageTiltStrength().get();
+                    case StartDefaults.DISTORTION -> o.screenEffectScale().get();
+                    case StartDefaults.VSYNC -> o.enableVsync().get() ? 1 : 0;
+                    case StartDefaults.MAX_FPS -> o.framerateLimit().get();
+                    case StartDefaults.MUSIC -> o.getSoundSourceOptionInstance(SoundSource.MUSIC).get();
                     default -> throw new IllegalArgumentException(key);
                 };
             }
@@ -102,16 +98,16 @@ public final class PhaseKeys {
             @Override
             public void set(String key, double v) {
                 switch (key) {
-                    case StartDefaults.RAW_INPUT -> o.getRawMouseInput().setValue(v > 0.5);
-                    case StartDefaults.AUTO_JUMP -> o.getAutoJump().setValue(v > 0.5);
-                    case StartDefaults.BRIGHTNESS -> o.getGamma().setValue(v);
-                    case StartDefaults.FOV -> o.getFov().setValue((int) Math.round(v));
-                    case StartDefaults.FOV_EFFECTS -> o.getFovEffectScale().setValue(v);
-                    case StartDefaults.DAMAGE_TILT -> o.getDamageTiltStrength().setValue(v);
-                    case StartDefaults.DISTORTION -> o.getDistortionEffectScale().setValue(v);
-                    case StartDefaults.VSYNC -> o.getEnableVsync().setValue(v > 0.5);
-                    case StartDefaults.MAX_FPS -> o.getMaxFps().setValue((int) Math.round(v));
-                    case StartDefaults.MUSIC -> o.getSoundVolumeOption(SoundCategory.MUSIC).setValue(v);
+                    case StartDefaults.RAW_INPUT -> o.rawMouseInput().set(v > 0.5);
+                    case StartDefaults.AUTO_JUMP -> o.autoJump().set(v > 0.5);
+                    case StartDefaults.BRIGHTNESS -> o.gamma().set(v);
+                    case StartDefaults.FOV -> o.fov().set((int) Math.round(v));
+                    case StartDefaults.FOV_EFFECTS -> o.fovEffectScale().set(v);
+                    case StartDefaults.DAMAGE_TILT -> o.damageTiltStrength().set(v);
+                    case StartDefaults.DISTORTION -> o.screenEffectScale().set(v);
+                    case StartDefaults.VSYNC -> o.enableVsync().set(v > 0.5);
+                    case StartDefaults.MAX_FPS -> o.framerateLimit().set((int) Math.round(v));
+                    case StartDefaults.MUSIC -> o.getSoundSourceOptionInstance(SoundSource.MUSIC).set(v);
                     default -> throw new IllegalArgumentException(key);
                 }
             }
@@ -122,19 +118,19 @@ public final class PhaseKeys {
             }
         };
         if (!StartDefaults.apply(configManager.data(), configManager.freshProfile(), options).isEmpty()) {
-            o.write();
+            o.save();
         }
         configManager.save();
     }
 
-    public static void applyInitialDefaults(MinecraftClient client, ConfigManager configManager) {
+    public static void applyInitialDefaults(Minecraft client, ConfigManager configManager) {
         if (client == null || client.options == null || configManager == null) {
             return;
         }
         if (!configManager.data().zoomConflictCleared) {
-            KeyBinding target = null;
-            for (KeyBinding b : client.options.allKeys) {
-                if (SAVE_TOOLBAR_ID.equals(b.getTranslationKey())) {
+            KeyMapping target = null;
+            for (KeyMapping b : client.options.keyMappings) {
+                if (SAVE_TOOLBAR_ID.equals(b.getName())) {
                     target = b;
                     break;
                 }
@@ -143,14 +139,14 @@ public final class PhaseKeys {
                 configManager.data().zoomConflictCleared = true;
                 configManager.save();
             } else {
-                final KeyBinding saveToolbar = target;
+                final KeyMapping saveToolbar = target;
                 resolveInitialZoomConflict(
                         configManager.data(),
-                        saveToolbar.getBoundKeyTranslationKey(),
+                        saveToolbar.saveString(),
                         () -> {
-                            client.options.setKeyCode(saveToolbar, InputUtil.UNKNOWN_KEY);
-                            KeyBinding.updateKeysByCode();
-                            client.options.write();
+                            Keys.bind(saveToolbar, InputConstants.UNKNOWN);
+                            KeyMapping.resetMapping();
+                            client.options.save();
                         },
                         configManager::save
                 );
@@ -158,15 +154,15 @@ public final class PhaseKeys {
         }
         applyStartDefaults(client, configManager);
         if (!configManager.data().rawInputInitialized) {
-            boolean supported = InputUtil.isRawMouseMotionSupported();
-            boolean current = client.options.getRawMouseInput().getValue();
+            boolean supported = InputConstants.isRawMouseInputSupported();
+            boolean current = client.options.rawMouseInput().get();
             applyInitialRawInput(
                     configManager.data(),
                     supported,
                     current,
                     () -> {
-                        client.options.getRawMouseInput().setValue(true);
-                        client.options.write();
+                        client.options.rawMouseInput().set(true);
+                        client.options.save();
                     },
                     configManager::save
             );

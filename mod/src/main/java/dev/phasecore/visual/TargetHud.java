@@ -1,8 +1,11 @@
 package dev.phasecore.visual;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.phasecore.Features;
 import dev.phasecore.combat.CombatEvents;
 import dev.phasecore.combat.ShadowPass;
+import dev.phasecore.compat.GameCompat;
+import dev.phasecore.compat.WorldDraw;
 import dev.phasecore.config.HudPosition;
 import dev.phasecore.hud.HudElement;
 import dev.phasecore.hud.HudModule;
@@ -16,20 +19,16 @@ import dev.phasecore.ui.core.Motion;
 import dev.phasecore.ui.render.FontTiers.Weight;
 import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Txt;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.decoration.ArmorStandEntity;
-import net.minecraft.scoreboard.AbstractTeam;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.scores.Team;
 import org.joml.Quaternionf;
 
 /**
@@ -67,7 +66,7 @@ public final class TargetHud extends HudModule {
     private String name = "";
     private boolean ownFace = true;
     private String info = "";
-    private Identifier skin;
+    private ResourceLocation skin;
     private int shownHealth = -1;
     private int shownMax = -1;
     private int shownArmor = -1;
@@ -85,7 +84,7 @@ public final class TargetHud extends HudModule {
     }
 
     public static void register() {
-        WorldRenderEvents.AFTER_ENTITIES.register(context -> {
+        WorldDraw.afterEntities(context -> {
             if (Features.on(Features.targetHud) && !ShadowPass.active()) {
                 Features.targetHud.world(context);
             }
@@ -110,15 +109,15 @@ public final class TargetHud extends HudModule {
         }
     }
 
-    public void tick(MinecraftClient client) {
-        ClientPlayerEntity player = client.player;
+    public void tick(Minecraft client) {
+        LocalPlayer player = client.player;
         if (!isActive() || player == null) {
             if (target != null) {
                 forget();
             }
             return;
         }
-        if (when.is("aim") && client.targetedEntity instanceof LivingEntity living && allowed(player, living)) {
+        if (when.is("aim") && client.crosshairPickEntity instanceof LivingEntity living && allowed(player, living)) {
             take(living, KEEP_AFTER_AIM);
         }
         if (target == null) {
@@ -134,7 +133,7 @@ public final class TargetHud extends HudModule {
     }
 
     private void take(LivingEntity living, int ticks) {
-        if (living instanceof ArmorStandEntity || Features.on(Features.friends) && Features.friends.skipped(living)) {
+        if (living instanceof ArmorStand || Features.on(Features.friends) && Features.friends.skipped(living)) {
             return;
         }
         if (target != living) {
@@ -142,17 +141,17 @@ public final class TargetHud extends HudModule {
             keep = 0;
             nameAge = 0;
             shownHealth = -1;
-            skin = living instanceof AbstractClientPlayerEntity p ? p.getSkinTextures().texture() : null;
+            skin = living instanceof AbstractClientPlayer p ? GameCompat.skin(p) : null;
             health.snap(fraction(living));
             flash.snap(0f);
         }
         keep = Math.max(keep, ticks);
     }
 
-    private static boolean allowed(ClientPlayerEntity player, LivingEntity living) {
-        return living != player && !living.isRemoved() && living.getWorld() == player.getWorld()
-                && mayShow(player.squaredDistanceTo(living), living.isInvisibleTo(player), living.isSpectator())
-                && player.canSee(living);
+    private static boolean allowed(LocalPlayer player, LivingEntity living) {
+        return living != player && !living.isRemoved() && living.level() == player.level()
+                && mayShow(player.distanceToSqr(living), living.isInvisibleTo(player), living.isSpectator())
+                && player.hasLineOfSight(living);
     }
 
     static boolean mayShow(double distanceSq, boolean invisible, boolean spectator) {
@@ -160,20 +159,20 @@ public final class TargetHud extends HudModule {
     }
 
     private static float fraction(LivingEntity e) {
-        return e.getMaxHealth() <= 0f ? 0f : MathHelper.clamp(e.getHealth() / e.getMaxHealth(), 0f, 1f);
+        return e.getMaxHealth() <= 0f ? 0f : Mth.clamp(e.getHealth() / e.getMaxHealth(), 0f, 1f);
     }
 
-    private void refresh(ClientPlayerEntity player) {
+    private void refresh(LocalPlayer player) {
         if (nameAge-- <= 0 || epoch != Txt.epoch()) {
             nameAge = 20;
             // a mob gets here only after it was under the crosshair, where the game itself shows its name
-            name = nameHidden(target.getScoreboardTeam(), player.getScoreboardTeam())
-                    ? target.getType().getName().getString() : target.getName().getString();
+            name = nameHidden(target.getTeam(), player.getTeam())
+                    ? target.getType().getDescription().getString() : target.getName().getString();
             ownFace = ownFace(name);
         }
         int hp = halves(target.getHealth() + target.getAbsorptionAmount());
         int max = halves(target.getMaxHealth());
-        int points = armor.on() ? target.getArmor() : 0;
+        int points = armor.on() ? target.getArmorValue() : 0;
         int totems = Features.on(Features.totem) && Features.totem.counts() ? CombatEvents.totems(target) : 0;
         friend = Features.on(Features.friends) && Features.friends.isFriend(target);
         if (shownHealth > hp) {
@@ -202,15 +201,15 @@ public final class TargetHud extends HudModule {
     }
 
     /** The server may hide names with team rules; the card follows them. */
-    static boolean nameHidden(AbstractTeam theirs, AbstractTeam mine) {
+    static boolean nameHidden(Team theirs, Team mine) {
         if (theirs == null) {
             return false;
         }
-        return switch (theirs.getNameTagVisibilityRule()) {
+        return switch (theirs.getNameTagVisibility()) {
             case ALWAYS -> false;
             case NEVER -> true;
-            case HIDE_FOR_OTHER_TEAMS -> mine != null && !theirs.isEqual(mine);
-            case HIDE_FOR_OWN_TEAM -> mine != null && theirs.isEqual(mine);
+            case HIDE_FOR_OTHER_TEAMS -> mine != null && !theirs.isAlliedTo(mine);
+            case HIDE_FOR_OWN_TEAM -> mine != null && theirs.isAlliedTo(mine);
         };
     }
 
@@ -225,27 +224,27 @@ public final class TargetHud extends HudModule {
         return true;
     }
 
-    private void world(WorldRenderContext context) {
+    private void world(WorldDraw.Frame context) {
         if (!ring.active() || target == null || !present || !target.isAlive()
-                || !(context.consumers() instanceof VertexConsumerProvider.Immediate consumers) || context.matrixStack() == null) {
+               ) {
             return;
         }
-        float delta = context.tickCounter().getTickDelta(false);
-        Vec3d camera = context.camera().getPos();
-        MatrixStack m = context.matrixStack();
-        m.push();
-        m.translate(MathHelper.lerp(delta, target.lastRenderX, target.getX()) - camera.x,
-                MathHelper.lerp(delta, target.lastRenderY, target.getY()) - camera.y + 0.02,
-                MathHelper.lerp(delta, target.lastRenderZ, target.getZ()) - camera.z);
-        m.multiply(turn.rotationX(MathHelper.HALF_PI));
+        float delta = context.delta();
+        Vec3 camera = GameCompat.position(context.camera());
+        PoseStack m = context.matrices();
+        m.pushPose();
+        m.translate(Mth.lerp(delta, target.xOld, target.getX()) - camera.x,
+                Mth.lerp(delta, target.yOld, target.getY()) - camera.y + 0.02,
+                Mth.lerp(delta, target.zOld, target.getZ()) - camera.z);
+        m.mulPose(turn.rotationX(Mth.HALF_PI));
         if (!Motion.reduced()) {
-            m.multiply(turn.rotationZ(Motion.seconds() * 40f % 360f * MathHelper.RADIANS_PER_DEGREE));
+            m.mulPose(turn.rotationZ(Motion.seconds() * 40f % 360f * Mth.DEG_TO_RAD));
         }
-        float r = target.getWidth() * 0.5f + 0.28f;
+        float r = target.getBbWidth() * 0.5f + 0.28f;
         int c = Colors.lerp(Colors.withAlpha(style.accent(), 0.75f), Colors.withAlpha(Colors.DANGER, 0.9f), flash.get());
-        WorldLayers.ring(consumers.getBuffer(WorldLayers.QUADS), m.peek(), r, 0.05f, true, c);
-        m.pop();
-        consumers.draw(WorldLayers.QUADS);
+        WorldLayers.ring(context.consumers().getBuffer(WorldLayers.QUADS), m.last(), r, 0.05f, true, c);
+        m.popPose();
+        context.consumers().endBatch(WorldLayers.QUADS);
     }
 
     private final class Element extends HudElement {
@@ -263,27 +262,27 @@ public final class TargetHud extends HudModule {
         }
 
         @Override
-        protected boolean hasContent(MinecraftClient client) {
+        protected boolean hasContent(Minecraft client) {
             return shown.get() > 0.01f;
         }
 
         @Override
-        public void update(MinecraftClient client, boolean preview) {
+        public void update(Minecraft client, boolean preview) {
             if (preview && target == null) {
                 sample(client);
             } else if (!preview) {
                 shown.set(present);
             }
-            float nameW = ownFace ? Txt.measureBold(name, 1f) : Txt.font().getWidth(name);
-            textW = MathHelper.clamp(Math.max(nameW, Txt.measureMono(info, INFO, Weight.MEDIUM)), MIN_TEXT, MAX_TEXT);
+            float nameW = ownFace ? Txt.measureBold(name, 1f) : Txt.font().width(name);
+            textW = Mth.clamp(Math.max(nameW, Txt.measureMono(info, INFO, Weight.MEDIUM)), MIN_TEXT, MAX_TEXT);
         }
 
         /** The editor shows the player's own card. */
-        private void sample(MinecraftClient client) {
-            name = client.getSession().getUsername();
+        private void sample(Minecraft client) {
+            name = client.getUser().getName();
             ownFace = ownFace(name);
             info = "17.5 / 20" + (armor.on() ? " · " + Txt.tr("phase-core.target.armor", 15) : "");
-            skin = client.player == null ? null : client.player.getSkinTextures().texture();
+            skin = client.player == null ? null : GameCompat.skin(client.player);
             health.snap(0.875f);
             shownHealth = -1;
         }
@@ -303,7 +302,7 @@ public final class TargetHud extends HudModule {
         }
 
         @Override
-        public void render(Gfx g, MinecraftClient client, boolean preview) {
+        public void render(Gfx g, Minecraft client, boolean preview) {
             g.pushAlpha(preview ? 1f : shown.get());
             float w = width();
             style.card(g, w, H);
@@ -327,7 +326,7 @@ public final class TargetHud extends HudModule {
                 Txt.drawBold(g, fitted, x, 7f, 1f, Colors.BONE, sh);
             } else {
                 g.beforeOther();
-                g.ctx().drawText(Txt.font(), name, (int) x, 7, g.tint(Colors.BONE), sh);
+                g.ctx().drawString(Txt.font(), name, (int) x, 7, g.tint(Colors.BONE), sh);
                 g.flush();
             }
             Txt.mono(g, info, x, 18.5f, INFO, Colors.DUST, Weight.MEDIUM, sh);

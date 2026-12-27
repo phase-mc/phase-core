@@ -2,18 +2,18 @@ package dev.phasecore.combat;
 
 import dev.phasecore.Features;
 import dev.phasecore.ui.core.Motion;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.decoration.ArmorStandEntity;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.entity.mob.Monster;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.network.packet.s2c.play.EntityDamageS2CPacket;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * What happened in a fight, as the game and the server tell it: the player's own hits once the damage is real, the
@@ -33,7 +33,7 @@ public final class CombatEvents {
     private static LivingEntity pending;
     private static int pendingTicks;
     private static int hurtBefore;
-    private static Vec3d pendingAt = Vec3d.ZERO;
+    private static Vec3 pendingAt = Vec3.ZERO;
     private static boolean pendingCrit;
 
     private static LivingEntity lastHit;
@@ -47,29 +47,29 @@ public final class CombatEvents {
     }
 
     /** The player swings at a creature; the hit counts once the damage is confirmed. */
-    public static void attacked(MinecraftClient client, Entity target) {
-        ClientPlayerEntity player = client.player;
+    public static void attacked(Minecraft client, Entity target) {
+        LocalPlayer player = client.player;
         if (player == null || !(target instanceof LivingEntity living) || !living.isAlive()) {
             return;
         }
         pending = living;
         pendingTicks = CONFIRM_TICKS;
         hurtBefore = living.hurtTime;
-        pendingAt = client.crosshairTarget instanceof EntityHitResult hit && hit.getEntity() == target
-                ? hit.getPos() : target.getBoundingBox().getCenter();
+        pendingAt = client.hitResult instanceof EntityHitResult hit && hit.getEntity() == target
+                ? hit.getLocation() : target.getBoundingBox().getCenter();
         pendingCrit = critical(player);
         lastHit = living;
         lastHitTicks = TargetRules.KEEP_AFTER_HIT;
     }
 
     /** The rule of the game for a critical hit, read before the swing resets the cooldown. */
-    private static boolean critical(ClientPlayerEntity p) {
-        return p.getAttackCooldownProgress(0.5f) > 0.9f && p.fallDistance > 0f && !p.isOnGround() && !p.isClimbing()
-                && !p.isTouchingWater() && !p.hasStatusEffect(StatusEffects.BLINDNESS) && !p.hasVehicle() && !p.isSprinting();
+    private static boolean critical(LocalPlayer p) {
+        return p.getAttackStrengthScale(0.5f) > 0.9f && p.fallDistance > 0f && !p.onGround() && !p.onClimbable()
+                && !p.isInWater() && !p.hasEffect(MobEffects.BLINDNESS) && !p.isPassenger() && !p.isSprinting();
     }
 
-    public static void tick(MinecraftClient client) {
-        ClientWorld world = client.world;
+    public static void tick(Minecraft client) {
+        ClientLevel world = client.level;
         TOTEMS.world(world);
         if (world == null || client.player == null) {
             pending = null;
@@ -79,7 +79,7 @@ public final class CombatEvents {
             return;
         }
         if (pending != null) {
-            if (pending.hurtTime > hurtBefore || pending.isDead()) {
+            if (pending.hurtTime > hurtBefore || pending.isDeadOrDying()) {
                 confirm(client);
             } else if (--pendingTicks <= 0 || pending.isRemoved()) {
                 pending = null;
@@ -87,26 +87,26 @@ public final class CombatEvents {
                 hurtBefore = pending.hurtTime;
             }
         }
-        if (lastHit != null && (--lastHitTicks <= 0 || lastHit.isRemoved() || lastHit.getWorld() != world)) {
+        if (lastHit != null && (--lastHitTicks <= 0 || lastHit.isRemoved() || lastHit.level() != world)) {
             lastHit = null;
         }
         if (damagedId >= 0 && !killHeard) {
             if (Motion.millis() - damagedAt > KILL_MS) {
                 damagedId = -1;
-            } else if (world.getEntityById(damagedId) instanceof LivingEntity living && living.isDead()) {
+            } else if (world.getEntity(damagedId) instanceof LivingEntity living && living.isDeadOrDying()) {
                 killed();
             }
         }
         if (TOTEMS.players() > 0) {
-            for (PlayerEntity p : world.getPlayers()) {
-                if (p.isDead()) {
-                    TOTEMS.died(p.getUuid());
+            for (Player p : world.players()) {
+                if (p.isDeadOrDying()) {
+                    TOTEMS.died(p.getUUID());
                 }
             }
         }
     }
 
-    private static void confirm(MinecraftClient client) {
+    private static void confirm(Minecraft client) {
         LivingEntity target = pending;
         pending = null;
         boolean seen = client.player != null && !target.isInvisibleTo(client.player);
@@ -136,9 +136,9 @@ public final class CombatEvents {
     }
 
     /** The server says an entity took damage, and from whom. Runs on the game thread. */
-    public static void damage(MinecraftClient client, EntityDamageS2CPacket packet) {
-        ClientPlayerEntity player = client.player;
-        ClientWorld world = client.world;
+    public static void damage(Minecraft client, ClientboundDamageEventPacket packet) {
+        LocalPlayer player = client.player;
+        ClientLevel world = client.level;
         if (player == null || world == null) {
             return;
         }
@@ -153,20 +153,20 @@ public final class CombatEvents {
         }
         if (Features.on(Features.friends) && Features.friends.marks.active() && Features.friends.list().size() > 0) {
             FRIEND_HITS.damaged(packet.entityId(), packet.sourceCauseId(), packet.sourceDirectId(), Motion.millis(),
-                    id -> id != me && Features.friends.isFriend(world.getEntityById(id)));
+                    id -> id != me && Features.friends.isFriend(world.getEntity(id)));
         }
     }
 
     /** An entity status from the server: deaths and totems. Runs on the game thread. */
-    public static void status(MinecraftClient client, Entity entity, byte status) {
+    public static void status(Minecraft client, Entity entity, byte status) {
         if (status == TOTEM && entity instanceof LivingEntity living) {
-            int count = entity instanceof PlayerEntity p ? TOTEMS.pop(p.getUuid()) : 0;
+            int count = entity instanceof Player p ? TOTEMS.pop(p.getUUID()) : 0;
             if (Features.on(Features.totem)) {
                 Features.totem.popped(client, living, count);
             }
         } else if (status == DEATH && entity instanceof LivingEntity) {
-            if (entity instanceof PlayerEntity p) {
-                TOTEMS.died(p.getUuid());
+            if (entity instanceof Player p) {
+                TOTEMS.died(p.getUUID());
             }
             if (entity.getId() == damagedId && !killHeard) {
                 killed();
@@ -180,24 +180,24 @@ public final class CombatEvents {
     }
 
     /** Whether the creature is the target the player fights now: under the crosshair or hit a moment ago. */
-    public static boolean isTarget(MinecraftClient client, Entity entity) {
-        return entity != null && (entity == lastHit || entity == client.targetedEntity);
+    public static boolean isTarget(Minecraft client, Entity entity) {
+        return entity != null && (entity == lastHit || entity == client.crosshairPickEntity);
     }
 
     /** Totems this player used since their last death in this world; 0 for others. */
     public static int totems(Entity entity) {
-        return entity instanceof PlayerEntity p ? TOTEMS.count(p.getUuid()) : 0;
+        return entity instanceof Player p ? TOTEMS.count(p.getUUID()) : 0;
     }
 
     /** The kind of creature for colours and filters. */
     public static TargetRules.Kind kind(Entity entity) {
-        if (entity instanceof PlayerEntity) {
+        if (entity instanceof Player) {
             return TargetRules.Kind.PLAYER;
         }
-        if (entity instanceof Monster) {
+        if (entity instanceof Enemy) {
             return TargetRules.Kind.HOSTILE;
         }
-        if (entity instanceof LivingEntity && !(entity instanceof ArmorStandEntity)) {
+        if (entity instanceof LivingEntity && !(entity instanceof ArmorStand)) {
             return TargetRules.Kind.PASSIVE;
         }
         return TargetRules.Kind.OTHER;

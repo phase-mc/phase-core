@@ -1,6 +1,7 @@
 package dev.phasecore.visual;
 
 import dev.phasecore.Features;
+import dev.phasecore.compat.GameCompat;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.ModuleCategory;
 import dev.phasecore.module.ModuleIds;
@@ -9,12 +10,12 @@ import dev.phasecore.module.setting.ChoiceSetting;
 import dev.phasecore.module.setting.FloatSetting;
 import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.core.ThemeAccent;
-import net.minecraft.block.enums.CameraSubmersionType;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.Camera;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.material.FogType;
 
 /**
  * «Туман и свет»: the fog a little nearer or farther, its colour leaning to the theme or to the night, and a soft
@@ -42,16 +43,16 @@ public final class FogLight extends Module {
 
     /** What the camera is in and which effects it has, as {@link FogRules} sees it. */
     public static FogRules.Fog fog(Camera camera, boolean sky, boolean thick) {
-        CameraSubmersionType sub = camera.getSubmersionType();
+        FogType sub = camera.getFluidInCamera();
         FogRules.Medium medium = switch (sub) {
             case LAVA -> FogRules.Medium.LAVA;
             case POWDER_SNOW -> FogRules.Medium.POWDER_SNOW;
             case WATER -> FogRules.Medium.WATER;
             default -> FogRules.Medium.AIR;
         };
-        Entity e = camera.getFocusedEntity();
-        boolean blind = e instanceof LivingEntity l && l.hasStatusEffect(StatusEffects.BLINDNESS);
-        boolean dark = e instanceof LivingEntity l && l.hasStatusEffect(StatusEffects.DARKNESS);
+        Entity e = GameCompat.entity(camera);
+        boolean blind = e instanceof LivingEntity l && l.hasEffect(MobEffects.BLINDNESS);
+        boolean dark = e instanceof LivingEntity l && l.hasEffect(MobEffects.DARKNESS);
         return FogRules.classify(medium, blind, dark, sky, thick);
     }
 
@@ -86,10 +87,10 @@ public final class FogLight extends Module {
         if (!isActive() || light.value() <= 0f || !(own instanceof Double g)) {
             return own;
         }
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         Entity e = client.getCameraEntity();
-        boolean blind = e instanceof LivingEntity l && l.hasStatusEffect(StatusEffects.BLINDNESS);
-        boolean dark = e instanceof LivingEntity l && l.hasStatusEffect(StatusEffects.DARKNESS);
+        boolean blind = e instanceof LivingEntity l && l.hasEffect(MobEffects.BLINDNESS);
+        boolean dark = e instanceof LivingEntity l && l.hasEffect(MobEffects.DARKNESS);
         if (!FogRules.lightAllowed(blind, dark)) {
             return own;
         }

@@ -1,6 +1,10 @@
 package dev.phasecore.ui.settings;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.phasecore.Features;
+import dev.phasecore.compat.GameCompat;
+import dev.phasecore.compat.GraphicsOptions;
+import dev.phasecore.compat.Keys;
 import dev.phasecore.engine.GraphicsEngine;
 import dev.phasecore.engine.GraphicsEngine.DeferOption;
 import dev.phasecore.engine.GraphicsEngine.Preset;
@@ -16,20 +20,17 @@ import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Icons;
 import dev.phasecore.ui.render.Icons.Icon;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.hud.ChatHud;
-import net.minecraft.client.option.AttackIndicator;
-import net.minecraft.client.option.CloudRenderMode;
-import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.option.GraphicsMode;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.option.ParticlesMode;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.entity.player.PlayerModelPart;
-import net.minecraft.network.message.ChatVisibility;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.text.Text;
-import net.minecraft.util.Arm;
+import net.minecraft.client.AttackIndicatorStatus;
+import net.minecraft.client.CloudStatus;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
+import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.player.ChatVisiblity;
+import net.minecraft.world.entity.player.PlayerModelPart;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -41,9 +42,9 @@ import java.util.Map;
 /** Contents of every settings page. Game pages read and write the real game and optimization options. */
 final class Pages {
     /** Sound categories in the order of the vanilla sound screen; MASTER is drawn on its own. */
-    static final SoundCategory[] SOUNDS = {SoundCategory.MUSIC, SoundCategory.RECORDS, SoundCategory.WEATHER,
-            SoundCategory.BLOCKS, SoundCategory.HOSTILE, SoundCategory.NEUTRAL, SoundCategory.PLAYERS, SoundCategory.AMBIENT,
-            SoundCategory.VOICE};
+    static final SoundSource[] SOUNDS = {SoundSource.MUSIC, SoundSource.RECORDS, SoundSource.WEATHER,
+            SoundSource.BLOCKS, SoundSource.HOSTILE, SoundSource.NEUTRAL, SoundSource.PLAYERS, SoundSource.AMBIENT,
+            SoundSource.VOICE};
     static final PlayerModelPart[] PARTS = {PlayerModelPart.CAPE, PlayerModelPart.JACKET, PlayerModelPart.LEFT_SLEEVE,
             PlayerModelPart.RIGHT_SLEEVE, PlayerModelPart.LEFT_PANTS_LEG, PlayerModelPart.RIGHT_PANTS_LEG, PlayerModelPart.HAT};
 
@@ -72,8 +73,8 @@ final class Pages {
 
     /** Builds a page; {@code tab} is the Video sub tab. With {@code search} only rows matter. */
     static void build(SettingsScreen s, Form f, Page page, int tab, boolean search) {
-        MinecraftClient mc = s.mc();
-        GameOptions o = mc.options;
+        Minecraft mc = s.mc();
+        Options o = mc.options;
         switch (page) {
             case VIDEO -> video(s, f, o, tab, search);
             case SHADERS -> shaders(s, f, search);
@@ -101,83 +102,89 @@ final class Pages {
         return Runtime.getRuntime().maxMemory() >= 1_000_000_000L ? 32 : 16;
     }
 
-    private static void video(SettingsScreen s, Form f, GameOptions o, int tab, boolean search) {
-        MinecraftClient mc = s.mc();
+    private static void video(SettingsScreen s, Form f, Options o, int tab, boolean search) {
+        Minecraft mc = s.mc();
         if (!search && tab == 0) {
             f.titledBlock(Txt.tr("phase-core.settings.video.presets"), new PresetStrip(s));
         }
         if (tab == 0) {
             f.section(tr("section.display"));
-            f.slider("video.fov", tr("fov"), 30, 110, 1, () -> o.getFov().getValue(), v -> o.getFov().setValue((int) Math.round(v)),
+            f.slider("video.fov", tr("fov"), 30, 110, 1, () -> o.fov().get(), v -> o.fov().set((int) Math.round(v)),
                     v -> {
                         int n = (int) Math.round(v);
                         return n == 70 ? tr("fov.normal") : n >= 110 ? tr("fov.quake_pro") : Integer.toString(n);
                     }, true).hint(tr("fov.hint")).context("fov video видео quake pro");
-            int guiMax = Math.max(1, mc.getWindow().calculateScaleFactor(0, mc.forcesUnicodeFont()));
-            f.slider("video.gui_scale", tr("gui_scale"), 0, guiMax, 1, () -> Math.min(guiMax, o.getGuiScale().getValue()),
-                    v -> o.getGuiScale().setValue((int) Math.round(v)),
+            int guiMax = Math.max(1, mc.getWindow().calculateScale(0, mc.isEnforceUnicode()));
+            f.slider("video.gui_scale", tr("gui_scale"), 0, guiMax, 1, () -> Math.min(guiMax, o.guiScale().get()),
+                    v -> o.guiScale().set((int) Math.round(v)),
                     v -> Math.round(v) == 0 ? tr("gui_scale.auto") : "×" + Math.round(v), false)
                     .hint(tr("gui_scale.hint")).context("gui scale hud масштаб интерфейс");
-            f.slider("video.gamma", tr("brightness"), 0, 1, 0.01, () -> o.getGamma().getValue(), v -> o.getGamma().setValue(v),
+            f.slider("video.gamma", tr("brightness"), 0, 1, 0.01, () -> o.gamma().get(), v -> o.gamma().set(v),
                     v -> v <= 0.001 ? tr("brightness.moody") : v >= 0.999 ? tr("brightness.bright") : pct(v), true)
                     .hint(tr("brightness.hint"));
-            f.slider("video.max_fps", tr("max_fps"), 10, 260, 10, () -> o.getMaxFps().getValue(),
-                    v -> o.getMaxFps().setValue((int) Math.round(v)),
+            f.slider("video.max_fps", tr("max_fps"), 10, 260, 10, () -> o.framerateLimit().get(),
+                    v -> o.framerateLimit().set((int) Math.round(v)),
                     v -> Math.round(v) >= 260 ? tr("max_fps.unlimited") : tr("unit.fps", Math.round(v)), true)
                     .hint(tr("max_fps.hint"));
-            f.toggle("video.vsync", tr("vsync"), () -> o.getEnableVsync().getValue(), v -> o.getEnableVsync().setValue(v))
+            f.toggle("video.vsync", tr("vsync"), () -> o.enableVsync().get(), v -> o.enableVsync().set(v))
                     .hint(tr("vsync.hint"));
-            f.toggle("video.fullscreen", tr("fullscreen"), () -> o.getFullscreen().getValue(), v -> o.getFullscreen().setValue(v))
+            f.toggle("video.fullscreen", tr("fullscreen"), () -> o.fullscreen().get(), v -> o.fullscreen().set(v))
                     .hint(tr("fullscreen.hint"));
 
             f.section(tr("section.world"));
             int max = maxDistance();
-            f.slider("video.render_distance", tr("render_distance"), 2, max, 1, () -> o.getViewDistance().getValue(),
-                    v -> o.getViewDistance().setValue((int) Math.round(v)), v -> tr("unit.chunks", Math.round(v)), false)
+            f.slider("video.render_distance", tr("render_distance"), 2, max, 1, () -> o.renderDistance().get(),
+                    v -> o.renderDistance().set((int) Math.round(v)), v -> tr("unit.chunks", Math.round(v)), false)
                     .hint(tr("render_distance.hint"));
-            f.slider("video.simulation_distance", tr("simulation_distance"), 5, max, 1, () -> o.getSimulationDistance().getValue(),
-                    v -> o.getSimulationDistance().setValue((int) Math.round(v)), v -> tr("unit.chunks", Math.round(v)), false)
+            f.slider("video.simulation_distance", tr("simulation_distance"), 5, max, 1, () -> o.simulationDistance().get(),
+                    v -> o.simulationDistance().set((int) Math.round(v)), v -> tr("unit.chunks", Math.round(v)), false)
                     .hint(tr("simulation_distance.hint"));
-            f.toggle("video.bob", tr("view_bobbing"), () -> o.getBobView().getValue(), v -> o.getBobView().setValue(v))
+            f.toggle("video.bob", tr("view_bobbing"), () -> o.bobView().get(), v -> o.bobView().set(v))
                     .hint(tr("view_bobbing.hint"));
             f.choice("video.attack", tr("attack_indicator"), trs("attack.off", "attack.crosshair", "attack.hotbar"),
-                    () -> o.getAttackIndicator().getValue().ordinal(),
-                    i -> o.getAttackIndicator().setValue(AttackIndicator.values()[i])).hint(tr("attack_indicator.hint"));
-            f.toggle("video.autosave", tr("autosave_indicator"), () -> o.getShowAutosaveIndicator().getValue(),
-                    v -> o.getShowAutosaveIndicator().setValue(v)).hint(tr("autosave_indicator.hint"));
-            f.slider("video.menu_blur", tr("menu_blur"), 0, 10, 1, () -> o.getMenuBackgroundBlurriness().getValue(),
-                    v -> o.getMenuBackgroundBlurriness().setValue((int) Math.round(v)),
+                    () -> o.attackIndicator().get().ordinal(),
+                    i -> o.attackIndicator().set(AttackIndicatorStatus.values()[i])).hint(tr("attack_indicator.hint"));
+            f.toggle("video.autosave", tr("autosave_indicator"), () -> o.showAutosaveIndicator().get(),
+                    v -> o.showAutosaveIndicator().set(v)).hint(tr("autosave_indicator.hint"));
+            f.slider("video.menu_blur", tr("menu_blur"), 0, 10, 1, () -> o.menuBackgroundBlurriness().get(),
+                    v -> o.menuBackgroundBlurriness().set((int) Math.round(v)),
                     v -> offOr(v, Integer.toString((int) Math.round(v))), true).hint(tr("menu_blur.hint"));
         } else if (tab == 1) {
             f.section(tr("section.graphics"));
-            boolean fabulous = !mc.getVideoWarningManager().hasCancelledAfterWarning();
+            boolean fabulous = GraphicsOptions.offersFabulous(mc);
             String[] modes = fabulous ? trs("graphics.fast", "graphics.fancy", "graphics.fabulous") : trs("graphics.fast", "graphics.fancy");
-            f.choice("video.graphics", tr("graphics"), modes, () -> Math.min(modes.length - 1, o.getGraphicsMode().getValue().getId()),
-                    i -> setGraphics(s, GraphicsMode.byId(i))).hint(tr("graphics.hint"));
-            f.toggle("video.ao", tr("smooth_lighting"), () -> o.getAo().getValue(), v -> {
-                o.getAo().setValue(v);
+            f.choice("video.graphics", tr("graphics"), modes, () -> Math.min(modes.length - 1, GraphicsOptions.mode(o)),
+                    i -> setGraphics(s, i)).hint(tr("graphics.hint"));
+            f.toggle("video.ao", tr("smooth_lighting"), () -> o.ambientOcclusion().get(), v -> {
+                o.ambientOcclusion().set(v);
                 GraphicsEngine.reloadWorld(mc);
             });
             f.choice("video.clouds", tr("clouds"), trs("clouds.off", "clouds.fast", "clouds.fancy"),
-                    () -> cloudIndex(o.getCloudRenderMode().getValue()), i -> o.getCloudRenderMode().setValue(
-                            i == 0 ? CloudRenderMode.OFF : i == 1 ? CloudRenderMode.FAST : CloudRenderMode.FANCY));
-            String[] qLevels = trs("quality.fast", "quality.default", "quality.fancy");
-            f.choice("video.weather_quality", tr("weather_quality"), qLevels,
-                    () -> GraphicsEngine.getWeatherQuality(o).ordinal(),
-                    i -> GraphicsEngine.setWeatherQuality(mc, o, QualityLevel.values()[i]));
-            f.choice("video.leaves_quality", tr("leaves_quality"), qLevels,
-                    () -> GraphicsEngine.getLeavesQuality(o).ordinal(),
-                    i -> GraphicsEngine.setLeavesQuality(mc, o, QualityLevel.values()[i]));
-            f.toggle("video.shadows", tr("entity_shadows"), () -> o.getEntityShadows().getValue(), v -> o.getEntityShadows().setValue(v));
+                    () -> cloudIndex(o.cloudStatus().get()), i -> o.cloudStatus().set(
+                            i == 0 ? CloudStatus.OFF : i == 1 ? CloudStatus.FAST : CloudStatus.FANCY));
+            if (GraphicsEngine.gameHasDetails(o)) {
+                f.choice("video.weather_quality", tr("weather_quality"), trs("quality.fast", "quality.fancy"),
+                        () -> GraphicsEngine.getWeatherQuality(o) == QualityLevel.FAST ? 0 : 1,
+                        i -> GraphicsEngine.setWeatherQuality(mc, o, i == 0 ? QualityLevel.FAST : QualityLevel.FANCY));
+            } else {
+                String[] qLevels = trs("quality.fast", "quality.default", "quality.fancy");
+                f.choice("video.weather_quality", tr("weather_quality"), qLevels,
+                        () -> GraphicsEngine.getWeatherQuality(o).ordinal(),
+                        i -> GraphicsEngine.setWeatherQuality(mc, o, QualityLevel.values()[i]));
+                f.choice("video.leaves_quality", tr("leaves_quality"), qLevels,
+                        () -> GraphicsEngine.getLeavesQuality(o).ordinal(),
+                        i -> GraphicsEngine.setLeavesQuality(mc, o, QualityLevel.values()[i]));
+            }
+            f.toggle("video.shadows", tr("entity_shadows"), () -> o.entityShadows().get(), v -> o.entityShadows().set(v));
             f.toggle("video.vignette", tr("vignette"), () -> GraphicsEngine.isVignette(o), v -> GraphicsEngine.setVignette(o, v))
                     .hint(tr("vignette.hint"));
 
             f.section(tr("section.textures"));
-            f.slider("video.mipmaps", tr("mipmaps"), 0, 4, 1, () -> o.getMipmapLevels().getValue(),
-                    v -> o.getMipmapLevels().setValue((int) Math.round(v)), v -> offOr(v, Integer.toString((int) Math.round(v))), false)
+            f.slider("video.mipmaps", tr("mipmaps"), 0, 4, 1, () -> o.mipmapLevels().get(),
+                    v -> o.mipmapLevels().set((int) Math.round(v)), v -> offOr(v, Integer.toString((int) Math.round(v))), false)
                     .hint(tr("mipmaps.hint"));
-            f.slider("video.biome_blend", tr("biome_blend"), 0, 7, 1, () -> o.getBiomeBlendRadius().getValue(),
-                    v -> o.getBiomeBlendRadius().setValue((int) Math.round(v)), v -> {
+            f.slider("video.biome_blend", tr("biome_blend"), 0, 7, 1, () -> o.biomeBlendRadius().get(),
+                    v -> o.biomeBlendRadius().set((int) Math.round(v)), v -> {
                         int n = (int) Math.round(v) * 2 + 1;
                         return n <= 1 ? tr("value.off") : n + "×" + n;
                     }, false);
@@ -192,8 +199,8 @@ final class Pages {
                     v -> GraphicsEngine.setChunkThreads(mc, (int) Math.round(v)),
                     v -> Math.round(v) == 0 ? tr("chunk_threads.auto") : tr("unit.threads", Math.round(v)), false)
                     .hint(tr("chunk_threads.hint"));
-            f.slider("video.entity_distance", tr("entity_distance"), 0.5, 5.0, 0.25, () -> o.getEntityDistanceScaling().getValue(),
-                    v -> o.getEntityDistanceScaling().setValue(v), Pages::pct, false).hint(tr("entity_distance.hint"));
+            f.slider("video.entity_distance", tr("entity_distance"), 0.5, 5.0, 0.25, () -> o.entityDistanceScaling().get(),
+                    v -> o.entityDistanceScaling().set(v), Pages::pct, false).hint(tr("entity_distance.hint"));
 
             f.section(tr("section.culling"));
             f.toggle("video.face_culling", tr("face_culling"), GraphicsEngine::isBlockFaceCulling,
@@ -215,21 +222,21 @@ final class Pages {
             module(f, Features.cleanView);
         } else {
             f.section(tr("section.effects"));
-            f.slider("video.fov_effects", tr("fov_effects"), 0, 1, 0.01, () -> o.getFovEffectScale().getValue(),
-                    v -> o.getFovEffectScale().setValue(v), v -> offOr(v, pct(v)), true)
+            f.slider("video.fov_effects", tr("fov_effects"), 0, 1, 0.01, () -> o.fovEffectScale().get(),
+                    v -> o.fovEffectScale().set(v), v -> offOr(v, pct(v)), true)
                     .hint(tr("fov_effects.hint")).context("pvp fov effects sprint potions бег зелья");
-            f.slider("video.damage_tilt", tr("damage_tilt"), 0, 1, 0.01, () -> o.getDamageTiltStrength().getValue(),
-                    v -> o.getDamageTiltStrength().setValue(v), v -> offOr(v, pct(v)), true)
+            f.slider("video.damage_tilt", tr("damage_tilt"), 0, 1, 0.01, () -> o.damageTiltStrength().get(),
+                    v -> o.damageTiltStrength().set(v), v -> offOr(v, pct(v)), true)
                     .hint(tr("damage_tilt.hint")).context("pvp hurt cam damage tilt урон тряска");
-            f.slider("video.distortion", tr("distortion"), 0, 1, 0.01, () -> o.getDistortionEffectScale().getValue(),
-                    v -> o.getDistortionEffectScale().setValue(v), v -> offOr(v, pct(v)), true)
+            f.slider("video.distortion", tr("distortion"), 0, 1, 0.01, () -> o.screenEffectScale().get(),
+                    v -> o.screenEffectScale().set(v), v -> offOr(v, pct(v)), true)
                     .hint(tr("distortion.hint")).context("pvp nausea portal distortion тошнота портал");
-            f.slider("video.glint", tr("glint"), 0, 1, 0.01, () -> o.getGlintStrength().getValue(),
-                    v -> o.getGlintStrength().setValue(v), v -> offOr(v, pct(v)), true).hint(tr("glint.hint"));
+            f.slider("video.glint", tr("glint"), 0, 1, 0.01, () -> o.glintStrength().get(),
+                    v -> o.glintStrength().set(v), v -> offOr(v, pct(v)), true).hint(tr("glint.hint"));
 
             f.section(tr("section.particles_fog"));
             f.choice("video.particles", tr("particles"), trs("particles.all", "particles.decreased", "particles.minimal"),
-                    () -> o.getParticles().getValue().getId(), i -> o.getParticles().setValue(ParticlesMode.byId(i)))
+                    () -> GraphicsOptions.particles(o), i -> GraphicsOptions.setParticles(o, i))
                     .hint(tr("particles.hint"));
             f.slider("video.fog_distance", tr("fog_distance"), -1, 32, 1, GraphicsEngine::getFogDistance,
                     v -> GraphicsEngine.setFogDistance((int) Math.round(v)), v -> {
@@ -282,27 +289,26 @@ final class Pages {
         f.toggle("module." + m.id(), Txt.tr(m.nameKey()), m::isEnabled, m::setEnabled).hint(Txt.tr(m.descKey()));
     }
 
-    private static int cloudIndex(CloudRenderMode mode) {
-        return mode == CloudRenderMode.OFF ? 0 : mode == CloudRenderMode.FAST ? 1 : 2;
+    private static int cloudIndex(CloudStatus mode) {
+        return mode == CloudStatus.OFF ? 0 : mode == CloudStatus.FAST ? 1 : 2;
     }
 
     /** Graphics mode like the vanilla button: Fabulous on a flagged GPU asks first. */
-    private static void setGraphics(SettingsScreen s, GraphicsMode mode) {
-        MinecraftClient mc = s.mc();
-        var warnings = mc.getVideoWarningManager();
-        if (mode == GraphicsMode.FABULOUS && warnings.canWarn()) {
+    private static void setGraphics(SettingsScreen s, int mode) {
+        Minecraft mc = s.mc();
+        if (mode == GraphicsOptions.FABULOUS && mc.getGpuWarnlistManager().willShowWarning()) {
             s.openPopoverFor(new FabulousPopover(s));
             return;
         }
-        mc.options.getGraphicsMode().setValue(mode);
+        GraphicsOptions.setMode(mc.options, mode);
         GraphicsEngine.reloadWorld(mc);
     }
 
     static void acceptFabulous(SettingsScreen s) {
-        MinecraftClient mc = s.mc();
-        mc.options.getGraphicsMode().setValue(GraphicsMode.FABULOUS);
+        Minecraft mc = s.mc();
+        GraphicsOptions.setMode(mc.options, GraphicsOptions.FABULOUS);
         GraphicsEngine.reloadWorld(mc);
-        mc.getVideoWarningManager().acceptAfterWarnings();
+        mc.getGpuWarnlistManager().dismissWarning();
     }
 
     /** Three one-click Phase graphics presets at the top of the Graphics page. */
@@ -317,7 +323,7 @@ final class Pages {
 
         @Override
         public void render(Gfx g, Ui ui, float x, float y, float w) {
-            GameOptions o = s.mc().options;
+            Options o = s.mc().options;
             Preset active = GraphicsEngine.activePreset(o);
             Preset[] presets = Preset.values();
             Icon[] icons = {Icon.BOLT, Icon.LAYERS, Icon.SUN};
@@ -369,29 +375,29 @@ final class Pages {
 
     // ---- sound ----------------------------------------------------------------------------------
 
-    private static void sound(Form f, GameOptions o) {
+    private static void sound(Form f, Options o) {
         f.section(tr("section.master")).single();
-        volume(f, o, SoundCategory.MASTER);
+        volume(f, o, SoundSource.MASTER);
         f.section(tr("section.categories"));
-        for (SoundCategory c : SOUNDS) {
+        for (SoundSource c : SOUNDS) {
             volume(f, o, c);
         }
         f.section(tr("section.hearing"));
-        f.toggle("sound.subtitles", tr("subtitles"), () -> o.getShowSubtitles().getValue(), v -> o.getShowSubtitles().setValue(v))
+        f.toggle("sound.subtitles", tr("subtitles"), () -> o.showSubtitles().get(), v -> o.showSubtitles().set(v))
                 .hint(tr("subtitles.hint"));
-        f.toggle("sound.directional", tr("directional_audio"), () -> o.getDirectionalAudio().getValue(),
-                v -> o.getDirectionalAudio().setValue(v)).hint(tr("directional_audio.hint"));
+        f.toggle("sound.directional", tr("directional_audio"), () -> o.directionalAudio().get(),
+                v -> o.directionalAudio().set(v)).hint(tr("directional_audio.hint"));
     }
 
-    private static void volume(Form f, GameOptions o, SoundCategory c) {
-        var option = o.getSoundVolumeOption(c);
-        f.slider("sound." + c.getName(), tr("sound." + c.getName()), 0, 1, 0.01, option::getValue, option::setValue,
+    private static void volume(Form f, Options o, SoundSource c) {
+        var option = o.getSoundSourceOptionInstance(c);
+        f.slider("sound." + c.getName(), tr("sound." + c.getName()), 0, 1, 0.01, option::get, option::set,
                 v -> offOr(v, pct(v)), true);
     }
 
     // ---- controls -------------------------------------------------------------------------------
 
-    private static void controls(SettingsScreen s, Form f, GameOptions o, boolean search) {
+    private static void controls(SettingsScreen s, Form f, Options o, boolean search) {
         movement(f, o);
         if (!search) {
             f.titledBlock(tr("section.keyboard"), new KeyboardMap(s));
@@ -401,43 +407,43 @@ final class Pages {
             // a key picked on the map: its actions right under the map
             f.block(new FilterBar(s, filter));
         }
-        KeyBinding[] keys = o.allKeys.clone();
+        KeyMapping[] keys = o.keyMappings.clone();
         Arrays.sort(keys);
-        Map<String, List<KeyBinding>> byCategory = new LinkedHashMap<>();
-        for (KeyBinding k : keys) {
-            if (filter != null && !filter.equals(k.getBoundKeyTranslationKey())) {
+        Map<String, List<KeyMapping>> byCategory = new LinkedHashMap<>();
+        for (KeyMapping k : keys) {
+            if (filter != null && !filter.equals(k.saveString())) {
                 continue;
             }
-            byCategory.computeIfAbsent(k.getCategory(), c -> new ArrayList<>()).add(k);
+            byCategory.computeIfAbsent(Keys.category(k), c -> new ArrayList<>()).add(k);
         }
-        for (Map.Entry<String, List<KeyBinding>> e : byCategory.entrySet()) {
-            f.section(Text.translatable(e.getKey()).getString());
-            for (KeyBinding k : e.getValue()) {
-                String name = Text.translatable(k.getTranslationKey()).getString();
-                f.bind("bind." + k.getTranslationKey(), name, k).context(KeyLabels.of(k) + " "
-                        + k.getBoundKeyLocalizedText().getString() + " " + tr("section.keyboard"));
+        for (Map.Entry<String, List<KeyMapping>> e : byCategory.entrySet()) {
+            f.section(Component.translatable(e.getKey()).getString());
+            for (KeyMapping k : e.getValue()) {
+                String name = Component.translatable(k.getName()).getString();
+                f.bind("bind." + k.getName(), name, k).context(KeyLabels.of(k) + " "
+                        + k.getTranslatedKeyMessage().getString() + " " + tr("section.keyboard"));
             }
         }
     }
 
-    private static void movement(Form f, GameOptions o) {
+    private static void movement(Form f, Options o) {
         f.section(tr("section.movement"));
-        f.slider("controls.sensitivity", tr("sensitivity"), 0, 1, 0.005, () -> o.getMouseSensitivity().getValue(),
-                v -> o.getMouseSensitivity().setValue(v), v -> Math.round(v * 200) + "%", true)
+        f.slider("controls.sensitivity", tr("sensitivity"), 0, 1, 0.005, () -> o.sensitivity().get(),
+                v -> o.sensitivity().set(v), v -> Math.round(v * 200) + "%", true)
                 .hint(tr("sensitivity.hint")).context("mouse sensitivity мышь чувствительность");
-        if (InputUtil.isRawMouseMotionSupported()) {
-            f.toggle("controls.raw", tr("raw_input"), () -> o.getRawMouseInput().getValue(), v -> o.getRawMouseInput().setValue(v))
+        if (InputConstants.isRawMouseInputSupported()) {
+            f.toggle("controls.raw", tr("raw_input"), () -> o.rawMouseInput().get(), v -> o.rawMouseInput().set(v))
                     .hint(tr("raw_input.hint")).context("raw input прямой ввод мышь");
         }
-        f.toggle("controls.invert", tr("invert_mouse"), () -> o.getInvertYMouse().getValue(), v -> o.getInvertYMouse().setValue(v))
+        f.toggle("controls.invert", tr("invert_mouse"), () -> Keys.invertMouse(o).get(), v -> Keys.invertMouse(o).set(v))
                 .hint(tr("invert_mouse.hint"));
-        f.toggle("controls.auto_jump", tr("auto_jump"), () -> o.getAutoJump().getValue(), v -> o.getAutoJump().setValue(v))
+        f.toggle("controls.auto_jump", tr("auto_jump"), () -> o.autoJump().get(), v -> o.autoJump().set(v))
                 .hint(tr("auto_jump.hint"));
         String[] modes = trs("mode.hold", "mode.toggle");
-        f.choice("controls.sprint", tr("sprint"), modes, () -> o.getSprintToggled().getValue() ? 1 : 0,
-                i -> o.getSprintToggled().setValue(i == 1)).hint(tr("sprint.hint"));
-        f.choice("controls.sneak", tr("sneak"), modes, () -> o.getSneakToggled().getValue() ? 1 : 0,
-                i -> o.getSneakToggled().setValue(i == 1)).hint(tr("sneak.hint"));
+        f.choice("controls.sprint", tr("sprint"), modes, () -> o.toggleSprint().get() ? 1 : 0,
+                i -> o.toggleSprint().set(i == 1)).hint(tr("sprint.hint"));
+        f.choice("controls.sneak", tr("sneak"), modes, () -> o.toggleCrouch().get() ? 1 : 0,
+                i -> o.toggleCrouch().set(i == 1)).hint(tr("sneak.hint"));
     }
 
     /** "Actions on Q" with a way back to the full list. */
@@ -463,54 +469,54 @@ final class Pages {
 
     // ---- skin -----------------------------------------------------------------------------------
 
-    private static void skin(SettingsScreen s, Form f, GameOptions o) {
+    private static void skin(SettingsScreen s, Form f, Options o) {
         f.aside(s.skin, 0.42f);
         f.section(tr("section.layers")).single();
         for (PlayerModelPart part : PARTS) {
-            f.toggle("skin." + part.getName(), tr("part." + part.getName()), () -> o.isPlayerModelPartEnabled(part),
-                    v -> o.togglePlayerModelPart(part, v));
+            f.toggle("skin." + part.getId(), tr("part." + part.getId()), () -> o.isModelPartEnabled(part),
+                    v -> GameCompat.setModelPart(o, part, v));
         }
         f.section(tr("section.hand")).single();
-        f.choice("skin.main_hand", tr("main_hand"), trs("hand.left", "hand.right"), () -> o.getMainArm().getValue() == Arm.LEFT ? 0 : 1,
-                i -> o.getMainArm().setValue(i == 0 ? Arm.LEFT : Arm.RIGHT));
+        f.choice("skin.main_hand", tr("main_hand"), trs("hand.left", "hand.right"), () -> o.mainHand().get() == HumanoidArm.LEFT ? 0 : 1,
+                i -> o.mainHand().set(i == 0 ? HumanoidArm.LEFT : HumanoidArm.RIGHT));
     }
 
     // ---- chat -----------------------------------------------------------------------------------
 
-    private static void chat(Form f, GameOptions o) {
+    private static void chat(Form f, Options o) {
         f.section(tr("section.messages"));
         f.choice("chat.visibility", tr("chat_visibility"), trs("chat.shown", "chat.commands", "chat.hidden"),
-                () -> o.getChatVisibility().getValue().getId(), i -> o.getChatVisibility().setValue(ChatVisibility.byId(i)));
-        f.toggle("chat.colors", tr("chat_colors"), () -> o.getChatColors().getValue(), v -> o.getChatColors().setValue(v));
-        f.toggle("chat.links", tr("chat_links"), () -> o.getChatLinks().getValue(), v -> o.getChatLinks().setValue(v));
-        f.toggle("chat.links_prompt", tr("chat_links_prompt"), () -> o.getChatLinksPrompt().getValue(),
-                v -> o.getChatLinksPrompt().setValue(v));
-        f.toggle("chat.suggestions", tr("command_suggestions"), () -> o.getAutoSuggestions().getValue(),
-                v -> o.getAutoSuggestions().setValue(v));
-        f.toggle("chat.hide_names", tr("hide_matched_names"), () -> o.getHideMatchedNames().getValue(),
-                v -> o.getHideMatchedNames().setValue(v)).hint(tr("hide_matched_names.hint"));
-        f.toggle("chat.secure", tr("only_secure_chat"), () -> o.getOnlyShowSecureChat().getValue(),
-                v -> o.getOnlyShowSecureChat().setValue(v));
-        f.slider("chat.delay", tr("chat_delay"), 0, 6, 0.1, () -> o.getChatDelay().getValue(), v -> o.getChatDelay().setValue(v),
+                () -> o.chatVisibility().get().ordinal(), i -> o.chatVisibility().set(ChatVisiblity.values()[i]));
+        f.toggle("chat.colors", tr("chat_colors"), () -> o.chatColors().get(), v -> o.chatColors().set(v));
+        f.toggle("chat.links", tr("chat_links"), () -> o.chatLinks().get(), v -> o.chatLinks().set(v));
+        f.toggle("chat.links_prompt", tr("chat_links_prompt"), () -> o.chatLinksPrompt().get(),
+                v -> o.chatLinksPrompt().set(v));
+        f.toggle("chat.suggestions", tr("command_suggestions"), () -> o.autoSuggestions().get(),
+                v -> o.autoSuggestions().set(v));
+        f.toggle("chat.hide_names", tr("hide_matched_names"), () -> o.hideMatchedNames().get(),
+                v -> o.hideMatchedNames().set(v)).hint(tr("hide_matched_names.hint"));
+        f.toggle("chat.secure", tr("only_secure_chat"), () -> o.onlyShowSecureChat().get(),
+                v -> o.onlyShowSecureChat().set(v));
+        f.slider("chat.delay", tr("chat_delay"), 0, 6, 0.1, () -> o.chatDelay().get(), v -> o.chatDelay().set(v),
                 v -> v <= 0.001 ? tr("chat_delay.instant") : tr("unit.seconds", String.format(Locale.ROOT, "%.1f", v)), true);
 
         f.section(tr("section.appearance"));
-        f.slider("chat.opacity", tr("text_opacity"), 0, 1, 0.01, () -> o.getChatOpacity().getValue(), v -> o.getChatOpacity().setValue(v),
+        f.slider("chat.opacity", tr("text_opacity"), 0, 1, 0.01, () -> o.chatOpacity().get(), v -> o.chatOpacity().set(v),
                 v -> pct(v * 0.9 + 0.1), true);
-        f.slider("chat.background", tr("background_opacity"), 0, 1, 0.01, () -> o.getTextBackgroundOpacity().getValue(),
-                v -> o.getTextBackgroundOpacity().setValue(v), Pages::pct, true);
-        f.slider("chat.scale", tr("chat_scale"), 0, 1, 0.01, () -> o.getChatScale().getValue(), v -> o.getChatScale().setValue(v),
+        f.slider("chat.background", tr("background_opacity"), 0, 1, 0.01, () -> o.textBackgroundOpacity().get(),
+                v -> o.textBackgroundOpacity().set(v), Pages::pct, true);
+        f.slider("chat.scale", tr("chat_scale"), 0, 1, 0.01, () -> o.chatScale().get(), v -> o.chatScale().set(v),
                 v -> offOr(v, pct(v)), true);
-        f.slider("chat.width", tr("chat_width"), 0, 1, 0.01, () -> o.getChatWidth().getValue(), v -> o.getChatWidth().setValue(v),
-                v -> tr("unit.px", ChatHud.getWidth(v)), true);
-        f.slider("chat.height_focused", tr("chat_height_focused"), 0, 1, 0.01, () -> o.getChatHeightFocused().getValue(),
-                v -> o.getChatHeightFocused().setValue(v), v -> tr("unit.px", ChatHud.getHeight(v)), true);
-        f.slider("chat.height_unfocused", tr("chat_height_unfocused"), 0, 1, 0.01, () -> o.getChatHeightUnfocused().getValue(),
-                v -> o.getChatHeightUnfocused().setValue(v), v -> tr("unit.px", ChatHud.getHeight(v)), true);
-        f.slider("chat.spacing", tr("line_spacing"), 0, 1, 0.01, () -> o.getChatLineSpacing().getValue(),
-                v -> o.getChatLineSpacing().setValue(v), Pages::pct, true);
-        f.toggle("chat.background_only", tr("background_chat_only"), () -> o.getBackgroundForChatOnly().getValue(),
-                v -> o.getBackgroundForChatOnly().setValue(v)).hint(tr("background_chat_only.hint"));
+        f.slider("chat.width", tr("chat_width"), 0, 1, 0.01, () -> o.chatWidth().get(), v -> o.chatWidth().set(v),
+                v -> tr("unit.px", ChatComponent.getWidth(v)), true);
+        f.slider("chat.height_focused", tr("chat_height_focused"), 0, 1, 0.01, () -> o.chatHeightFocused().get(),
+                v -> o.chatHeightFocused().set(v), v -> tr("unit.px", ChatComponent.getHeight(v)), true);
+        f.slider("chat.height_unfocused", tr("chat_height_unfocused"), 0, 1, 0.01, () -> o.chatHeightUnfocused().get(),
+                v -> o.chatHeightUnfocused().set(v), v -> tr("unit.px", ChatComponent.getHeight(v)), true);
+        f.slider("chat.spacing", tr("line_spacing"), 0, 1, 0.01, () -> o.chatLineSpacing().get(),
+                v -> o.chatLineSpacing().set(v), Pages::pct, true);
+        f.toggle("chat.background_only", tr("background_chat_only"), () -> o.backgroundForChatOnly().get(),
+                v -> o.backgroundForChatOnly().set(v)).hint(tr("background_chat_only.hint"));
     }
 
     // ---- header actions -------------------------------------------------------------------------
@@ -587,7 +593,7 @@ final class Pages {
                     });
             W.secondary(ui, g, "fab#no", x + w - 16f - bw * 2f - 8f, y + h - 16f - W.BUTTON_H, bw, W.BUTTON_H,
                     Txt.tr("phase-core.settings.fabulous.cancel"), null, true, () -> {
-                        s.mc().getVideoWarningManager().cancelAfterWarnings();
+                        GraphicsOptions.declineFabulous(s.mc());
                         s.dismissPopover();
                     });
         }

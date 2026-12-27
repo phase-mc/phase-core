@@ -1,15 +1,15 @@
 package dev.phasecore.ui.screen;
 
 import dev.phasecore.ui.render.Gfx;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 /** In-game wardrobe: changes apply to the player at once and are saved to skin.json. */
 public final class WardrobeScreen extends FramedScreen {
     private final WardrobePanel panel = new WardrobePanel(this);
 
     public WardrobeScreen(Screen parent) {
-        super(Text.translatable("phase-core.wardrobe.title"), parent);
+        super(Component.translatable("phase-core.wardrobe.title"), parent);
     }
 
     @Override
@@ -18,7 +18,7 @@ public final class WardrobeScreen extends FramedScreen {
     }
 
     @Override
-    public boolean shouldPause() {
+    public boolean isPauseScreen() {
         return false;
     }
 

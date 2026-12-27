@@ -3,7 +3,6 @@
 use crate::content::{self, ContentIndex, ContentKind, ContentRecord};
 use crate::core::{self, COMPANION_SLUG};
 use crate::error::{ApiError, ErrorCode};
-use crate::mc::MC_VERSION;
 use crate::net;
 use crate::util::now_ms;
 use anyhow::{bail, Context, Result};
@@ -155,7 +154,7 @@ pub struct CompanionLookup {
     pub entry: Option<CompanionEntry>,
 }
 
-fn lookup_from(manifest: Result<CompanionManifest>) -> CompanionLookup {
+fn lookup_from(manifest: Result<CompanionManifest, String>, mc: &str) -> CompanionLookup {
     let failed = |msg: String| CompanionLookup {
         status: CompanionStatus {
             available: false,
@@ -167,10 +166,10 @@ fn lookup_from(manifest: Result<CompanionManifest>) -> CompanionLookup {
     };
     let m = match manifest {
         Ok(m) => m,
-        Err(e) => return failed(format!("{e:#}")),
+        Err(e) => return failed(e),
     };
-    let Some(entry) = select_entry(&m, "fabric", MC_VERSION) else {
-        return failed(format!("Нет сборки для Fabric {MC_VERSION}"));
+    let Some(entry) = select_entry(&m, "fabric", mc) else {
+        return failed(format!("Нет сборки для Fabric {mc}"));
     };
     match check_entry(entry).and_then(|_| entry_file_name(entry)) {
         Ok(name) => CompanionLookup {
@@ -193,31 +192,37 @@ async fn fetch_manifest(client: &reqwest::Client) -> Result<CompanionManifest> {
     parse_manifest(&String::from_utf8_lossy(&data))
 }
 
-/// Кэш результата проверки манифеста (10 минут; сбои — 1 минута).
+type Fetched = Result<CompanionManifest, String>;
+
+/// Кэш манифеста (10 минут; сбои — 1 минута).
 #[derive(Default)]
-pub struct LanCache(Mutex<Option<(Instant, CompanionLookup)>>);
+pub struct LanCache(Mutex<Option<(Instant, Fetched)>>);
 
 impl LanCache {
-    fn fresh(&self) -> Option<CompanionLookup> {
+    fn fresh(&self) -> Option<Fetched> {
         let g = self.0.lock().ok()?;
-        let (t, l) = g.as_ref()?;
-        let ttl = if l.status.available { CACHE_OK } else { CACHE_FAIL };
-        (t.elapsed() < ttl).then(|| l.clone())
+        let (t, m) = g.as_ref()?;
+        let ttl = if m.is_ok() { CACHE_OK } else { CACHE_FAIL };
+        (t.elapsed() < ttl).then(|| m.clone())
     }
-    fn put(&self, l: CompanionLookup) {
+    fn put(&self, m: Fetched) {
         if let Ok(mut g) = self.0.lock() {
-            *g = Some((Instant::now(), l));
+            *g = Some((Instant::now(), m));
         }
     }
 }
 
-pub async fn companion_lookup(client: &reqwest::Client, cache: &LanCache) -> CompanionLookup {
-    if let Some(l) = cache.fresh() {
-        return l;
-    }
-    let l = lookup_from(fetch_manifest(client).await);
-    cache.put(l.clone());
-    l
+/// Сборка Companion под версию игры `mc`.
+pub async fn companion_lookup(client: &reqwest::Client, cache: &LanCache, mc: &str) -> CompanionLookup {
+    let manifest = match cache.fresh() {
+        Some(m) => m,
+        None => {
+            let m = fetch_manifest(client).await.map_err(|e| format!("{e:#}"));
+            cache.put(m.clone());
+            m
+        }
+    };
+    lookup_from(manifest, mc)
 }
 
 /// Ставит или убирает Companion в `mods/`. Сбои не фатальны: возвращается предупреждение.
@@ -248,8 +253,15 @@ async fn install_companion(client: &reqwest::Client, game_dir: &Path, entry: &Co
     let name = entry_file_name(entry)?;
     let dir = ContentKind::Mod.dir(game_dir);
     std::fs::create_dir_all(&dir)?;
+    let mut index = ContentIndex::load(game_dir);
+    if let Some(theirs) = core::player_file(&index, &dir, &name, |d| verify_download(entry, d).is_ok()) {
+        core::yield_to_player(game_dir, &mut index, COMPANION_SLUG, &theirs);
+        index.save(game_dir)?;
+        return Err(anyhow::anyhow!(core::kept_message(&theirs, "новый Companion")));
+    }
     let target = match content::existing_path(&dir, &name) {
         Some((p, _)) => p,
+        None if core::managed_disabled(&index, &dir, COMPANION_SLUG) => dir.join(format!("{name}{}", content::DISABLED_SUFFIX)),
         None => dir.join(&name),
     };
     let up_to_date = std::fs::read(&target)
@@ -260,7 +272,6 @@ async fn install_companion(client: &reqwest::Client, game_dir: &Path, entry: &Co
         verify_download(entry, &data)?;
         net::write_atomic(&target, &data)?;
     }
-    let mut index = ContentIndex::load(game_dir);
     content::drop_other_versions(game_dir, ContentKind::Mod, &mut index, Some(COMPANION_SLUG), None, &name);
     index.items.insert(
         content::index_key(ContentKind::Mod, &name),
@@ -459,14 +470,15 @@ mod tests {
 
     #[test]
     fn lookup_statuses() {
-        let l = lookup_from(Ok(manifest()));
+        let l = lookup_from(Ok(manifest()), "1.21.1");
         assert!(l.status.available && l.entry.is_some());
         assert_eq!(l.status.version.as_deref(), Some("0.2.0"));
         assert_eq!(l.status.file_name.as_deref(), Some("phase-companion-0.2.0-fabric.jar"));
         let only_old = parse_manifest(r#"{"schema":1,"entries":[]}"#).unwrap();
-        let l = lookup_from(Ok(only_old));
+        let l = lookup_from(Ok(only_old), "1.21.1");
         assert!(!l.status.available && l.status.error.is_some() && l.entry.is_none());
-        let l = lookup_from(Err(anyhow::anyhow!("нет сети")));
+        let l = lookup_from(Err("нет сети".into()), "1.21.1");
+        assert_eq!(lookup_from(Ok(manifest()), "26.4.1").status.error.as_deref(), Some("Нет сборки для Fabric 26.4.1"));
         assert_eq!(l.status.error.as_deref(), Some("нет сети"));
         assert!(parse_manifest(r#"{"schema":2,"entries":[]}"#).is_err());
         assert!(parse_manifest("not json").is_err());

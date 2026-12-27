@@ -1,11 +1,14 @@
 package dev.phasecore.visual;
 
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.phasecore.Features;
 import dev.phasecore.combat.ShadowPass;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.TexturedRenderLayers;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.Sheets;
+
+//? if >=1.21.11
+/*import it.unimi.dsi.fastutil.objects.Object2ObjectSortedMaps;*/
 
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -15,12 +18,21 @@ import java.util.Map;
  * through the tint, and solid layers of blocks in hand become their see-through twin. One provider and one wrapper per
  * layer, made once and reused, so drawing the hand allocates nothing. Used only on the render thread.
  */
-public final class HandTint implements VertexConsumerProvider {
+//? if >=1.21.11 {
+/*public final class HandTint extends MultiBufferSource.BufferSource {
+*///?} else {
+public final class HandTint implements MultiBufferSource {
+//?}
     private static final HandTint INSTANCE = new HandTint();
     private static boolean seeThrough;
 
-    private final Map<RenderLayer, Tinted> wrappers = new IdentityHashMap<>();
-    private VertexConsumerProvider base;
+    private final Map<RenderType, Tinted> wrappers = new IdentityHashMap<>();
+    //? if >=1.21.11 {
+    /*private MultiBufferSource.BufferSource base;
+    private boolean tinting;
+    *///?} else {
+    private MultiBufferSource base;
+    //?}
     private int tintR;
     private int tintG;
     private int tintB;
@@ -28,34 +40,62 @@ public final class HandTint implements VertexConsumerProvider {
     private float alpha = 1f;
 
     private HandTint() {
+        //? if >=1.21.11
+        /*super(null, Object2ObjectSortedMaps.emptyMap());*/
     }
 
-    /** The provider to draw one hand with: the game's own when nothing is tinted. */
-    public static VertexConsumerProvider wrap(VertexConsumerProvider consumers) {
-        seeThrough = false;
-        if (!Features.on(Features.viewModel) || consumers == null) {
+    //? if >=1.21.11 {
+    /*/^* The game collects both hands and draws them at once; from here to {@link #end} its provider is wrapped. ^/
+    public static void start() {
+        INSTANCE.tinting = prepare();
+    }
+
+    /^* The provider to draw with now: the game's own when nothing is tinted. ^/
+    public static MultiBufferSource.BufferSource through(MultiBufferSource.BufferSource consumers) {
+        if (!INSTANCE.tinting || consumers == INSTANCE) {
             return consumers;
+        }
+        INSTANCE.base = consumers;
+        return INSTANCE;
+    }
+    *///?} else {
+    /** The provider to draw one hand with: the game's own when nothing is tinted. */
+    public static MultiBufferSource wrap(MultiBufferSource consumers) {
+        if (!prepare() || consumers == null) {
+            return consumers;
+        }
+        INSTANCE.base = consumers;
+        return INSTANCE;
+    }
+    //?}
+
+    /** Reads the settings for the hands to come; false when they stay as they are. */
+    private static boolean prepare() {
+        seeThrough = false;
+        if (!Features.on(Features.viewModel)) {
+            return false;
         }
         ViewModel vm = Features.viewModel;
         HandLook.Mode mode = HandLook.mode(vm.tintStrength(), vm.alpha(), ShadowPass.shaderPackInUse());
         if (mode == HandLook.Mode.OFF) {
-            return consumers;
+            return false;
         }
         int c = vm.tint();
-        INSTANCE.base = consumers;
         INSTANCE.tintR = (c >> 16) & 0xFF;
         INSTANCE.tintG = (c >> 8) & 0xFF;
         INSTANCE.tintB = c & 0xFF;
         INSTANCE.strength = vm.tintStrength();
         INSTANCE.alpha = mode == HandLook.Mode.TINT_ALPHA ? vm.alpha() : 1f;
         seeThrough = mode == HandLook.Mode.TINT_ALPHA;
-        return INSTANCE;
+        return true;
     }
 
     /** After a hand: the next one decides again. */
     public static void end() {
         seeThrough = false;
         INSTANCE.base = null;
+        //? if >=1.21.11
+        /*INSTANCE.tinting = false;*/
     }
 
     /** True while a see-through hand is drawn, so the arm takes the see-through layer of its skin. */
@@ -64,10 +104,10 @@ public final class HandTint implements VertexConsumerProvider {
     }
 
     @Override
-    public VertexConsumer getBuffer(RenderLayer layer) {
-        RenderLayer use = layer;
-        if (seeThrough && (layer == TexturedRenderLayers.getEntitySolid() || layer == TexturedRenderLayers.getEntityCutout())) {
-            use = TexturedRenderLayers.getItemEntityTranslucentCull();
+    public VertexConsumer getBuffer(RenderType layer) {
+        RenderType use = layer;
+        if (seeThrough && (layer == Sheets.solidBlockSheet() || layer == Sheets.cutoutBlockSheet())) {
+            use = Sheets.translucentItemSheet();
         }
         Tinted t = wrappers.get(use);
         if (t == null) {
@@ -77,6 +117,23 @@ public final class HandTint implements VertexConsumerProvider {
         t.delegate = base.getBuffer(use);
         return t;
     }
+
+    //? if >=1.21.11 {
+    /*@Override
+    public void endLastBatch() {
+        base.endLastBatch();
+    }
+
+    @Override
+    public void endBatch() {
+        base.endBatch();
+    }
+
+    @Override
+    public void endBatch(RenderType layer) {
+        base.endBatch(layer);
+    }
+    *///?}
 
     private int r(int v) {
         return HandLook.channel(v, tintR, strength);
@@ -94,50 +151,67 @@ public final class HandTint implements VertexConsumerProvider {
         return Math.max(0, Math.min(255, Math.round(v * alpha)));
     }
 
+    private int tinted(int argb) {
+        return (a(argb >>> 24) << 24) | (r((argb >> 16) & 0xFF) << 16) | (g((argb >> 8) & 0xFF) << 8) | b(argb & 0xFF);
+    }
+
     /** Passes every vertex on with the colour tinted. */
     private final class Tinted implements VertexConsumer {
         VertexConsumer delegate;
 
         @Override
-        public VertexConsumer vertex(float x, float y, float z) {
-            delegate.vertex(x, y, z);
+        public VertexConsumer addVertex(float x, float y, float z) {
+            delegate.addVertex(x, y, z);
             return this;
         }
 
         @Override
-        public VertexConsumer color(int red, int green, int blue, int alphaValue) {
-            delegate.color(r(red), g(green), b(blue), a(alphaValue));
+        public VertexConsumer setColor(int red, int green, int blue, int alphaValue) {
+            delegate.setColor(r(red), g(green), b(blue), a(alphaValue));
+            return this;
+        }
+
+        //? if >=1.21.11 {
+        /*@Override
+        public VertexConsumer setColor(int argb) {
+            delegate.setColor(tinted(argb));
             return this;
         }
 
         @Override
-        public VertexConsumer texture(float u, float v) {
-            delegate.texture(u, v);
+        public VertexConsumer setLineWidth(float width) {
+            delegate.setLineWidth(width);
+            return this;
+        }
+        *///?}
+
+        @Override
+        public VertexConsumer setUv(float u, float v) {
+            delegate.setUv(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer overlay(int u, int v) {
-            delegate.overlay(u, v);
+        public VertexConsumer setUv1(int u, int v) {
+            delegate.setUv1(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer light(int u, int v) {
-            delegate.light(u, v);
+        public VertexConsumer setUv2(int u, int v) {
+            delegate.setUv2(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer normal(float x, float y, float z) {
-            delegate.normal(x, y, z);
+        public VertexConsumer setNormal(float x, float y, float z) {
+            delegate.setNormal(x, y, z);
             return this;
         }
 
         @Override
-        public void vertex(float x, float y, float z, int color, float u, float v, int overlay, int light, float nx, float ny, float nz) {
-            int c = (a(color >>> 24) << 24) | (r((color >> 16) & 0xFF) << 16) | (g((color >> 8) & 0xFF) << 8) | b(color & 0xFF);
-            delegate.vertex(x, y, z, c, u, v, overlay, light, nx, ny, nz);
+        public void addVertex(float x, float y, float z, int color, float u, float v, int overlay, int light, float nx, float ny, float nz) {
+            delegate.addVertex(x, y, z, tinted(color), u, v, overlay, light, nx, ny, nz);
         }
     }
 }

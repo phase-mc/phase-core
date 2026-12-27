@@ -1,5 +1,7 @@
 package dev.phasecore.module.impl.hud;
 
+import dev.phasecore.compat.GameCompat;
+import dev.phasecore.compat.GuiPose;
 import dev.phasecore.config.HudPosition;
 import dev.phasecore.hud.HudElement;
 import dev.phasecore.hud.HudModule;
@@ -11,12 +13,12 @@ import dev.phasecore.ui.render.FontTiers.Weight;
 import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Txt;
 import dev.phasecore.visual.MoonDial;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /** Items of the inventory that are cooling down, with a filling moon and the seconds left. */
 public final class CooldownsModule extends HudModule {
@@ -50,7 +52,7 @@ public final class CooldownsModule extends HudModule {
         private final String[] texts = new String[MAX];
         private int count;
         private int seenAge = -1;
-        private ClientPlayerEntity seenBy;
+        private LocalPlayer seenBy;
         private boolean sample;
 
         Element() {
@@ -58,22 +60,22 @@ public final class CooldownsModule extends HudModule {
         }
 
         @Override
-        protected boolean hasContent(MinecraftClient client) {
+        protected boolean hasContent(Minecraft client) {
             return count > 0;
         }
 
         @Override
-        public void update(MinecraftClient client, boolean preview) {
-            ClientPlayerEntity player = client.player;
+        public void update(Minecraft client, boolean preview) {
+            LocalPlayer player = client.player;
             if (sample || player != seenBy) {
                 sample = false;
                 count = 0;
                 seenBy = player;
                 seenAge = -1;
             }
-            if (player != null && player.age != seenAge) {
-                int passed = seenAge < 0 ? 0 : player.age - seenAge;
-                seenAge = player.age;
+            if (player != null && player.tickCount != seenAge) {
+                int passed = seenAge < 0 ? 0 : player.tickCount - seenAge;
+                seenAge = player.tickCount;
                 tick(player, passed);
             }
             if (preview && count == 0) {
@@ -84,10 +86,10 @@ public final class CooldownsModule extends HudModule {
             }
         }
 
-        private void tick(ClientPlayerEntity player, int passed) {
+        private void tick(LocalPlayer player, int passed) {
             int kept = 0;
             for (int i = 0; i < count; i++) {
-                float now = player.getItemCooldownManager().getCooldownProgress(items[i], 0f);
+                float now = GameCompat.cooldown(player, icons[i], 0f);
                 if (now <= 0f) {
                     continue;
                 }
@@ -101,11 +103,11 @@ public final class CooldownsModule extends HudModule {
                 time(kept++);
             }
             count = kept;
-            PlayerInventory inventory = player.getInventory();
-            for (int s = 0; s < inventory.size() && count < MAX; s++) {
+            Inventory inventory = player.getInventory();
+            for (int s = 0; s < inventory.getContainerSize() && count < MAX; s++) {
                 ItemStack stack = Slots.at(inventory, s);
                 if (!stack.isEmpty() && !known(stack.getItem())) {
-                    float now = player.getItemCooldownManager().getCooldownProgress(stack.getItem(), 0f);
+                    float now = GameCompat.cooldown(player, stack, 0f);
                     if (now > 0f) {
                         add(stack.copyWithCount(1), now);
                     }
@@ -151,19 +153,19 @@ public final class CooldownsModule extends HudModule {
         }
 
         @Override
-        public void render(Gfx g, MinecraftClient client, boolean preview) {
+        public void render(Gfx g, Minecraft client, boolean preview) {
             style.plate(g, width(), height());
-            float delta = client.getRenderTickCounter().getTickDelta(false);
+            float delta = GameCompat.partialTick(client);
             for (int i = 0; i < count; i++) {
                 float x = 2 + i * CELL;
                 g.beforeOther();
-                g.ctx().getMatrices().push();
-                g.ctx().getMatrices().translate(x + (CELL - 16) / 2f, 3f, 0f);
-                g.ctx().drawItem(icons[i], 0, 0);
-                g.ctx().getMatrices().pop();
+                GuiPose.push(g.ctx());
+                GuiPose.translate(g.ctx(), x + (CELL - 16) / 2f, 3f);
+                g.ctx().renderItem(icons[i], 0, 0);
+                GuiPose.pop(g.ctx());
                 g.flush();
                 float p = sample || client.player == null ? progress[i]
-                        : client.player.getItemCooldownManager().getCooldownProgress(items[i], delta);
+                        : GameCompat.cooldown(client.player, icons[i], delta);
                 float w = Txt.measureMono(texts[i], 0.75f, Weight.MEDIUM);
                 float left = x + (CELL - 8f - w) / 2f;
                 MoonDial.draw(g, left + 3f, 24.5f, 2.8f, 1f - p, style.accent());

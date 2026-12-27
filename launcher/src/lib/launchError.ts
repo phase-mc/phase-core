@@ -11,7 +11,10 @@ export interface LaunchErrorView {
   action: LaunchAction;
 }
 
-const ACTIONS: Record<ErrorCode, LaunchAction> = {
+/** Ошибки входа Microsoft запуск не останавливают (игра стартует с предупреждением), обновление лаунчера к нему не относится. */
+type LaunchCode = Exclude<ErrorCode, `auth_${string}` | "update_rejected">;
+
+const ACTIONS: Record<LaunchCode, LaunchAction> = {
   network: "retry",
   java: "retry",
   launch: "logs",
@@ -33,7 +36,7 @@ const QUICK: Partial<Record<ErrorCode, LaunchAction>> = { not_found: "menu", inv
 export const LAUNCH_CODES = Object.keys(ACTIONS) as ErrorCode[];
 
 export function describeLaunchError(code: ErrorCode | string, quick: boolean): LaunchErrorView {
-  const c = (code in ACTIONS ? code : "unknown") as ErrorCode;
+  const c = (code in ACTIONS ? code : "unknown") as LaunchCode;
   const q = quick && QUICK[c] !== undefined;
   const base = q ? `${c}Quick` : c;
   return { code: c, titleKey: `launchErr.${base}.title`, hintKey: `launchErr.${base}.hint`, action: q ? QUICK[c]! : ACTIONS[c] };

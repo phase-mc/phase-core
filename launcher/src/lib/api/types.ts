@@ -30,6 +30,14 @@ export type ErrorCode =
   | "game_running"
   | "java"
   | "launch"
+  | "auth_cancelled"
+  | "auth_expired"
+  | "auth_failed"
+  | "auth_no_game"
+  | "auth_no_xbox"
+  | "auth_age"
+  | "auth_region"
+  | "update_rejected"
   | "unknown";
 
 export interface ApiError {
@@ -41,6 +49,8 @@ export interface Account {
   nick: string;
   uuid: string;
   addedAt: number;
+  /** `microsoft` — лицензия, вход через браузер. */
+  kind: "offline" | "microsoft";
 }
 
 export interface WindowSettings {
@@ -58,6 +68,8 @@ export interface Settings {
   extraJvmArgs: string;
   window: WindowSettings;
   minimizeOnLaunch: boolean;
+  /** Копировать миры перед обновлением модов. */
+  backupWorlds: boolean;
   /** ramMb уже приведена к безопасному значению или выбрана вручную. */
   ramReviewed: boolean;
   theme: Theme;
@@ -68,7 +80,7 @@ export interface Settings {
 export type SettingsPatch = Partial<
   Pick<
     Settings,
-    "language" | "ramMb" | "gc" | "extraJvmArgs" | "window" | "minimizeOnLaunch" | "theme" | "accent" | "backdrop"
+    "language" | "ramMb" | "gc" | "extraJvmArgs" | "window" | "minimizeOnLaunch" | "backupWorlds" | "theme" | "accent" | "backdrop"
   >
 >;
 
@@ -91,6 +103,21 @@ export interface Profile {
   ramMb: number | null;
   /** Модпак, из которого создан профиль. */
   pack: PackSource | null;
+}
+
+/** Релиз Minecraft, который умеет запускать лаунчер. */
+export interface GameVersion {
+  id: string;
+  /** ISO 8601, как в манифесте Mojang. */
+  releaseTime: string;
+  recommended: boolean;
+  /** Есть подходящий мод Phase Core. */
+  phaseMod: boolean;
+}
+
+/** Ответ `game_play`: `quickPlay: false` при заданной цели — версия не умеет прямой вход. */
+export interface PlayResult {
+  quickPlay: boolean;
 }
 
 export interface PackSource {
@@ -122,6 +149,10 @@ export interface ProfileOverview {
   ramMb: number;
   sizeBytes: number;
   core: CoreModStatus[];
+  /** Под версию профиля есть мод Phase Core. */
+  phaseMod: boolean;
+  /** Версия умеет прямой вход в мир и на сервер. */
+  quickPlay: boolean;
 }
 
 export interface InstalledItem {
@@ -231,6 +262,74 @@ export interface WorldInfo {
   icon: string | null;
 }
 
+/** `manual` — сделал игрок, `auto` — перед обновлением модов, `restore` — состояние перед откатом. */
+export type BackupKind = "manual" | "auto" | "restore";
+
+export interface WorldBackup {
+  /** Папка мира в `saves/`; самого мира может уже не быть. */
+  world: string;
+  id: string;
+  createdAt: number;
+  kind: BackupKind;
+  sizeBytes: number;
+}
+
+/** Поиск виновного мода: шаг, подозреваемые (включённые и выключенные сейчас) и ответ. */
+export interface CulpritSearch {
+  step: number;
+  stepsLeft: number;
+  on: string[];
+  off: string[];
+  found: string[] | null;
+  /** Файлы без читаемого описания: в поиске не участвуют. */
+  unread: string[];
+}
+
+/** Что станет с модом на другой версии Minecraft. */
+export interface VersionChangeItem {
+  file: string;
+  name: string;
+  iconUrl: string | null;
+  result: "keep" | "update" | "disable";
+  newVersion: string | null;
+}
+
+export interface VersionChange {
+  mods: VersionChangeItem[];
+}
+
+export interface VersionChangeResult {
+  profiles: ProfilesState;
+  updated: number;
+  disabled: string[];
+}
+
+export interface VersionProgress {
+  profileId: string;
+  current: number;
+  total: number;
+}
+
+/** Экспорт модпака: сколько файлов ссылками на Modrinth, какие лежат внутри и какие не попали. */
+export interface PackExportResult {
+  linked: number;
+  inside: string[];
+  skipped: string[];
+}
+
+/** `canInstall` — выпуск подписан и ставится из лаунчера; иначе открываем его страницу. */
+export interface LauncherUpdate {
+  version: string;
+  canInstall: boolean;
+}
+
+export interface BackupProgress {
+  profileId: string;
+  world: string;
+  current: number;
+  total: number;
+}
+
 export interface ServerInfo {
   name: string;
   address: string;
@@ -253,6 +352,8 @@ export interface ContinueItem {
   day: number | null;
   version: string | null;
   address: string | null;
+  /** Можно войти сразу; false — версия профиля не умеет, будет обычный запуск. */
+  quickPlay?: boolean;
 }
 
 /** Сразу в мир или на сервер, минуя главное меню. */
@@ -344,6 +445,8 @@ export interface Bootstrap {
   capes: CapeLibrary;
   system: SystemInfo;
   game: GameState;
+  /** Есть ли в сборке вход Microsoft. */
+  microsoftLogin: boolean;
 }
 
 /** `sounds` — `<gameDir>/config/phase-core/sounds` с папками `hit` и `kill`. */
@@ -437,6 +540,10 @@ export interface EventMap {
   "game://exit": GameExit;
   "settings://changed": Settings;
   "pack://progress": PackProgress;
+  "backup://progress": BackupProgress;
+  /** Проценты загрузки нового лаунчера. */
+  "launcher-update://progress": number;
+  "version://progress": VersionProgress;
   /** Скин или плащ сменили в игровом гардеробе; приходит после выхода из игры. */
   "wardrobe://changed": { skins: SkinLibrary; capes: CapeLibrary };
   /** Список друзей сменили в игре; приходит после выхода из игры или перед запуском. */

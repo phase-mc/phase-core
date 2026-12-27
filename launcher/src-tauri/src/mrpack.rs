@@ -1,13 +1,14 @@
-//! Импорт модпаков `.mrpack` (формат Modrinth, Fabric 1.21.1) и установка модпака из каталога.
+//! Импорт модпаков `.mrpack` (формат Modrinth, Fabric) и установка модпака из каталога.
 
 use crate::content::{self, index_key, is_modrinth_id, ContentIndex, ContentKind, ContentRecord};
 use crate::error::{ApiError, ApiResult, ErrorCode};
 use crate::net::{self, Hash};
 use crate::paths::{self, Paths};
-use crate::profiles::{self, PackSource, ProfilesState, MC_VERSION};
+use crate::profiles::{self, PackSource, ProfilesState};
 use crate::progress::{PackProgress, PackSink};
 use crate::state::{lock, AppState};
 use crate::util::now_ms;
+use crate::versions;
 use anyhow::{Context, Result};
 use futures::future::BoxFuture;
 use futures::stream::{self, StreamExt};
@@ -82,6 +83,11 @@ pub struct PackIndex {
 }
 
 impl PackIndex {
+    /// Версия игры; после `parse_index` всегда заполнена.
+    pub fn mc_version(&self) -> &str {
+        self.dependencies.get("minecraft").map(String::as_str).unwrap_or_default()
+    }
+
     pub fn loader_version(&self) -> Option<&str> {
         self.dependencies.get("fabric-loader").map(String::as_str)
     }
@@ -117,11 +123,12 @@ pub fn parse_index(text: &str) -> ApiResult<PackIndex> {
         }
     }
     match index.dependencies.get("minecraft") {
-        Some(v) if v == MC_VERSION => {}
+        Some(v) if versions::in_range(v) => {}
         Some(v) => {
+            let v: String = v.chars().filter(|c| !c.is_control()).take(20).collect();
             return Err(ApiError::invalid_input(format!(
-                "Модпак для Minecraft {v}, а лаунчер поддерживает только {MC_VERSION}"
-            )))
+                "Модпак для Minecraft {v}, а лаунчер поддерживает релизы от 1.16.5"
+            )));
         }
         None => return Err(bad_pack("В модпаке не указана версия Minecraft")),
     }
@@ -480,6 +487,8 @@ pub async fn import(
     let index = tokio::task::spawn_blocking(move || read_pack(&p))
         .await
         .map_err(|e| ApiError::new(ErrorCode::Unknown, e.to_string()))??;
+    let mc_version = index.mc_version().to_string();
+    versions::ensure_supported(&state.client, &state.paths, &mc_version).await?;
     let name = resolve_name(name.as_deref(), &index.name)?;
     let plan = plan_files(&index)?;
     emit(sink.as_ref(), "read", 1, 1, Some(index.name.clone()).filter(|s| !s.is_empty()));
@@ -517,7 +526,7 @@ pub async fn import(
         .context("Распаковка прервана")??;
         let _ = record_content(&game_dir, &plan.downloads);
         let (_, next) = state.update_profiles(|p| {
-            p.add_imported(paths, &id, &name, pack, loader_version, now_ms())
+            p.add_imported(paths, &id, &name, &mc_version, pack, loader_version, now_ms())
         })?;
         Ok(next)
     }
@@ -538,20 +547,21 @@ pub async fn import(
     }
 }
 
-/// Устанавливает последнюю версию модпака из каталога (1.21.1 + Fabric).
+/// Устанавливает последнюю версию модпака из каталога под игру `mc` и Fabric.
 pub async fn install_from_catalog(
     state: &AppState,
     sink: Arc<dyn PackSink>,
     project_id: String,
     name: Option<String>,
+    mc: &str,
 ) -> ApiResult<PackImportResult> {
     if !is_modrinth_id(&project_id) {
         return Err(ApiError::invalid_input("Некорректный id проекта"));
     }
     emit(sink.as_ref(), "read", 0, 1, Some("Ищем версию модпака".into()));
-    let versions = content::fetch_versions_for(&state.client, &project_id, &["fabric"]).await?;
-    let (version, file) = content::pick_version_for(&versions, &["fabric"], ".mrpack")
-        .ok_or_else(|| ApiError::not_found("У модпака нет версии под Minecraft 1.21.1 и Fabric"))?;
+    let found = content::fetch_versions_for(&state.client, &project_id, &["fabric"], mc).await?;
+    let (version, file) = content::pick_version_for(&found, &["fabric"], ".mrpack", mc)
+        .ok_or_else(|| ApiError::not_found(format!("У модпака нет версии под Minecraft {mc} и Fabric")))?;
     if !is_cdn_url(&file.url) {
         return Err(ApiError::invalid_input("Файл модпака не с официального CDN Modrinth"));
     }
@@ -596,9 +606,15 @@ mod tests {
 
     #[test]
     fn index_wrong_minecraft_or_loader() {
-        let e = parse_index(&index_json("1.20.1", "fabric-loader")).unwrap_err();
-        assert_eq!(e.code, ErrorCode::InvalidInput);
-        assert!(e.message.contains("1.20.1"));
+        for ok in ["1.16.5", "1.20.1", "26.4.1"] {
+            assert_eq!(parse_index(&index_json(ok, "fabric-loader")).unwrap().mc_version(), ok);
+        }
+        for bad in ["1.16.4", "../evil", "25w01a"] {
+            let e = parse_index(&index_json(bad, "fabric-loader")).unwrap_err();
+            assert_eq!(e.code, ErrorCode::InvalidInput, "{bad}");
+        }
+        let e = parse_index(&index_json("1.12.2", "fabric-loader")).unwrap_err();
+        assert!(e.message.contains("1.12.2"));
         for l in ["forge", "neoforge", "quilt-loader"] {
             let e = parse_index(&index_json("1.21.1", l)).unwrap_err();
             assert_eq!(e.code, ErrorCode::InvalidInput, "{l}");

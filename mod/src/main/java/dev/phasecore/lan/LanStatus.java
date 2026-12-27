@@ -10,9 +10,9 @@ import com.sun.jna.platform.win32.WinNT;
 import com.sun.jna.platform.win32.WinReg;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.server.integrated.IntegratedServer;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.server.IntegratedServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -61,13 +61,13 @@ public final class LanStatus {
     }
 
     /** Port when the integrated server is published to LAN, else -1. */
-    public static int openPort(MinecraftClient client) {
-        IntegratedServer server = client.getServer();
-        return server != null && server.isRemote() ? server.getServerPort() : -1;
+    public static int openPort(Minecraft client) {
+        IntegratedServer server = client.getSingleplayerServer();
+        return server != null && server.isPublished() ? server.getPort() : -1;
     }
 
     public static boolean windows() {
-        return Util.getOperatingSystem() == Util.OperatingSystem.WINDOWS;
+        return Util.getPlatform() == Util.OS.WINDOWS;
     }
 
     /**
@@ -193,7 +193,7 @@ public final class LanStatus {
                 checkedAt = System.currentTimeMillis();
                 checking = false;
             }
-        }, Util.getIoWorkerExecutor());
+        }, Util.ioPool());
     }
 
     private static boolean isProcessRunning() {

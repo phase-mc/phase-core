@@ -1,6 +1,7 @@
 package dev.phasecore.module.impl;
 
 import dev.phasecore.Features;
+import dev.phasecore.compat.GameCompat;
 import dev.phasecore.hud.Notices;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.ModuleCategory;
@@ -9,10 +10,9 @@ import dev.phasecore.module.setting.BoolSetting;
 import dev.phasecore.os.ClipboardImage;
 import dev.phasecore.policy.BlockReason;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.ClickEvent;
-import net.minecraft.text.Text;
-import net.minecraft.text.TranslatableTextContent;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import org.lwjgl.glfw.GLFWNativeWin32;
 
 import java.nio.file.Path;
@@ -31,15 +31,15 @@ public final class ScreenshotsModule extends Module {
     }
 
     /** Wraps the receiver of the game's own message, which comes from a worker thread once the file is written. */
-    public Consumer<Text> watch(Consumer<Text> receiver) {
+    public Consumer<Component> watch(Consumer<Component> receiver) {
         return message -> {
             Path file = file(message);
             if (file == null) {
                 receiver.accept(message);
                 return;
             }
-            MinecraftClient client = MinecraftClient.getInstance();
-            boolean copied = copy.active() && ClipboardImage.copy(file, GLFWNativeWin32.glfwGetWin32Window(client.getWindow().getHandle()));
+            Minecraft client = Minecraft.getInstance();
+            boolean copied = copy.active() && ClipboardImage.copy(file, GLFWNativeWin32.glfwGetWin32Window(GameCompat.window(client.getWindow())));
             if (chat.on()) {
                 receiver.accept(message);
             }
@@ -55,13 +55,10 @@ public final class ScreenshotsModule extends Module {
     }
 
     /** The written file of a success message; null for a failure, which keeps its place in the chat. */
-    public static Path file(Text message) {
-        if (message.getContent() instanceof TranslatableTextContent content && content.getKey().equals(SAVED)
-                && content.getArgs().length > 0 && content.getArgs()[0] instanceof Text name) {
-            ClickEvent click = name.getStyle().getClickEvent();
-            if (click != null && click.getAction() == ClickEvent.Action.OPEN_FILE) {
-                return Path.of(click.getValue());
-            }
+    public static Path file(Component message) {
+        if (message.getContents() instanceof TranslatableContents content && content.getKey().equals(SAVED)
+                && content.getArgs().length > 0 && content.getArgs()[0] instanceof Component name) {
+            return GameCompat.openedFile(name.getStyle().getClickEvent());
         }
         return null;
     }

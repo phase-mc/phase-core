@@ -1,5 +1,6 @@
 package dev.phasecore.visual;
 
+import dev.phasecore.compat.GuiPose;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.ModuleCategory;
 import dev.phasecore.module.ModuleIds;
@@ -9,18 +10,18 @@ import dev.phasecore.module.setting.FloatSetting;
 import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.hud.ChatHud;
-import net.minecraft.client.gui.hud.ChatHudLine;
-import net.minecraft.entity.boss.BossBar;
-import net.minecraft.scoreboard.Scoreboard;
-import net.minecraft.scoreboard.ScoreboardEntry;
-import net.minecraft.scoreboard.ScoreboardObjective;
-import net.minecraft.scoreboard.Team;
-import net.minecraft.scoreboard.number.StyledNumberFormat;
-import net.minecraft.text.Text;
+import net.minecraft.client.GuiMessage;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.numbers.StyledFormat;
+import net.minecraft.world.BossEvent;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.PlayerScoreEntry;
+import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.scores.Scoreboard;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -29,8 +30,8 @@ import java.util.List;
 /** Scoreboard, chat and boss bars on the same dark glass as the Phase HUD. The text stays the server's own. */
 public final class GlassHud extends Module {
     private static final int MAX_LINES = 15;
-    private static final Comparator<ScoreboardEntry> ORDER = Comparator.comparing(ScoreboardEntry::value).reversed()
-            .thenComparing(ScoreboardEntry::owner, String.CASE_INSENSITIVE_ORDER);
+    private static final Comparator<PlayerScoreEntry> ORDER = Comparator.comparing(PlayerScoreEntry::value).reversed()
+            .thenComparing(PlayerScoreEntry::owner, String.CASE_INSENSITIVE_ORDER);
 
     private final BoolSetting scoreboard = add(new BoolSetting("glass_scoreboard", true));
     private final ChoiceSetting scores = add(new ChoiceSetting("glass_scores", "auto", "auto", "show", "hide"));
@@ -38,17 +39,17 @@ public final class GlassHud extends Module {
     private final BoolSetting bossBar = add(new BoolSetting("glass_bossbar", true));
     private final FloatSetting opacity = add(new FloatSetting("glass_opacity", 0.6f, 0.2f, 1f, 0.05f, FloatSetting.Format.PERCENT));
 
-    private final List<ScoreboardEntry> entries = new ArrayList<>();
-    private final Text[] names = new Text[MAX_LINES];
-    private final Text[] numbers = new Text[MAX_LINES];
+    private final List<PlayerScoreEntry> entries = new ArrayList<>();
+    private final Component[] names = new Component[MAX_LINES];
+    private final Component[] numbers = new Component[MAX_LINES];
     private final int[] numberW = new int[MAX_LINES];
     private final int[] values = new int[MAX_LINES];
-    private ScoreboardObjective seen;
+    private Objective seen;
     private int seenTick = -1;
     private String seenMode = "";
     private int count;
     private int boardW;
-    private Text title = Text.empty();
+    private Component title = Component.empty();
     private int titleW;
 
     public GlassHud() {
@@ -67,12 +68,12 @@ public final class GlassHud extends Module {
     // ---- scoreboard -----------------------------------------------------------------------------
 
     /** Draws the sidebar; false leaves it to the game. */
-    public boolean sidebar(DrawContext context, MinecraftClient client, ScoreboardObjective objective) {
+    public boolean sidebar(GuiGraphics context, Minecraft client, Objective objective) {
         if (!isActive() || !scoreboard.on()) {
             return false;
         }
-        TextRenderer font = Txt.font();
-        int tick = client.inGameHud.getTicks();
+        Font font = Txt.font();
+        int tick = client.gui.getGuiTicks();
         if (objective != seen || tick != seenTick || !scores.is(seenMode)) {
             seen = objective;
             seenTick = tick;
@@ -83,31 +84,31 @@ public final class GlassHud extends Module {
             return true;
         }
         // the plate ends where the game's own ends: one pixel from the edge
-        int right = context.getScaledWindowWidth() - 6;
-        int bottom = context.getScaledWindowHeight() / 2 + count * 9 / 3;
+        int right = context.guiWidth() - 6;
+        int bottom = context.guiHeight() / 2 + count * 9 / 3;
         int left = right - boardW;
         int top = bottom - count * 9 - 12;
-        Gfx g = Gfx.begin(context, (float) client.getWindow().getScaleFactor());
+        Gfx g = Gfx.begin(context, (float) client.getWindow().getGuiScale());
         g.glass(left - 5, top - 3, boardW + 10, bottom - top + 6, 4f, opacity.value());
         g.hline(left, top + 9.5f, boardW, Colors.LINE);
         g.beforeOther();
-        context.drawText(font, title, left + (boardW - titleW) / 2, top, Colors.BONE, false);
+        context.drawString(font, title, left + (boardW - titleW) / 2, top, Colors.BONE, false);
         for (int i = 0; i < count; i++) {
             int y = bottom - (count - i) * 9;
-            context.drawText(font, names[i], left, y, Colors.BONE, false);
+            context.drawString(font, names[i], left, y, Colors.BONE, false);
             if (numberW[i] > 0) {
-                context.drawText(font, numbers[i], right - numberW[i], y, Colors.BONE, false);
+                context.drawString(font, numbers[i], right - numberW[i], y, Colors.BONE, false);
             }
         }
         g.flush();
         return true;
     }
 
-    private void collect(MinecraftClient client, ScoreboardObjective objective, TextRenderer font) {
+    private void collect(Minecraft client, Objective objective, Font font) {
         Scoreboard board = objective.getScoreboard();
         entries.clear();
-        for (ScoreboardEntry e : board.getScoreboardEntries(objective)) {
-            if (!e.hidden()) {
+        for (PlayerScoreEntry e : board.listPlayerScores(objective)) {
+            if (!e.isHidden()) {
                 entries.add(e);
             }
         }
@@ -116,21 +117,21 @@ public final class GlassHud extends Module {
         boolean people = false;
         for (int i = 0; i < count; i++) {
             values[i] = entries.get(i).value();
-            people |= client.getNetworkHandler() != null && client.getNetworkHandler().getPlayerListEntry(entries.get(i).owner()) != null;
+            people |= client.getConnection() != null && client.getConnection().getPlayerInfo(entries.get(i).owner()) != null;
         }
-        var format = objective.getNumberFormatOr(StyledNumberFormat.RED);
+        var format = objective.numberFormatOrDefault(StyledFormat.SIDEBAR_DEFAULT);
         boolean hide = scores.is("hide")
-                || scores.is("auto") && format == StyledNumberFormat.RED && !people && lineNumbers(values, count);
+                || scores.is("auto") && format == StyledFormat.SIDEBAR_DEFAULT && !people && lineNumbers(values, count);
         title = objective.getDisplayName();
-        titleW = font.getWidth(title);
+        titleW = font.width(title);
         boardW = titleW;
-        int gap = font.getWidth(": ");
+        int gap = font.width(": ");
         for (int i = 0; i < count; i++) {
-            ScoreboardEntry e = entries.get(i);
-            names[i] = Team.decorateName(board.getScoreHolderTeam(e.owner()), e.name());
-            numbers[i] = hide ? null : e.formatted(format);
-            numberW[i] = hide ? 0 : font.getWidth(numbers[i]);
-            boardW = Math.max(boardW, font.getWidth(names[i]) + (numberW[i] > 0 ? gap + numberW[i] : 0));
+            PlayerScoreEntry e = entries.get(i);
+            names[i] = PlayerTeam.formatNameForTeam(board.getPlayersTeam(e.owner()), e.ownerName());
+            numbers[i] = hide ? null : e.formatValue(format);
+            numberW[i] = hide ? 0 : font.width(numbers[i]);
+            boardW = Math.max(boardW, font.width(names[i]) + (numberW[i] > 0 ? gap + numberW[i] : 0));
         }
         entries.clear();
     }
@@ -155,9 +156,9 @@ public final class GlassHud extends Module {
     // ---- chat -----------------------------------------------------------------------------------
 
     /** One plate behind all visible lines; it shrinks while the oldest ones fade. Same geometry as the game's chat. */
-    public void chatPlate(DrawContext context, MinecraftClient client, ChatHud hud, List<ChatHudLine.Visible> lines,
+    public void chatPlate(GuiGraphics context, Minecraft client, ChatComponent hud, List<GuiMessage.Line> lines,
                           int scrolled, int lineHeight, int tick, boolean focused) {
-        int max = hud.getVisibleLineCount();
+        int max = hud.getLinesPerPage();
         float rows = 0f;
         float strongest = 0f;
         for (int r = 0; r < max && r + scrolled < lines.size(); r++) {
@@ -169,18 +170,18 @@ public final class GlassHud extends Module {
         if (strongest <= 0.02f) {
             return;
         }
-        float f = (float) hud.getChatScale();
-        float w = (float) Math.ceil(hud.getWidth() / f);
-        float bottom = (float) Math.floor((context.getScaledWindowHeight() - 40) / f);
+        float f = client.options.chatScale().get().floatValue();
+        float w = (float) Math.ceil(ChatComponent.getWidth(client.options.chatWidth().get()) / f);
+        float bottom = (float) Math.floor((context.guiHeight() - 40) / f);
         float h = rows * lineHeight;
-        Gfx g = Gfx.begin(context, (float) client.getWindow().getScaleFactor() * f);
-        context.getMatrices().push();
-        context.getMatrices().scale(f, f, 1f);
+        Gfx g = Gfx.begin(context, (float) client.getWindow().getGuiScale() * f);
+        GuiPose.push(context);
+        GuiPose.scale(context, f, f);
         g.pushAlpha(strongest);
         g.glass(1f, bottom - h - 1.5f, w + 9f, h + 3f, 3.5f, opacity.value());
         g.popAlpha();
         g.flush();
-        context.getMatrices().pop();
+        GuiPose.pop(context);
     }
 
     /** The game's own fade of a chat line over its ten seconds. */
@@ -191,15 +192,15 @@ public final class GlassHud extends Module {
 
     // ---- boss bar -------------------------------------------------------------------------------
 
-    public void bossBar(DrawContext context, MinecraftClient client, int x, int y, BossBar bar) {
-        Gfx g = Gfx.begin(context, (float) client.getWindow().getScaleFactor());
+    public void bossBar(GuiGraphics context, Minecraft client, int x, int y, BossEvent bar) {
+        Gfx g = Gfx.begin(context, (float) client.getWindow().getGuiScale());
         int color = bossColor(bar.getColor());
         g.glass(x, y, 182, 5, 2.5f, Math.min(1f, opacity.value() + 0.2f));
-        float w = Math.max(0f, Math.min(1f, bar.getPercent())) * 180f;
+        float w = Math.max(0f, Math.min(1f, bar.getProgress())) * 180f;
         if (w > 0.2f) {
             g.roundGradient(x + 1, y + 1, Math.max(3f, w), 3, 1.5f, Colors.lerp(color, Colors.BONE, 0.18f), color);
         }
-        int notches = switch (bar.getStyle()) {
+        int notches = switch (bar.getOverlay()) {
             case NOTCHED_6 -> 6;
             case NOTCHED_10 -> 10;
             case NOTCHED_12 -> 12;
@@ -212,7 +213,7 @@ public final class GlassHud extends Module {
         g.flush();
     }
 
-    private static int bossColor(BossBar.Color color) {
+    private static int bossColor(BossEvent.BossBarColor color) {
         return switch (color) {
             case PINK -> Colors.DANGER_TEXT;
             case BLUE -> Colors.ICE;

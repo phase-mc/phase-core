@@ -2,8 +2,8 @@ package dev.phasecore.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.platform.NativeImage;
 import dev.phasecore.ui.render.FontRaster;
-import net.minecraft.client.texture.NativeImage;
 import org.lwjgl.util.freetype.FT_Face;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(NativeImage.class)
 public abstract class NativeImageMixin {
     @Shadow
-    private long pointer;
+    private long pixels;
 
     @Shadow
     public abstract int getWidth();
@@ -23,16 +23,16 @@ public abstract class NativeImageMixin {
     @Shadow
     public abstract int getHeight();
 
-    @WrapOperation(method = "makeGlyphBitmapSubpixel", at = @At(value = "INVOKE",
+    @WrapOperation(method = "copyFromFont", at = @At(value = "INVOKE",
             target = "Lorg/lwjgl/util/freetype/FreeType;FT_Load_Glyph(Lorg/lwjgl/util/freetype/FT_Face;II)I"))
     private int phasecore$hinting(FT_Face face, int glyphIndex, int flags, Operation<Integer> original) {
         return original.call(face, glyphIndex, FontRaster.isPhase(face.address()) ? FontRaster.loadFlags(flags) : flags);
     }
 
-    @Inject(method = "makeGlyphBitmapSubpixel", at = @At("RETURN"))
+    @Inject(method = "copyFromFont", at = @At("RETURN"))
     private void phasecore$shapeCoverage(FT_Face face, int glyphIndex, CallbackInfoReturnable<Boolean> cir) {
         if (cir.getReturnValueZ() && FontRaster.isPhase(face.address())) {
-            FontRaster.shapeCoverage(pointer, getWidth() * getHeight());
+            FontRaster.shapeCoverage(pixels, getWidth() * getHeight());
         }
     }
 }

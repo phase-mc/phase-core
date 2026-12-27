@@ -8,7 +8,7 @@ import dev.phasecore.module.ModuleIds;
 import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 /**
  * Sprint status on the HUD: shown while the player sprints, and while Toggle Sprint holds its lock. The dot is
@@ -39,12 +39,12 @@ public final class SprintStatusModule extends HudModule {
         }
 
         @Override
-        protected boolean hasContent(MinecraftClient client) {
+        protected boolean hasContent(Minecraft client) {
             return client.player != null && (lockOn() || client.player.isSprinting());
         }
 
         @Override
-        public void update(MinecraftClient client, boolean preview) {
+        public void update(Minecraft client, boolean preview) {
             boolean lock = lockOn() || preview;
             if (!measured || lock != wasLocked || epoch != Txt.epoch()) {
                 measured = true;
@@ -66,7 +66,7 @@ public final class SprintStatusModule extends HudModule {
         }
 
         @Override
-        public void render(Gfx g, MinecraftClient client, boolean preview) {
+        public void render(Gfx g, Minecraft client, boolean preview) {
             style.plate(g, width(), height());
             g.circle(8, 8, 2f, wasLocked ? style.accent() : Colors.ASH);
             Txt.draw(g, text, 12, 4.5f, 1f, Colors.BONE, style.textShadow());

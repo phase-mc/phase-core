@@ -1,8 +1,12 @@
 package dev.phasecore.visual;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.phasecore.Features;
 import dev.phasecore.combat.ParticlePool;
 import dev.phasecore.combat.ShadowPass;
+import dev.phasecore.compat.GameCompat;
+import dev.phasecore.compat.WorldDraw;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.ModuleCategory;
 import dev.phasecore.module.ModuleIds;
@@ -11,16 +15,11 @@ import dev.phasecore.module.setting.FloatSetting;
 import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.core.Motion;
 import dev.phasecore.ui.core.ThemeAccent;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 import java.util.SplittableRandom;
@@ -52,7 +51,7 @@ public final class Ambient extends Module {
 
     private final AmbientField field = new AmbientField();
     private final SplittableRandom random = new SplittableRandom();
-    private final BlockPos.Mutable at = new BlockPos.Mutable();
+    private final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
     private final Vector3f right = new Vector3f();
     private final Vector3f up = new Vector3f();
     private int shown = -1;
@@ -65,7 +64,7 @@ public final class Ambient extends Module {
     }
 
     public static void register() {
-        WorldRenderEvents.AFTER_ENTITIES.register(context -> {
+        WorldDraw.afterEntities(context -> {
             if (Features.ambient != null && !ShadowPass.active()) {
                 Features.ambient.world(context);
             }
@@ -100,17 +99,17 @@ public final class Ambient extends Module {
     }
 
     /** Fireflies come out between dusk and dawn of the time the player sees. */
-    private static boolean night(ClientWorld world) {
-        long t = Math.floorMod(world.getTimeOfDay(), 24000L);
+    private static boolean night(ClientLevel world) {
+        long t = Math.floorMod(world.getDayTime(), 24000L);
         return t >= 12600L && t <= 23400L;
     }
 
-    private void world(WorldRenderContext context) {
-        if (!isActive() || !(context.consumers() instanceof VertexConsumerProvider.Immediate consumers) || context.matrixStack() == null) {
+    private void world(WorldDraw.Frame context) {
+        if (!isActive()) {
             return;
         }
-        MinecraftClient client = MinecraftClient.getInstance();
-        ClientWorld world = client.world;
+        Minecraft client = Minecraft.getInstance();
+        ClientLevel world = client.level;
         if (world == null || client.player == null) {
             return;
         }
@@ -122,7 +121,7 @@ public final class Ambient extends Module {
             field.clear();
             shown = k;
         }
-        Vec3d cam = context.camera().getPos();
+        Vec3 cam = GameCompat.position(context.camera());
         if (!paused) {
             int wanted = AmbientField.wanted(density.value());
             if (k == FIREFLY) {
@@ -138,10 +137,10 @@ public final class Ambient extends Module {
         if (pool.live(now) == 0) {
             return;
         }
-        right.set(1f, 0f, 0f).rotate(context.camera().getRotation());
-        up.set(0f, 1f, 0f).rotate(context.camera().getRotation());
-        MatrixStack.Entry e = context.matrixStack().peek();
-        VertexConsumer v = consumers.getBuffer(WorldLayers.QUADS);
+        right.set(1f, 0f, 0f).rotate(context.camera().rotation());
+        up.set(0f, 1f, 0f).rotate(context.camera().rotation());
+        PoseStack.Pose e = context.matrices().last();
+        VertexConsumer v = context.consumers().getBuffer(WorldLayers.QUADS);
         float far = radius.value() * 1.8f;
         boolean still = Motion.reduced();
         for (int i = 0; i < pool.capacity(); i++) {
@@ -160,16 +159,16 @@ public final class Ambient extends Module {
             }
             int kindOf = pool.kind(i);
             if (!still && (kindOf == SNOW || kindOf == ASH)) {
-                cx += 0.22f * MathHelper.sin(age * 1.1f + seed * 6.3f);
-                cz += 0.22f * MathHelper.cos(age * 0.9f + seed * 4.1f);
+                cx += 0.22f * Mth.sin(age * 1.1f + seed * 6.3f);
+                cz += 0.22f * Mth.cos(age * 0.9f + seed * 4.1f);
             } else if (!still && kindOf == FIREFLY) {
-                cx += 0.35f * MathHelper.sin(age * 0.8f + seed * 9f);
-                cy += 0.2f * MathHelper.sin(age * 1.3f + seed * 5f);
-                cz += 0.35f * MathHelper.cos(age * 0.7f + seed * 7f);
+                cx += 0.35f * Mth.sin(age * 0.8f + seed * 9f);
+                cy += 0.2f * Mth.sin(age * 1.3f + seed * 5f);
+                cz += 0.35f * Mth.cos(age * 0.7f + seed * 7f);
             }
             float fade = Math.min(1f, p / 0.15f) * (p < 0.7f ? 1f : 1f - (p - 0.7f) / 0.3f);
             if (kindOf == FIREFLY) {
-                fade *= still ? 0.8f : 0.45f + 0.55f * (0.5f + 0.5f * MathHelper.sin(age * 3.1f + seed * 11f));
+                fade *= still ? 0.8f : 0.45f + 0.55f * (0.5f + 0.5f * Mth.sin(age * 3.1f + seed * 11f));
             }
             int color = Colors.fade(pool.color(i), fade);
             float size = pool.size(i);
@@ -179,10 +178,10 @@ public final class Ambient extends Module {
                 dot(v, e, size, color);
             }
         }
-        consumers.draw(WorldLayers.QUADS);
+        context.consumers().endBatch(WorldLayers.QUADS);
     }
 
-    private void spawn(ClientWorld world, Vec3d cam, int k) {
+    private void spawn(ClientLevel world, Vec3 cam, int k) {
         float r = radius.value();
         double a = random.nextDouble() * Math.PI * 2;
         double d = Math.sqrt(random.nextDouble()) * r;
@@ -199,7 +198,7 @@ public final class Ambient extends Module {
             return;
         }
         // snow and ash fall from the sky, so not in caves or under a roof
-        if ((k == SNOW || k == ASH) && !world.isSkyVisible(at)) {
+        if ((k == SNOW || k == ASH) && !world.canSeeSky(at)) {
             return;
         }
         float seed = (float) random.nextDouble();
@@ -226,13 +225,13 @@ public final class Ambient extends Module {
         return (float) (random.nextDouble() * 2 - 1) * max;
     }
 
-    private void put(VertexConsumer v, MatrixStack.Entry e, float u, float w, int color) {
-        v.vertex(e, (float) (cx + right.x * u + up.x * w), (float) (cy + right.y * u + up.y * w),
-                (float) (cz + right.z * u + up.z * w)).color(color);
+    private void put(VertexConsumer v, PoseStack.Pose e, float u, float w, int color) {
+        v.addVertex(e, (float) (cx + right.x * u + up.x * w), (float) (cy + right.y * u + up.y * w),
+                (float) (cz + right.z * u + up.z * w)).setColor(color);
     }
 
     /** A soft round mote: full in the middle, clear at the edge. */
-    private void dot(VertexConsumer v, MatrixStack.Entry e, float r, int color) {
+    private void dot(VertexConsumer v, PoseStack.Pose e, float r, int color) {
         int clear = color & 0x00FFFFFF;
         for (int s = 0; s < RING; s++) {
             put(v, e, 0f, 0f, color);
@@ -243,10 +242,10 @@ public final class Ambient extends Module {
     }
 
     /** A small tumbling flake split by a terminator: a lit half and a night half. */
-    private void flake(VertexConsumer v, MatrixStack.Entry e, float r, float angle, int color) {
-        float c = MathHelper.cos(angle);
-        float s = MathHelper.sin(angle);
-        float h = r * (0.55f + 0.45f * Math.abs(MathHelper.cos(angle * 0.7f)));
+    private void flake(VertexConsumer v, PoseStack.Pose e, float r, float angle, int color) {
+        float c = Mth.cos(angle);
+        float s = Mth.sin(angle);
+        float h = r * (0.55f + 0.45f * Math.abs(Mth.cos(angle * 0.7f)));
         int night = (Colors.lerp(color, Colors.NIGHT, 0.5f) & 0x00FFFFFF) | (color & 0xFF000000);
         // corners of a diamond: top, right, bottom, left in the flake's own turn
         float tx = -s * h, ty = c * h;

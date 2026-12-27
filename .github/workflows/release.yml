@@ -21,6 +21,9 @@ jobs:
         run: ./gradlew.bat build --no-daemon
       - name: Launcher installer
         working-directory: launcher
+        env:
+          PHASE_MS_CLIENT_ID: ${{ vars.PHASE_MS_CLIENT_ID }} # public app id of the optional Microsoft sign-in; the button is hidden without it
+          PHASE_UPDATE_PUBKEY: ${{ vars.PHASE_UPDATE_PUBKEY }} # public key of the updates; without it the launcher only opens the release page
         run: |
           npm ci
           npm run release
@@ -33,6 +36,26 @@ jobs:
           # GitHub stores a space in an asset name as a dot: rename first, so SHA256SUMS.txt names the files as the release does
           Get-ChildItem out | Where-Object { $_.Name -match ' ' } | Rename-Item -NewName { $_.Name -replace ' ', '.' }
           Get-ChildItem out | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content out/SHA256SUMS.txt -Encoding ascii
+      - name: Install, update, open and remove the launcher
+        shell: pwsh
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          # the last published release; the draft of this one does not exist yet
+          $previous = gh release view --json assets --jq '[.assets[].url | select(endswith("-setup.exe"))][0]'
+          if ($LASTEXITCODE -or -not $previous -or $previous -eq 'null') { throw 'No installer in the last published release: the update over it cannot be checked' }
+          ./launcher/scripts/smoke-installer.ps1 -Setup "out/Phase.Core_${version}_x64-setup.exe" -Version $version -Previous "$previous"
+      - name: Update manifest
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }} # empty: latest.json stays without a signature
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          node launcher/scripts/update-manifest.mjs $version "out/Phase.Core_${version}_x64-setup.exe" out/latest.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Draft release
         shell: pwsh
         env:

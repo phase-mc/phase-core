@@ -1,9 +1,10 @@
-//! Minecraft 1.21.1 + Fabric: профили версий, правила ОС, библиотеки, ассеты.
+//! Minecraft + Fabric: профили версий, правила ОС, библиотеки, ассеты.
 
 use crate::error::ApiError;
 use crate::net::{self, Hash};
-use crate::paths::Paths;
+use crate::paths::{is_safe_file_name, Paths};
 use crate::progress::Reporter;
+use crate::versions;
 use anyhow::{anyhow, Context, Result};
 use futures::stream::{self, StreamExt};
 use serde::Deserialize;
@@ -11,12 +12,39 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-pub const MC_VERSION: &str = "1.21.1";
-const MANIFEST_URL: &str = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
+/// Версия первого профиля и старых записей без `mcVersion`.
+pub const DEFAULT_MC_VERSION: &str = "1.21.1";
+pub const MANIFEST_URL: &str = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
 const FABRIC_META: &str = "https://meta.fabricmc.net/v2/versions/loader";
 const LIBRARIES_URL: &str = "https://libraries.minecraft.net/";
 const ASSETS_URL: &str = "https://resources.download.minecraft.net";
 const PARALLEL: usize = 16;
+/// Запасная настройка log4j, если официальный файл недоступен: сообщения без подстановок `${}`.
+const FALLBACK_LOG_CONFIG: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<Configuration status="WARN">
+    <Appenders>
+        <Console name="SysOut" target="SYSTEM_OUT">
+            <PatternLayout pattern="[%d{HH:mm:ss}] [%t/%level]: %msg{nolookups}%n" />
+        </Console>
+        <RollingRandomAccessFile name="File" fileName="logs/latest.log" filePattern="logs/%d{yyyy-MM-dd}-%i.log.gz">
+            <PatternLayout pattern="[%d{HH:mm:ss}] [%t/%level]: %msg{nolookups}%n" />
+            <Policies>
+                <TimeBasedTriggeringPolicy />
+                <OnStartupTriggeringPolicy />
+            </Policies>
+        </RollingRandomAccessFile>
+    </Appenders>
+    <Loggers>
+        <Root level="info">
+            <filters>
+                <MarkerFilter marker="NETWORK_PACKETS" onMatch="DENY" onMismatch="NEUTRAL" />
+            </filters>
+            <AppenderRef ref="SysOut"/>
+            <AppenderRef ref="File"/>
+        </Root>
+    </Loggers>
+</Configuration>
+"#;
 
 // ---------- Модель профиля версии ----------
 
@@ -39,6 +67,43 @@ pub struct VersionJson {
     pub libraries: Vec<Library>,
     #[serde(default, rename = "type")]
     pub kind: Option<String>,
+    #[serde(default)]
+    pub java_version: Option<JavaVersion>,
+    #[serde(default)]
+    pub logging: Option<Logging>,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct JavaVersion {
+    pub major_version: u32,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct Logging {
+    #[serde(default)]
+    pub client: Option<LoggingClient>,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct LoggingClient {
+    /// `-Dlog4j.configurationFile=${path}`
+    pub argument: String,
+    pub file: LogFile,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct LogFile {
+    pub id: String,
+    pub sha1: String,
+    pub url: String,
+}
+
+impl VersionJson {
+    /// Основная версия Java из профиля Mojang; без поля — Java 8.
+    pub fn java_major(&self) -> u32 {
+        self.java_version.as_ref().map(|j| j.major_version).unwrap_or(8)
+    }
 }
 
 #[derive(Deserialize, Clone, Debug, Default)]
@@ -362,6 +427,8 @@ pub fn merge_profiles(vanilla: VersionJson, fabric: VersionJson) -> VersionJson 
         downloads: vanilla.downloads,
         libraries,
         kind: fabric.kind.or(vanilla.kind),
+        java_version: vanilla.java_version,
+        logging: vanilla.logging,
     }
 }
 
@@ -416,15 +483,17 @@ pub struct Prepared {
     pub classpath: Vec<PathBuf>,
     pub natives_dir: PathBuf,
     pub assets_index: String,
-    /// Версия Fabric Loader из id профиля (`fabric-loader-<версия>-1.21.1`).
+    /// Аргумент JVM с настройкой log4j (защита от Log4Shell).
+    pub logging_arg: String,
+    /// Версия Fabric Loader из id профиля (`fabric-loader-<версия>-<версия игры>`).
     pub loader_version: String,
 }
 
-async fn load_vanilla(client: &reqwest::Client, paths: &Paths) -> Result<VersionJson> {
-    let file = paths
-        .versions_dir()
-        .join(MC_VERSION)
-        .join(format!("{MC_VERSION}.json"));
+pub async fn load_vanilla(client: &reqwest::Client, paths: &Paths, mc: &str) -> Result<VersionJson> {
+    if !versions::is_valid_id(mc) {
+        return Err(ApiError::invalid_input("Некорректная версия Minecraft в профиле").into());
+    }
+    let file = paths.versions_dir().join(mc).join(format!("{mc}.json"));
     if let Ok(text) = tokio::fs::read_to_string(&file).await {
         if let Ok(v) = serde_json::from_str::<VersionJson>(&text) {
             return Ok(v);
@@ -432,17 +501,17 @@ async fn load_vanilla(client: &reqwest::Client, paths: &Paths) -> Result<Version
     }
     let manifest: Manifest = net::get_json(client, MANIFEST_URL)
         .await
-        .context("Не удалось получить список версий Minecraft")?;
+        .with_context(|| format!("Не удалось получить список версий Minecraft для {mc}"))?;
     let entry = manifest
         .versions
         .into_iter()
-        .find(|v| v.id == MC_VERSION)
-        .ok_or_else(|| anyhow!("Версия {MC_VERSION} не найдена у Mojang"))?;
+        .find(|v| v.id == mc)
+        .ok_or_else(|| anyhow!("Версия {mc} не найдена у Mojang"))?;
     net::download(client, &entry.url, &file, Some(&Hash::Sha1(entry.sha1)), &|_, _| {})
         .await
-        .context("Не удалось скачать профиль Minecraft")?;
+        .with_context(|| format!("Не удалось скачать профиль Minecraft {mc}"))?;
     let text = tokio::fs::read_to_string(&file).await?;
-    serde_json::from_str(&text).context("Профиль Minecraft повреждён")
+    serde_json::from_str(&text).with_context(|| format!("Профиль Minecraft {mc} повреждён"))
 }
 
 /// Версия Fabric Loader из модпака: только безопасные символы.
@@ -451,29 +520,25 @@ pub fn is_valid_loader_version(v: &str) -> bool {
         && v.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'+' | b'_'))
 }
 
-async fn load_fabric(client: &reqwest::Client, paths: &Paths, pinned: Option<&str>) -> Result<VersionJson> {
+/// Последняя стабильная версия Fabric Loader для `mc`.
+pub async fn latest_loader(client: &reqwest::Client, mc: &str) -> Result<String> {
+    let loaders: Vec<FabricLoaderEntry> = net::get_json(client, &format!("{FABRIC_META}/{mc}")).await?;
+    let best = loaders.iter().find(|l| l.loader.stable).or(loaders.first());
+    Ok(best.ok_or_else(|| anyhow!("Fabric не поддерживает {mc}"))?.loader.version.clone())
+}
+
+async fn load_fabric(client: &reqwest::Client, paths: &Paths, mc: &str, pinned: Option<&str>) -> Result<VersionJson> {
     if let Some(v) = pinned {
         if !is_valid_loader_version(v) {
             return Err(ApiError::invalid_input("Некорректная версия Fabric Loader в профиле").into());
         }
     }
-    let list_url = format!("{FABRIC_META}/{MC_VERSION}");
     let remote: Result<String> = async {
         let version = match pinned {
             Some(v) => v.to_string(),
-            None => {
-                let loaders: Vec<FabricLoaderEntry> = net::get_json(client, &list_url).await?;
-                loaders
-                    .iter()
-                    .find(|l| l.loader.stable)
-                    .or(loaders.first())
-                    .ok_or_else(|| anyhow!("Fabric не поддерживает {MC_VERSION}"))?
-                    .loader
-                    .version
-                    .clone()
-            }
+            None => latest_loader(client, mc).await?,
         };
-        let url = format!("{FABRIC_META}/{MC_VERSION}/{version}/profile/json");
+        let url = format!("{FABRIC_META}/{mc}/{version}/profile/json");
         net::get_text(client, &url).await
     }
     .await;
@@ -488,16 +553,16 @@ async fn load_fabric(client: &reqwest::Client, paths: &Paths, pinned: Option<&st
         }
         Err(e) => {
             // Без сети используем последний сохранённый профиль Fabric.
-            if let Some(v) = cached_fabric(paths, pinned) {
+            if let Some(v) = cached_fabric(paths, mc, pinned) {
                 return Ok(v);
             }
-            Err(e.context("Не удалось получить Fabric"))
+            Err(e.context(format!("Не удалось получить Fabric для Minecraft {mc}")))
         }
     }
 }
 
-fn cached_fabric(paths: &Paths, pinned: Option<&str>) -> Option<VersionJson> {
-    let suffix = format!("-{MC_VERSION}");
+fn cached_fabric(paths: &Paths, mc: &str, pinned: Option<&str>) -> Option<VersionJson> {
+    let suffix = format!("-{mc}");
     let exact = pinned.map(|v| format!("fabric-loader-{v}{suffix}"));
     let mut best: Option<(std::time::SystemTime, VersionJson)> = None;
     for entry in std::fs::read_dir(paths.versions_dir()).ok()?.flatten() {
@@ -523,6 +588,54 @@ fn cached_fabric(paths: &Paths, pinned: Option<&str>) -> Option<VersionJson> {
         }
     }
     best.map(|(_, v)| v)
+}
+
+/// Настройка log4j из манифеста Mojang. Официальный файл выводит в консоль XML-события, которые
+/// читает их лаунчер; здесь нужны обычные строки, поэтому меняется только формат консоли.
+/// Защита `%msg{nolookups}` остаётся.
+async fn prepare_logging(client: &reqwest::Client, paths: &Paths, vanilla: &VersionJson) -> Result<String> {
+    let log = vanilla
+        .logging
+        .as_ref()
+        .and_then(|l| l.client.as_ref())
+        .ok_or_else(|| anyhow!("В профиле Minecraft {} нет настройки логов", vanilla.id))?;
+    if !is_safe_file_name(&log.file.id) || !log.argument.contains("${path}") {
+        return Err(anyhow!("Некорректная настройка логов Minecraft {}", vanilla.id));
+    }
+    let dir = paths.assets_dir().join("log_configs");
+    let official = dir.join(&log.file.id);
+    let hash = Hash::Sha1(log.file.sha1.clone());
+    let ready = net::file_matches(&official, &hash).await
+        || net::download(client, &log.file.url, &official, Some(&hash), &|_, _| {})
+            .await
+            .is_ok();
+    let text = match ready {
+        true => plain_console(&tokio::fs::read_to_string(&official).await?),
+        false => FALLBACK_LOG_CONFIG.to_string(),
+    };
+    let target = dir.join(format!("phase-{}", log.file.id));
+    net::write_atomic(&target, text.as_bytes())?;
+    Ok(log.argument.replace("${path}", &target.to_string_lossy()))
+}
+
+fn plain_console(xml: &str) -> String {
+    let plain = r#"<PatternLayout pattern="[%d{HH:mm:ss}] [%t/%level]: %msg{nolookups}%n" />"#;
+    xml.replace("<LegacyXMLLayout />", plain).replace("<XMLLayout />", plain)
+}
+
+/// Подпапки нативов, которые ждут новые версии: `${natives_directory}/lwjgl` и т. п.
+fn natives_subdirs(v: &VersionJson) -> Vec<String> {
+    let Some(args) = &v.arguments else {
+        return Vec::new();
+    };
+    args.jvm
+        .iter()
+        .filter_map(|a| match a {
+            Argument::Plain(s) => s.split_once("${natives_directory}/").map(|(_, sub)| sub.to_string()),
+            Argument::Ruled { .. } => None,
+        })
+        .filter(|sub| is_safe_file_name(sub))
+        .collect()
 }
 
 async fn needs_download(task: &DlTask, verify_hash: bool) -> bool {
@@ -561,7 +674,8 @@ pub async fn download_all(
         .buffer_unordered(PARALLEL)
         .collect()
         .await;
-    let todo: Vec<DlTask> = checked.into_iter().filter(|(_, n)| *n).map(|(t, _)| t).collect();
+    let mut seen: HashSet<PathBuf> = HashSet::new();
+    let todo: Vec<DlTask> = checked.into_iter().filter(|(t, n)| *n && seen.insert(t.dest.clone())).map(|(t, _)| t).collect();
     let total = todo.len() as u64;
     if total == 0 {
         rep.report(stage, 1, 1, message);
@@ -611,9 +725,9 @@ fn extract_natives(jar: &Path, dest: &Path) -> Result<()> {
 }
 
 /// `fabric-loader-0.16.5-1.21.1` → `0.16.5`.
-pub fn loader_version_of(id: &str) -> String {
+pub fn loader_version_of(id: &str, mc: &str) -> String {
     id.strip_prefix("fabric-loader-")
-        .and_then(|r| r.strip_suffix(&format!("-{MC_VERSION}")))
+        .and_then(|r| r.strip_suffix(&format!("-{mc}")))
         .unwrap_or(id)
         .to_string()
 }
@@ -622,13 +736,15 @@ pub fn loader_version_of(id: &str) -> String {
 pub async fn prepare(
     client: &reqwest::Client,
     paths: &Paths,
+    vanilla: VersionJson,
     pinned_loader: Option<&str>,
     rep: &dyn Reporter,
 ) -> Result<Prepared> {
-    rep.report("version", 0, 0, "Minecraft 1.21.1");
-    let vanilla = load_vanilla(client, paths).await?;
+    let mc = vanilla.id.clone();
+    rep.report("version", 0, 0, &format!("Minecraft {mc}"));
+    let logging_arg = prepare_logging(client, paths, &vanilla).await?;
     rep.report("version", 0, 0, "Fabric Loader");
-    let fabric = load_fabric(client, paths, pinned_loader).await?;
+    let fabric = load_fabric(client, paths, &mc, pinned_loader).await?;
 
     let client_info = vanilla
         .downloads
@@ -643,10 +759,7 @@ pub async fn prepare(
     let os = OsInfo::current();
     let libs = resolve_libraries(&version, &os);
 
-    let client_jar = paths
-        .versions_dir()
-        .join(MC_VERSION)
-        .join(format!("{MC_VERSION}.jar"));
+    let client_jar = paths.versions_dir().join(&mc).join(format!("{mc}.jar"));
     let lib_root = paths.libraries_dir();
     let mut tasks = vec![DlTask {
         url: client_info.url.clone(),
@@ -668,6 +781,9 @@ pub async fn prepare(
 
     let natives_dir = paths.versions_dir().join(&version.id).join("natives");
     std::fs::create_dir_all(&natives_dir)?;
+    for sub in natives_subdirs(&version) {
+        std::fs::create_dir_all(natives_dir.join(sub))?;
+    }
     for native in &libs.natives {
         extract_natives(&lib_root.join(&native.path), &natives_dir)
             .context("Не удалось распаковать нативные библиотеки")?;
@@ -712,12 +828,15 @@ pub async fn prepare(
         .await
         .context("Не удалось скачать ресурсы игры")?;
 
+    // Старые профили Mojang повторяют библиотеку с разными правилами.
+    let mut seen_libs = HashSet::new();
     let classpath = libs
         .classpath
         .iter()
+        .filter(|l| seen_libs.insert(l.path.as_str()))
         .map(|l| lib_root.join(&l.path))
         .collect();
-    let loader_version = loader_version_of(&version.id);
+    let loader_version = loader_version_of(&version.id, &mc);
     rep.report("fabric", 1, 1, &format!("Fabric Loader {loader_version}"));
     Ok(Prepared {
         loader_version,
@@ -726,6 +845,7 @@ pub async fn prepare(
         classpath,
         natives_dir,
         assets_index: asset_ref.id,
+        logging_arg,
     })
 }
 
@@ -760,8 +880,9 @@ mod tests {
 
     #[test]
     fn loader_version_from_id() {
-        assert_eq!(loader_version_of("fabric-loader-0.16.5-1.21.1"), "0.16.5");
-        assert_eq!(loader_version_of("weird"), "weird");
+        assert_eq!(loader_version_of("fabric-loader-0.16.5-1.21.1", "1.21.1"), "0.16.5");
+        assert_eq!(loader_version_of("fabric-loader-0.20.1-26.4.1", "26.4.1"), "0.20.1");
+        assert_eq!(loader_version_of("weird", "1.21.1"), "weird");
     }
 
     #[test]
@@ -790,6 +911,59 @@ mod tests {
         let paths: Vec<&str> = lin.classpath.iter().map(|l| l.path.as_str()).collect();
         assert!(paths.iter().any(|p| p.contains("natives-linux")));
         assert!(!paths.iter().any(|p| p.contains("natives-windows")));
+    }
+
+    #[test]
+    fn old_natives_come_from_classifiers_and_stay_inside_the_folder() {
+        let v: VersionJson = serde_json::from_str(
+            r#"{"id":"1.16.5","mainClass":"m","javaVersion":{"majorVersion":8},"libraries":[
+            {"name":"org.lwjgl:lwjgl:3.2.2","natives":{"windows":"natives-windows","linux":"natives-linux"},
+             "downloads":{"artifact":{"path":"a/l.jar","sha1":"x","url":"https://libraries.minecraft.net/a/l.jar"},
+             "classifiers":{"natives-windows":{"path":"a/l-natives.jar","sha1":"y","url":"https://libraries.minecraft.net/a/n.jar"}}}}]}"#,
+        )
+        .unwrap();
+        assert_eq!(v.java_major(), 8);
+        let libs = resolve_libraries(&v, &windows());
+        assert_eq!(libs.classpath.len(), 1);
+        assert_eq!(libs.natives.len(), 1);
+        assert_eq!(libs.natives[0].path, "a/l-natives.jar");
+
+        let d = crate::util::TempDir::new("natives");
+        let jar = d.path().join("n.jar");
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&jar).unwrap());
+        for name in ["lwjgl.dll", "sub/deep.dll", "../evil.dll", "..\\evil2.dll", "META-INF/MANIFEST.MF"] {
+            zip.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            std::io::Write::write_all(&mut zip, b"x").unwrap();
+        }
+        zip.finish().unwrap();
+        let out = d.path().join("out").join("natives");
+        extract_natives(&jar, &out).unwrap();
+        assert!(out.join("lwjgl.dll").is_file() && out.join("deep.dll").is_file());
+        assert!(!out.join("MANIFEST.MF").exists() && !out.join("evil.dll").exists());
+        assert!(!d.path().join("out").join("evil.dll").exists() && !d.path().join("evil.dll").exists());
+        assert!(!d.path().join("out").join("evil2.dll").exists());
+    }
+
+    #[test]
+    fn console_layout_is_plain_and_keeps_lookup_protection() {
+        let official = r#"<Console name="SysOut" target="SYSTEM_OUT">
+            <LegacyXMLLayout />
+        </Console><PatternLayout pattern="%msg{nolookups}%n" />"#;
+        let plain = plain_console(official);
+        assert!(!plain.contains("XMLLayout"));
+        assert_eq!(plain.matches("%msg{nolookups}").count(), 2);
+        assert_eq!(FALLBACK_LOG_CONFIG.matches("%msg{nolookups}").count(), 2);
+    }
+
+    #[test]
+    fn natives_subfolders_from_jvm_arguments() {
+        let v: VersionJson = serde_json::from_str(
+            r#"{"id":"26.4.1","mainClass":"m","arguments":{"game":[],"jvm":[
+            "-Djava.library.path=${natives_directory}/java","-Djna.tmpdir=${natives_directory}/jna",
+            "-Dx=${natives_directory}/../up","-Dy=${natives_directory}"]}}"#,
+        )
+        .unwrap();
+        assert_eq!(natives_subdirs(&v), ["java", "jna"]);
     }
 
     #[test]

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Check, Copy, Info, Plus, Trash2, UserRound } from "@lucide/svelte";
+  import MicrosoftLogin from "../../components/MicrosoftLogin.svelte";
   import { formatAgo } from "../../lib/format";
   import { t } from "../../lib/i18n/index.svelte";
   import { app, errorText } from "../../lib/stores/app.svelte";
@@ -30,8 +31,11 @@
     }
   }
 
-  async function remove(n: string) {
-    if (!(await app.confirm({ title: t("settings.accounts.removeTitle", { nick: n }), body: t("settings.accounts.removeBody") }))) return;
+  async function remove(n: string, licensed: boolean) {
+    const texts = licensed
+      ? { title: t("settings.accounts.removeMsTitle", { nick: n }), body: t("settings.accounts.removeMsBody"), confirmText: t("settings.accounts.signOut") }
+      : { title: t("settings.accounts.removeTitle", { nick: n }), body: t("settings.accounts.removeBody") };
+    if (!(await app.confirm(texts))) return;
     await app.accountRemove(n);
   }
 
@@ -51,7 +55,7 @@
 
 <div class="card card-pad">
   <h2 class="section-title">{t("settings.sections.accounts")}</h2>
-  <p class="caption lead2">{t("settings.accounts.lead")}</p>
+  <p class="caption lead2">{t(app.microsoftAvailable ? "settings.accounts.lead" : "settings.accounts.leadOffline")}</p>
 
   <form class="add" onsubmit={add}>
     <div class="field-icon grow">
@@ -69,6 +73,7 @@
     <button class="btn btn-secondary" type="submit"><Plus size={16} />{t("settings.accounts.add")}</button>
   </form>
   {#if error}<div class="field-error">{error}</div>{/if}
+  <div class="mslogin"><MicrosoftLogin /></div>
 
   <div class="list">
     {#if app.settings.accounts.length === 0}
@@ -84,10 +89,11 @@
           <div class="info">
             <div class="name">
               <span class="truncate-1">{a.nick}</span>
+              {#if a.kind === "microsoft"}<span class="badge badge-soft">{t("account.license")}</span>{/if}
               {#if active}<span class="badge badge-ok">{t("common.active")}</span>{/if}
             </div>
             <button class="uuid mono" onclick={() => copy(a.uuid)} title={t("account.copyId")}>
-              <span class="uuid-text">{t("settings.accounts.uuid")}: {a.uuid}</span>
+              <span class="uuid-text">{a.kind === "microsoft" ? "UUID" : t("settings.accounts.uuid")}: {a.uuid}</span>
               {#if copied === a.uuid}<Check size={12} />{:else}<Copy size={12} />{/if}
             </button>
           </div>
@@ -95,7 +101,7 @@
           {#if !active}
             <button class="btn btn-secondary btn-sm" onclick={() => app.accountSetActive(a.nick)}>{t("common.makeActive")}</button>
           {/if}
-          <button class="icon-btn danger" onclick={() => remove(a.nick)} aria-label={t("common.delete")} title={t("common.delete")}><Trash2 size={16} /></button>
+          <button class="icon-btn danger" onclick={() => remove(a.nick, a.kind === "microsoft")} aria-label={t("common.delete")} title={t("common.delete")}><Trash2 size={16} /></button>
         </div>
       {/each}
     {/if}
@@ -111,6 +117,12 @@
   .add {
     display: flex;
     gap: 8px;
+  }
+  .mslogin {
+    margin-top: 8px;
+  }
+  .mslogin:empty {
+    display: none;
   }
   .grow {
     flex: 1;

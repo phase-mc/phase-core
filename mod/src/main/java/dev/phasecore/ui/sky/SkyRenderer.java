@@ -1,11 +1,12 @@
 package dev.phasecore.ui.sky;
 
+import dev.phasecore.compat.GameCompat;
 import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.core.Motion;
 import dev.phasecore.ui.core.ThemeAccent;
 import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.MoonPhase;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 import java.util.Random;
 
@@ -59,8 +60,8 @@ public final class SkyRenderer {
         if (Colors.alpha(theme.glowWarm) > 0) {
             g.glow(w * 0.3f, h * 0.86f, w * 0.45f, h * 0.18f, theme.glowWarm);
         }
-        MinecraftClient client = MinecraftClient.getInstance();
-        int phase = client.world != null ? client.world.getMoonPhase() : -1;
+        Minecraft client = Minecraft.getInstance();
+        int phase = client.level != null ? GameCompat.moonPhase(client.level) : -1;
         moon(g, theme, w * 0.86f + parallaxX * 0.15f, h * 0.19f + parallaxY * 0.15f, Math.max(10f, h * 0.05f),
                 fullness(phase), phase >= 0 && MoonPhase.waning(phase));
         ridge(g, FAR, w, h, h * 0.80f, h * 0.03f, Colors.withAlpha(theme.ridgeFar, 0.55f), parallaxX * 0.45f);
@@ -181,7 +182,7 @@ public final class SkyRenderer {
     }
 
     /**
-     * Fullness of the sky's moon for a world moon phase ({@code World.getMoonPhase()}); a negative phase means no
+     * Fullness of the sky's moon for a world moon phase ({@code Level.getMoonPhase()}); a negative phase means no
      * world, where the moon shows the mark's own phase like the lobby.
      */
     public static float fullness(int worldPhase) {

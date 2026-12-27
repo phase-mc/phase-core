@@ -1,6 +1,7 @@
 package dev.phasecore.ui.screen;
 
 import dev.phasecore.Features;
+import dev.phasecore.compat.GameCompat;
 import dev.phasecore.module.setting.FloatSetting;
 import dev.phasecore.ui.W;
 import dev.phasecore.ui.core.Colors;
@@ -10,10 +11,10 @@ import dev.phasecore.ui.render.Icons.Icon;
 import dev.phasecore.ui.render.Txt;
 import dev.phasecore.visual.ViewModel;
 import dev.phasecore.visual.ViewModel.Placement;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
-import net.minecraft.util.Arm;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.HumanoidArm;
 
 /** The hands over the live world: drag to move, right button to turn, wheel for size, Shift and wheel for depth. */
 public final class HandEditorScreen extends PhaseScreen {
@@ -34,19 +35,19 @@ public final class HandEditorScreen extends PhaseScreen {
     private int tagEpoch;
 
     public HandEditorScreen(Screen parent) {
-        super(Text.translatable("phase-core.hand.title"), parent);
+        super(Component.translatable("phase-core.hand.title"), parent);
         hands.setEnabled(true);
     }
 
     @Override
-    protected void renderBackdrop(DrawContext context, Gfx g, float delta) {
+    protected void renderBackdrop(GuiGraphics context, Gfx g, float delta) {
         if (!inWorld()) {
             super.renderBackdrop(context, g, delta);
         }
     }
 
-    private Arm arm(boolean mainHand) {
-        Arm arm = client.player == null ? Arm.RIGHT : client.player.getMainArm();
+    private HumanoidArm arm(boolean mainHand) {
+        HumanoidArm arm = minecraft.player == null ? HumanoidArm.RIGHT : minecraft.player.getMainArm();
         return mainHand ? arm : arm.getOpposite();
     }
 
@@ -62,17 +63,17 @@ public final class HandEditorScreen extends PhaseScreen {
     @Override
     protected void renderUi(Gfx g, float mx, float my, float delta) {
         Placement p = hands.placement(main);
-        float side = arm(main) == Arm.RIGHT ? 1f : -1f;
+        float side = arm(main) == HumanoidArm.RIGHT ? 1f : -1f;
         float cx = uw / 2f + side * (ViewModel.PIVOT_X + p.x.value()) / unit(p);
         float cy = uh / 2f - (ViewModel.PIVOT_Y + p.y.value()) / unit(p);
         float barY = uh - W.BUTTON_H - 14 - 24;
         cx = Math.max(14f, Math.min(uw - 14f, cx));
         cy = Math.max(14f, Math.min(barY - 14f, cy));
-        boolean empty = !main && client.player != null && client.player.getOffHandStack().isEmpty();
+        boolean empty = !main && minecraft.player != null && minecraft.player.getOffhandItem().isEmpty();
         g.circle(cx, cy, 8f, Colors.withAlpha(Colors.NIGHT, 0.45f));
         g.ring(cx, cy, 8f, dragging >= 0 ? 1.5f : 1f, ThemeAccent.current());
         g.circle(cx, cy, 2f, Colors.BONE);
-        String tag = tag(arm(main) == Arm.RIGHT, empty, p.scale);
+        String tag = tag(arm(main) == HumanoidArm.RIGHT, empty, p.scale);
         float tw = Txt.width(g, tag, Txt.SMALL) + 12;
         float tx = Math.max(6f, Math.min(uw - tw - 6f, cx - tw / 2f));
         g.round(tx, cy - 26, tw, 14, 4f, Colors.withAlpha(Colors.SURFACE_1, 0.9f));
@@ -110,7 +111,7 @@ public final class HandEditorScreen extends PhaseScreen {
         ui.block("hand#bar", barX, y - 24, barW, W.BUTTON_H + 36);
         Txt.drawCenter(g, Txt.fit(g, hint, Txt.SMALL, barW - 24), uw / 2f, y - 15, Txt.SMALL, Colors.DUST);
         W.secondary(ui, g, "hand#reset", x, y, bw, W.BUTTON_H, Txt.tr("phase-core.editor.reset"), Icon.REFRESH, true, this::reset);
-        W.primary(ui, g, "hand#done", x + bw + gap, y, bw, W.BUTTON_H, Txt.tr("phase-core.editor.done"), Icon.CHECK, true, this::close);
+        W.primary(ui, g, "hand#done", x + bw + gap, y, bw, W.BUTTON_H, Txt.tr("phase-core.editor.done"), Icon.CHECK, true, this::onClose);
     }
 
     private void reset() {
@@ -133,7 +134,7 @@ public final class HandEditorScreen extends PhaseScreen {
         if (button > 1) {
             return false;
         }
-        main = (x > uw / 2f ? Arm.RIGHT : Arm.LEFT) == arm(true);
+        main = (x > uw / 2f ? HumanoidArm.RIGHT : HumanoidArm.LEFT) == arm(true);
         Placement p = hands.placement(main);
         dragging = button;
         grabX = x;
@@ -149,7 +150,7 @@ public final class HandEditorScreen extends PhaseScreen {
             return false;
         }
         Placement p = own();
-        float side = arm(main) == Arm.RIGHT ? 1f : -1f;
+        float side = arm(main) == HumanoidArm.RIGHT ? 1f : -1f;
         if (button == 0) {
             p.x.set(startA + side * (x - grabX) * unit(p));
             p.y.set(startB - (y - grabY) * unit(p));
@@ -172,7 +173,7 @@ public final class HandEditorScreen extends PhaseScreen {
             return false;
         }
         Placement p = own();
-        if (hasShiftDown()) {
+        if (GameCompat.shiftDown()) {
             p.z.set(p.z.value() - Math.signum(amount) * 0.03f);
         } else {
             p.scale.set(p.scale.value() + Math.signum(amount) * 0.05f);

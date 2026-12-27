@@ -3,6 +3,8 @@ package dev.phasecore.ui.screen;
 import dev.phasecore.Features;
 import dev.phasecore.PhaseCoreClient;
 import dev.phasecore.PhaseKeys;
+import dev.phasecore.compat.GameCompat;
+import dev.phasecore.compat.Keys;
 import dev.phasecore.config.PhaseConfig;
 import dev.phasecore.lan.LanStatus;
 import dev.phasecore.module.Module;
@@ -21,24 +23,22 @@ import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Icons;
 import dev.phasecore.ui.render.Icons.Icon;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.GameMenuScreen;
-import net.minecraft.client.gui.screen.MessageScreen;
-import net.minecraft.client.gui.screen.StatsScreen;
-import net.minecraft.client.gui.screen.TitleScreen;
-import net.minecraft.client.gui.screen.advancement.AdvancementsScreen;
-import net.minecraft.client.gui.screen.option.OptionsScreen;
-import net.minecraft.client.network.ServerInfo;
-import net.minecraft.client.resource.language.I18n;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.network.packet.c2s.play.UpdateDifficultyC2SPacket;
-import net.minecraft.network.packet.c2s.play.UpdateDifficultyLockC2SPacket;
-import net.minecraft.server.integrated.IntegratedServer;
-import net.minecraft.text.Text;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.achievement.StatsScreen;
+import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundChangeDifficultyPacket;
+import net.minecraft.network.protocol.game.ServerboundLockDifficultyPacket;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.player.Player;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -66,11 +66,11 @@ public final class PauseScreen extends PhaseScreen {
     }
 
     public PauseScreen() {
-        super(Text.translatable("menu.game"), null);
-        MinecraftClient mc = MinecraftClient.getInstance();
+        super(Component.translatable("menu.game"), null);
+        Minecraft mc = Minecraft.getInstance();
         if (cleanFrame) {
             cleanFrame = false;
-            mc.options.hudHidden = false;
+            mc.options.hideGui = false;
         }
     }
 
@@ -100,23 +100,23 @@ public final class PauseScreen extends PhaseScreen {
     }
 
     private boolean host() {
-        return client.isIntegratedServerRunning() && client.getServer() != null;
+        return minecraft.hasSingleplayerServer() && minecraft.getSingleplayerServer() != null;
     }
 
     private boolean showDifficulty() {
-        if (client == null || client.world == null || client.player == null) {
+        if (minecraft == null || minecraft.level == null || minecraft.player == null) {
             return false;
         }
-        return difficultyAvailable(host(), client.world.getLevelProperties().isHardcore(),
-                client.world.getLevelProperties().isDifficultyLocked());
+        return difficultyAvailable(host(), minecraft.level.getLevelData().isHardcore(),
+                minecraft.level.getLevelData().isDifficultyLocked());
     }
 
     private String place() {
-        IntegratedServer server = client.getServer();
+        IntegratedServer server = minecraft.getSingleplayerServer();
         if (server != null) {
-            return server.getSaveProperties().getLevelName();
+            return server.getWorldData().getLevelName();
         }
-        ServerInfo info = client.getCurrentServerEntry();
+        ServerData info = minecraft.getCurrentServer();
         return info != null ? info.name : Txt.tr("phase-core.pause.multiplayer");
     }
 
@@ -131,13 +131,13 @@ public final class PauseScreen extends PhaseScreen {
     // ---- backdrop and sheet ---------------------------------------------------------------------
 
     @Override
-    protected void renderBackdrop(DrawContext context, Gfx g, float delta) {
+    protected void renderBackdrop(GuiGraphics context, Gfx g, float delta) {
         if (!inWorld()) {
             super.renderBackdrop(context, g, delta);
             return;
         }
         if (prefs().blur && !Motion.instant()) {
-            applyBlur(delta);
+            blurBehind(context, delta);
         }
         // the world stays in view on the right, deeper only behind the sheet
         float a = uw * 0.32f;
@@ -153,7 +153,7 @@ public final class PauseScreen extends PhaseScreen {
 
     @Override
     protected void renderUi(Gfx g, float mx, float my, float delta) {
-        if (client.world == null || client.player == null) {
+        if (minecraft.level == null || minecraft.player == null) {
             return;
         }
         boolean compact = compact();
@@ -175,7 +175,7 @@ public final class PauseScreen extends PhaseScreen {
 
         float lh = compact ? 22f : 23f;
         float ly = g.snap(uh - (compact ? 16f : 18f) - lh);
-        boolean single = client.isInSingleplayer();
+        boolean single = minecraft.isLocalServer();
         String leave = Txt.tr(single ? "phase-core.pause.save_quit" : "phase-core.pause.disconnect");
         leaveButton(g, x, ly, w, lh, leave);
     }
@@ -200,17 +200,17 @@ public final class PauseScreen extends PhaseScreen {
         Txt.draw(g, vanilla, vx + 6f, cy - Txt.height(g, Txt.SMALL) / 2f, Txt.SMALL, Colors.lerp(Colors.ASH, Colors.BONE, hv));
         ui.click(id, vx, cy - 7f, vw, 14f, () -> {
             ScreenReplacer.allowVanillaPauseOnce();
-            client.setScreen(new GameMenuScreen(true));
+            minecraft.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true));
         });
     }
 
     /** The moon of the world, its name, day, clock and phase; coordinates and biome where the game allows them. */
     private float world(Gfx g, float x, float y, float w, boolean compact) {
-        ClientWorld world = client.world;
-        PlayerEntity player = client.player;
-        boolean fixed = world.getDimension().hasFixedTime();
-        long time = world.getTimeOfDay();
-        int phase = fixed ? PauseInfo.moonPhase(time) : world.getMoonPhase();
+        ClientLevel world = minecraft.level;
+        Player player = minecraft.player;
+        boolean fixed = world.dimensionType().hasFixedTime();
+        long time = world.getDayTime();
+        int phase = fixed ? PauseInfo.moonPhase(time) : GameCompat.moonPhase(world);
         float r = compact ? 12f : 14f;
         float mcx = x + r;
         float mcy = y + r;
@@ -232,7 +232,7 @@ public final class PauseScreen extends PhaseScreen {
         Txt.draw(g, Txt.fit(g, sub.toString(), Txt.SMALL, tw), tx, top + nameH + 6f, Txt.SMALL, Colors.DUST);
         y += r * 2f;
 
-        if (PauseInfo.showCoordinates(client.hasReducedDebugInfo(), StreamerModule.hidesCoords())) {
+        if (PauseInfo.showCoordinates(minecraft.showOnlyReducedInfo(), StreamerModule.hidesCoords())) {
             y += compact ? 7f : 9f;
             float cs = 0.86f;
             float cx = x;
@@ -253,12 +253,12 @@ public final class PauseScreen extends PhaseScreen {
     }
 
     private String biome() {
-        return client.world.getBiome(client.player.getBlockPos()).getKey().map(key -> {
-            String k = Util.createTranslationKey("biome", key.getValue());
-            if (I18n.hasTranslation(k)) {
+        return minecraft.level.getBiome(minecraft.player.blockPosition()).unwrapKey().map(key -> {
+            String k = Util.makeDescriptionId("biome", GameCompat.id(key));
+            if (I18n.exists(k)) {
                 return Txt.tr(k);
             }
-            return key.getValue().getPath().replace('_', ' ');
+            return GameCompat.id(key).getPath().replace('_', ' ');
         }).orElse("");
     }
 
@@ -272,7 +272,7 @@ public final class PauseScreen extends PhaseScreen {
         float size = 1.07f;
         float lw = Txt.width(g, label, size, Weight.SEMIBOLD);
         Txt.draw(g, label, x + (w - lw) / 2f, y + (h - Txt.height(g, size)) / 2f, size, text, Weight.SEMIBOLD);
-        ui.click(id, x, y, w, h, () -> client.setScreen(null));
+        ui.click(id, x, y, w, h, () -> minecraft.setScreen(null));
     }
 
     /** Leaving the world: the danger style, the label centred with its icon. */
@@ -292,27 +292,27 @@ public final class PauseScreen extends PhaseScreen {
     private float tiles(Gfx g, float x, float y, float w, float h) {
         List<Tile> list = new ArrayList<>(6);
         list.add(new Tile("pause#pult", Icon.SLIDERS, Txt.tr("phase-core.pause.tile.pult"), 0, null,
-                () -> client.setScreen(new ModulesScreen(this))));
+                () -> minecraft.setScreen(new ModulesScreen(this))));
         list.add(new Tile("pause#shots", Icon.CAMERA, Txt.tr("phase-core.pause.tile.shots"), 0, null, this::openScreenshots));
         if (prefs().lanButton) {
             boolean host = host();
-            int port = LanStatus.openPort(client);
+            int port = LanStatus.openPort(minecraft);
             boolean open = host && isLanOpen(port);
             list.add(new Tile("pause#lan", host ? Icon.PERSON_ADD : Icon.PEOPLE, Txt.tr(lanTileKey(host, port)),
-                    open ? Colors.OK : 0, open ? Integer.toString(port) : null, () -> client.setScreen(new NetworkScreen(this))));
+                    open ? Colors.OK : 0, open ? Integer.toString(port) : null, () -> minecraft.setScreen(new NetworkScreen(this))));
         }
         list.add(new Tile("pause#adv", Icon.TROPHY, Txt.tr("phase-core.pause.tile.advancements"), 0, null, () -> {
-            if (client.player != null) {
-                client.setScreen(new AdvancementsScreen(client.player.networkHandler.getAdvancementHandler(), this));
+            if (minecraft.player != null) {
+                minecraft.setScreen(new AdvancementsScreen(minecraft.player.connection.getAdvancements(), this));
             }
         }));
         list.add(new Tile("pause#stats", Icon.CHART, Txt.tr("phase-core.pause.tile.stats"), 0, null, () -> {
-            if (client.player != null) {
-                client.setScreen(new StatsScreen(this, client.player.getStatHandler()));
+            if (minecraft.player != null) {
+                minecraft.setScreen(new StatsScreen(this, minecraft.player.getStats()));
             }
         }));
         list.add(new Tile("pause#options", Icon.GEAR, Txt.tr("phase-core.pause.tile.settings"), 0, null,
-                () -> client.setScreen(new OptionsScreen(this, client.options))));
+                () -> minecraft.setScreen(new OptionsScreen(this, minecraft.options))));
 
         float gap = 5f;
         int cols = 3;
@@ -357,12 +357,12 @@ public final class PauseScreen extends PhaseScreen {
     }
 
     private void openScreenshots() {
-        File dir = new File(client.runDirectory, "screenshots");
+        File dir = new File(minecraft.gameDirectory, "screenshots");
         if (!dir.isDirectory() && !dir.mkdirs()) {
             toast(Txt.tr("phase-core.pause.shots_failed"));
             return;
         }
-        Util.getOperatingSystem().open(dir);
+        Util.getPlatform().openFile(dir);
     }
 
     // ---- switches -------------------------------------------------------------------------------
@@ -371,11 +371,11 @@ public final class PauseScreen extends PhaseScreen {
         float h = compact ? 19f : 24f;
         y = moduleRow(g, "pause#streamer", x, y, w, h, Features.streamer, "phase-core.pause.streamer", compact);
         y = moduleRow(g, "pause#island", x, y, w, h, Features.island, "phase-core.pause.island", compact);
-        boolean hidden = client.options.hudHidden;
+        boolean hidden = minecraft.options.hideGui;
         y = row(g, "pause#clean", x, y, w, h, Txt.tr("phase-core.pause.clean"), compact ? null : Txt.tr("phase-core.pause.clean.note"),
                 Colors.ASH, hidden, false, () -> {
-                    client.options.hudHidden = !client.options.hudHidden;
-                    cleanFrame = client.options.hudHidden;
+                    minecraft.options.hideGui = !minecraft.options.hideGui;
+                    cleanFrame = minecraft.options.hideGui;
                 });
         if (showDifficulty()) {
             difficultyY = y;
@@ -438,7 +438,7 @@ public final class PauseScreen extends PhaseScreen {
         float noteSize = 0.86f;
         float block = nameH + (note == null ? 0f : 4f + Txt.height(g, noteSize));
         float ty = g.snap(y + (h - block) / 2f + 0.5f);
-        String value = difficultyName(client.world.getDifficulty());
+        String value = difficultyName(minecraft.level.getDifficulty());
         float vw = Txt.width(g, value, Txt.SMALL, Weight.MEDIUM);
         float room = w - vw - 24f;
         Txt.draw(g, Txt.fit(g, name, Txt.BODY, room), x + 2f, ty, Txt.BODY, Colors.BONE);
@@ -459,7 +459,7 @@ public final class PauseScreen extends PhaseScreen {
     }
 
     private static String difficultyName(Difficulty d) {
-        return Txt.tr("phase-core.opt.difficulty." + d.getName());
+        return Txt.tr("phase-core.opt.difficulty." + d.getKey());
     }
 
     /** The four difficulties as one segmented control, and locking it for good. */
@@ -474,7 +474,7 @@ public final class PauseScreen extends PhaseScreen {
         @Override
         public void render(Gfx g, Ui ui, float x, float y, float w, float h) {
             W.popover(g, x, y, w, h);
-            if (client.world == null) {
+            if (minecraft.level == null) {
                 return;
             }
             Txt.draw(g, Txt.tr("phase-core.pause.difficulty"), x + 12f, y + 12f, Txt.SMALL, Colors.DUST, Weight.SEMIBOLD);
@@ -489,14 +489,14 @@ public final class PauseScreen extends PhaseScreen {
             Txt.draw(g, lockLabel, lx + 17f, y + 14.5f - Txt.height(g, Txt.SMALL) / 2f, Txt.SMALL, lc, Weight.MEDIUM);
             ui.click(lockId, lx, y + 7f, lw, 15f, () -> openPopover(lockPopover));
 
-            Difficulty current = client.world.getDifficulty();
+            Difficulty current = minecraft.level.getDifficulty();
             String[] labels = new String[Difficulty.values().length];
             for (Difficulty d : Difficulty.values()) {
                 labels[d.ordinal()] = difficultyName(d);
             }
             W.segmented(ui, g, "pause#difficulty_seg", x + 10f, y + 32f, w - 20f, 22f, labels, current.ordinal(), i -> {
-                if (client.world != null && i != client.world.getDifficulty().ordinal() && client.getNetworkHandler() != null) {
-                    client.getNetworkHandler().sendPacket(new UpdateDifficultyC2SPacket(Difficulty.byId(i)));
+                if (minecraft.level != null && i != minecraft.level.getDifficulty().ordinal() && minecraft.getConnection() != null) {
+                    minecraft.getConnection().send(new ServerboundChangeDifficultyPacket(Difficulty.byId(i)));
                 }
             });
         }
@@ -514,7 +514,7 @@ public final class PauseScreen extends PhaseScreen {
         @Override
         public void render(Gfx g, Ui ui, float x, float y, float w, float h) {
             W.popover(g, x, y, w, h);
-            Difficulty d = client.world != null ? client.world.getDifficulty() : Difficulty.NORMAL;
+            Difficulty d = minecraft.level != null ? minecraft.level.getDifficulty() : Difficulty.NORMAL;
             Txt.drawBold(g, Txt.tr("phase-core.settings.difficulty_lock.title"), x + 16f, y + 16f, Txt.BODY, Colors.BONE);
             List<String> lines = Txt.wrap(g, Txt.tr("phase-core.settings.difficulty_lock.body", difficultyName(d)), Txt.SMALL, w - 32f, 3);
             float ly = y + 32f;
@@ -526,8 +526,8 @@ public final class PauseScreen extends PhaseScreen {
             float byy = y + h - 16f - W.BUTTON_H;
             W.primary(ui, g, "pause#lock_yes", x + w - 16f - bw, byy, bw, W.BUTTON_H,
                     Txt.tr("phase-core.settings.difficulty_lock.confirm"), Icon.LOCK, true, () -> {
-                        if (client.getNetworkHandler() != null) {
-                            client.getNetworkHandler().sendPacket(new UpdateDifficultyLockC2SPacket(true));
+                        if (minecraft.getConnection() != null) {
+                            minecraft.getConnection().send(new ServerboundLockDifficultyPacket(true));
                         }
                         closePopover();
                     });
@@ -541,23 +541,15 @@ public final class PauseScreen extends PhaseScreen {
     @Override
     protected boolean onKey(int keyCode, int scanCode, int modifiers) {
         // key bindings do not fire while a screen is open, so the Pult key is handled here
-        if (PhaseKeys.modules.matchesKey(keyCode, scanCode)) {
-            client.setScreen(new ModulesScreen(this));
+        if (Keys.matches(PhaseKeys.modules, keyCode, scanCode)) {
+            minecraft.setScreen(new ModulesScreen(this));
             return true;
         }
         return false;
     }
 
     private void leave() {
-        boolean singleplayer = client.isInSingleplayer();
-        if (client.world != null) {
-            client.world.disconnect();
-        }
-        if (singleplayer) {
-            client.disconnect(new MessageScreen(Text.translatable("menu.savingLevel")));
-        } else {
-            client.disconnect();
-        }
-        client.setScreen(new TitleScreen());
+        GameCompat.leaveWorld(minecraft);
+        minecraft.setScreen(new TitleScreen());
     }
 }

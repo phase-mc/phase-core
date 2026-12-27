@@ -1,7 +1,11 @@
 package dev.phasecore.visual;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.phasecore.Features;
 import dev.phasecore.combat.ShadowPass;
+import dev.phasecore.compat.GameCompat;
+import dev.phasecore.compat.WorldDraw;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.ModuleCategory;
 import dev.phasecore.module.ModuleIds;
@@ -12,17 +16,12 @@ import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.core.Easing;
 import dev.phasecore.ui.core.Motion;
 import dev.phasecore.ui.render.Gfx;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Arrays;
 
@@ -43,7 +42,7 @@ public final class HitEffects extends Module {
     private Entity pending;
     private int pendingTicks;
     private int hurtBefore;
-    private Vec3d pendingAt = Vec3d.ZERO;
+    private Vec3 pendingAt = Vec3.ZERO;
     private double markAt = -1e9;
     private boolean killed;
 
@@ -64,7 +63,7 @@ public final class HitEffects extends Module {
     }
 
     public static void register() {
-        WorldRenderEvents.AFTER_ENTITIES.register(context -> {
+        WorldDraw.afterEntities(context -> {
             if (Features.on(Features.hitEffects) && !ShadowPass.active()) {
                 Features.hitEffects.world(context);
             }
@@ -72,24 +71,24 @@ public final class HitEffects extends Module {
     }
 
     /** The player attacks; the effect waits for the game to confirm the damage. */
-    public void attacked(MinecraftClient client, Entity target) {
+    public void attacked(Minecraft client, Entity target) {
         if (!isActive() || !(target instanceof LivingEntity living) || !living.isAlive()) {
             return;
         }
         pending = target;
         pendingTicks = CONFIRM_TICKS;
         hurtBefore = living.hurtTime;
-        pendingAt = client.crosshairTarget instanceof EntityHitResult hit && hit.getEntity() == target
-                ? hit.getPos() : target.getBoundingBox().getCenter();
+        pendingAt = client.hitResult instanceof EntityHitResult hit && hit.getEntity() == target
+                ? hit.getLocation() : target.getBoundingBox().getCenter();
     }
 
-    public void tick(MinecraftClient client) {
+    public void tick(Minecraft client) {
         if (!(pending instanceof LivingEntity living)) {
             return;
         }
-        if (confirmed(hurtBefore, living.hurtTime, living.isDead())) {
+        if (confirmed(hurtBefore, living.hurtTime, living.isDeadOrDying())) {
             boolean seen = client.player != null && !living.isInvisibleTo(client.player);
-            killed = living.isDead();
+            killed = living.isDeadOrDying();
             pending = null;
             show(client, seen);
         } else if (--pendingTicks <= 0 || living.isRemoved()) {
@@ -104,7 +103,7 @@ public final class HitEffects extends Module {
         return now > before || dead;
     }
 
-    private void show(MinecraftClient client, boolean seen) {
+    private void show(Minecraft client, boolean seen) {
         if (mark.on()) {
             markAt = Motion.millis();
         }
@@ -118,14 +117,14 @@ public final class HitEffects extends Module {
     }
 
     /** Four short strokes that open from the crosshair. */
-    public void hud(DrawContext context, MinecraftClient client) {
+    public void hud(GuiGraphics context, Minecraft client) {
         float t = (float) ((Motion.millis() - markAt) / MARK_MS);
         if (!mark.on() || t < 0f || t >= 1f) {
             return;
         }
-        Gfx g = Gfx.begin(context, (float) client.getWindow().getScaleFactor());
-        float cx = context.getScaledWindowWidth() / 2f;
-        float cy = context.getScaledWindowHeight() / 2f;
+        Gfx g = Gfx.begin(context, (float) client.getWindow().getGuiScale());
+        float cx = context.guiWidth() / 2f;
+        float cy = context.guiHeight() / 2f;
         float out = Motion.reduced() ? 6f : 4.5f + 2.5f * Easing.house(t);
         float len = 3.5f;
         int c = Colors.withAlpha(killed ? Colors.DANGER : color.argb(), 1f - t * t);
@@ -138,33 +137,32 @@ public final class HitEffects extends Module {
         g.flush();
     }
 
-    private void world(WorldRenderContext context) {
+    private void world(WorldDraw.Frame context) {
         double now = Motion.millis();
         boolean any = false;
         for (double b : born) {
             any |= now - b < BURST_MS;
         }
-        if (!any || burst.is("off") || !(context.consumers() instanceof VertexConsumerProvider.Immediate consumers)
-                || context.matrixStack() == null) {
+        if (!any || burst.is("off")) {
             return;
         }
-        Vec3d camera = context.camera().getPos();
-        VertexConsumer v = consumers.getBuffer(WorldLayers.QUADS);
-        MatrixStack m = context.matrixStack();
+        Vec3 camera = GameCompat.position(context.camera());
+        VertexConsumer v = context.consumers().getBuffer(WorldLayers.QUADS);
+        PoseStack m = context.matrices();
         for (int i = 0; i < POOL; i++) {
             float t = (float) ((now - born[i]) / BURST_MS);
             if (t >= 1f) {
                 continue;
             }
             float e = Motion.reduced() ? 0.6f : Easing.house(t);
-            m.push();
+            m.pushPose();
             m.translate(bx[i] - camera.x, by[i] - camera.y, bz[i] - camera.z);
-            m.multiply(context.camera().getRotation());
+            m.mulPose(context.camera().rotation());
             boolean moon = burst.is("moon");
-            WorldLayers.ring(v, m.peek(), 0.08f + 0.26f * e, 0.05f * (1f - t * 0.8f) * (moon ? 1f : 0.6f), moon,
+            WorldLayers.ring(v, m.last(), 0.08f + 0.26f * e, 0.05f * (1f - t * 0.8f) * (moon ? 1f : 0.6f), moon,
                     Colors.withAlpha(color.argb(), (1f - t) * 0.9f));
-            m.pop();
+            m.popPose();
         }
-        consumers.draw(WorldLayers.QUADS);
+        context.consumers().endBatch(WorldLayers.QUADS);
     }
 }

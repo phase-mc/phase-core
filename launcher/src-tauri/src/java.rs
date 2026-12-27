@@ -1,4 +1,4 @@
-//! Java 21 (Eclipse Temurin JRE) из Adoptium: поиск локально, загрузка, распаковка.
+//! Java (Eclipse Temurin) из Adoptium, по своей папке на основную версию: поиск локально, загрузка, распаковка.
 
 use crate::net::{self, Hash};
 use crate::paths::Paths;
@@ -77,33 +77,57 @@ pub fn find_java_binary(dir: &Path) -> Option<PathBuf> {
     walk(dir, 4)
 }
 
+/// Уже установленная Java этой версии.
+fn installed(paths: &Paths, major: u32) -> Option<PathBuf> {
+    let dir = paths.java_dir(major);
+    if !dir.join(COMPLETE_MARKER).is_file() {
+        return None;
+    }
+    find_java_binary(&dir)
+}
+
+fn asset_url(major: u32, image: &str) -> String {
+    format!(
+        "https://api.adoptium.net/v3/assets/latest/{major}/hotspot?os={}&architecture={}&image_type={image}&vendor=eclipse",
+        adoptium_os(),
+        adoptium_arch()
+    )
+}
+
+async fn find_package(client: &reqwest::Client, major: u32) -> Result<Option<AdoptiumPackage>> {
+    let assets: Vec<AdoptiumAsset> = net::get_json(client, &asset_url(major, "jre"))
+        .await
+        .with_context(|| format!("Не удалось получить Java {major}"))?;
+    Ok(assets.into_iter().next().map(|a| a.binary.package))
+}
+
+/// Какую Java ставить под версию, которую просит игра. 1.17 просит 16, но моды под неё
+/// собраны и под Java 17: на 16 игра с ними падает (`UnsupportedClassVersionError`).
+fn runtime_major(major: u32) -> u32 {
+    if major == 16 {
+        17
+    } else {
+        major
+    }
+}
+
+/// Возвращает путь к `java` и её основную версию (вместо 16 ставится 17).
 pub async fn ensure_java(
     client: &reqwest::Client,
     paths: &Paths,
+    major: u32,
     rep: &dyn Reporter,
-) -> Result<PathBuf> {
-    let java_dir = paths.java_dir();
-    if java_dir.join(COMPLETE_MARKER).is_file() {
-        if let Some(bin) = find_java_binary(&java_dir) {
-            rep.report(STAGE, 1, 1, "Java 21 готова");
-            return Ok(bin);
-        }
+) -> Result<(PathBuf, u32)> {
+    let major = runtime_major(major);
+    if let Some(bin) = installed(paths, major) {
+        rep.report(STAGE, 1, 1, &format!("Java {major} готова"));
+        return Ok((bin, major));
     }
 
-    rep.report(STAGE, 0, 0, "Ищем Java 21");
-    let url = format!(
-        "https://api.adoptium.net/v3/assets/latest/21/hotspot?os={}&architecture={}&image_type=jre&vendor=eclipse",
-        adoptium_os(),
-        adoptium_arch()
-    );
-    let assets: Vec<AdoptiumAsset> = net::get_json(client, &url)
-        .await
-        .context("Не удалось получить Java 21")?;
-    let pkg = assets
-        .into_iter()
-        .next()
-        .map(|a| a.binary.package)
-        .ok_or_else(|| anyhow!("Для этой системы нет готовой Java 21"))?;
+    rep.report(STAGE, 0, 0, &format!("Ищем Java {major}"));
+    let found = find_package(client, major).await?;
+    let pkg = found.ok_or_else(|| anyhow!("Для этой системы нет готовой Java {major}"))?;
+    let java_dir = paths.java_dir(major);
     if pkg.name.contains(['/', '\\']) {
         bail!("Некорректное имя архива Java");
     }
@@ -115,7 +139,7 @@ pub async fn ensure_java(
         let total = total.unwrap_or(0);
         if got >= last.load(Ordering::Relaxed) + (1 << 20) || got == total {
             last.store(got, Ordering::Relaxed);
-            rep.report(STAGE, got, total, "Скачиваем Java 21");
+            rep.report(STAGE, got, total, &format!("Скачиваем Java {major}"));
         }
     };
     net::download(
@@ -126,10 +150,10 @@ pub async fn ensure_java(
         &on_progress,
     )
     .await
-    .context("Не удалось скачать Java 21")?;
+    .with_context(|| format!("Не удалось скачать Java {major}"))?;
 
-    rep.report(STAGE, 0, 0, "Распаковываем Java 21");
-    let tmp_dir = runtime.join("java-21.tmp");
+    rep.report(STAGE, 0, 0, &format!("Распаковываем Java {major}"));
+    let tmp_dir = runtime.join(format!("java-{major}.tmp"));
     let archive_c = archive.clone();
     let tmp_c = tmp_dir.clone();
     tokio::task::spawn_blocking(move || -> Result<()> {
@@ -146,16 +170,16 @@ pub async fn ensure_java(
     })
     .await
     .map_err(|_| anyhow!("Распаковка Java прервана"))?
-    .context("Не удалось распаковать Java 21")?;
+    .with_context(|| format!("Не удалось распаковать Java {major}"))?;
 
     let _ = std::fs::remove_dir_all(&java_dir);
-    std::fs::rename(&tmp_dir, &java_dir).context("Не удалось установить Java 21")?;
+    std::fs::rename(&tmp_dir, &java_dir).with_context(|| format!("Не удалось установить Java {major}"))?;
     let _ = std::fs::remove_file(&archive);
     let bin = find_java_binary(&java_dir)
         .ok_or_else(|| anyhow!("В архиве Java не найден исполняемый файл"))?;
     std::fs::write(java_dir.join(COMPLETE_MARKER), b"ok")?;
-    rep.report(STAGE, 1, 1, "Java 21 готова");
-    Ok(bin)
+    rep.report(STAGE, 1, 1, &format!("Java {major} готова"));
+    Ok((bin, major))
 }
 
 pub fn extract_zip(archive: &Path, dest: &Path) -> Result<()> {
@@ -191,4 +215,44 @@ fn extract_tar_gz(archive: &Path, dest: &Path) -> Result<()> {
     let mut tar = tar::Archive::new(gz);
     tar.unpack(dest).context("Архив повреждён")?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mc::VersionJson;
+    use crate::util::TempDir;
+
+    #[test]
+    fn java_follows_the_version_profile() {
+        let v = |java: &str| -> u32 {
+            serde_json::from_str::<VersionJson>(&format!(r#"{{"id":"x","mainClass":"m"{java}}}"#))
+                .unwrap()
+                .java_major()
+        };
+        assert_eq!(v(""), 8);
+        for major in [8, 16, 17, 21, 25] {
+            assert_eq!(v(&format!(r#","javaVersion":{{"component":"c","majorVersion":{major}}}"#)), major);
+        }
+    }
+
+    #[test]
+    fn minecraft_1_17_runs_on_java_17() {
+        assert_eq!([8, 16, 17, 21, 25].map(runtime_major), [8, 17, 17, 21, 25]);
+    }
+
+    #[test]
+    fn each_major_has_its_own_folder_and_21_stays() {
+        let d = TempDir::new("java");
+        let paths = Paths::new(d.path().to_path_buf());
+        assert_eq!(paths.java_dir(21), d.path().join("runtime").join("java-21"));
+        assert_eq!(paths.java_dir(8), d.path().join("runtime").join("java-8"));
+        let bin = paths.java_dir(21).join("jdk-21").join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::write(bin.join(binary_name()), b"x").unwrap();
+        assert!(installed(&paths, 21).is_none(), "без отметки о полной распаковке");
+        std::fs::write(paths.java_dir(21).join(COMPLETE_MARKER), b"ok").unwrap();
+        assert_eq!(installed(&paths, 21).unwrap(), bin.join(binary_name()));
+        assert!(installed(&paths, 8).is_none());
+    }
 }

@@ -1,6 +1,8 @@
 package dev.phasecore.ui.screen;
 
 import dev.phasecore.PhaseCoreClient;
+import dev.phasecore.compat.GameCompat;
+import dev.phasecore.compat.GuiPose;
 import dev.phasecore.config.HudPosition;
 import dev.phasecore.hud.HudElement;
 import dev.phasecore.hud.HudManager;
@@ -12,10 +14,9 @@ import dev.phasecore.ui.core.ThemeAccent;
 import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Icons.Icon;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -42,7 +43,7 @@ public final class HudEditorScreen extends PhaseScreen {
     private boolean guideYCenter;
 
     public HudEditorScreen(Screen parent) {
-        super(Text.translatable("phase-core.editor.title"), parent);
+        super(Component.translatable("phase-core.editor.title"), parent);
     }
 
     @Override
@@ -61,11 +62,11 @@ public final class HudEditorScreen extends PhaseScreen {
     }
 
     private float gui() {
-        return (float) client.getWindow().getScaleFactor();
+        return (float) minecraft.getWindow().getGuiScale();
     }
 
     @Override
-    protected void renderBackdrop(DrawContext context, Gfx g, float delta) {
+    protected void renderBackdrop(GuiGraphics context, Gfx g, float delta) {
         if (inWorld()) {
             g.rect(0, 0, uw, uh, Colors.withAlpha(Colors.NIGHT, 0.25f));
         } else {
@@ -79,11 +80,10 @@ public final class HudEditorScreen extends PhaseScreen {
         int sw = width;
         int sh = height;
         // widgets are laid out in GUI pixels, like the real HUD
-        MatrixStack m = g.ctx().getMatrices();
         g.flush();
-        m.push();
+        GuiPose.push(g.ctx());
         float back = 1f / scale.toGui;
-        m.scale(back, back, 1f);
+        GuiPose.scale(g.ctx(), back, back);
         float before = g.pxPerUnit();
         g.setPxPerUnit(gui());
         grid(g, sw, sh);
@@ -93,7 +93,7 @@ public final class HudEditorScreen extends PhaseScreen {
         HudElement hover = null;
         for (HudElement e : list) {
             Txt.beginHud(gui() * e.scaleValue());
-            e.update(client, true);
+            e.update(minecraft, true);
             Txt.endHud();
             int w = e.scaledWidth();
             int h = e.scaledHeight();
@@ -103,7 +103,7 @@ public final class HudEditorScreen extends PhaseScreen {
             float k = Motion.reduced() || Motion.instant() ? 1f : 1f - (float) Math.exp(-Motion.frameSeconds() * 28f);
             pos[0] += (tx - pos[0]) * k;
             pos[1] += (ty - pos[1]) * k;
-            HudManager.draw(g, e, client, pos[0], pos[1], true);
+            HudManager.draw(g, e, minecraft, pos[0], pos[1], true);
             boolean hot = gmx >= tx && gmx < tx + w && gmy >= ty && gmy < ty + h;
             if (hot) {
                 hover = e;
@@ -126,7 +126,7 @@ public final class HudEditorScreen extends PhaseScreen {
         }
         g.flush();
         g.setPxPerUnit(before);
-        m.pop();
+        GuiPose.pop(g.ctx());
         toolbar(g, list.isEmpty());
     }
 
@@ -162,7 +162,7 @@ public final class HudEditorScreen extends PhaseScreen {
             Txt.drawCenter(g, Txt.tr("phase-core.editor.empty_hint"), uw / 2f, cy + 14, Txt.SMALL, Colors.DUST);
             float bw = 150;
             W.secondary(ui, g, "editor#modules", (uw - bw) / 2f, cy + 28, bw, W.BUTTON_H, Txt.tr("phase-core.editor.open_modules"),
-                    Icon.HUD, true, () -> client.setScreen(new ModulesScreen(this)));
+                    Icon.HUD, true, () -> minecraft.setScreen(new ModulesScreen(this)));
         }
         float bw = 112;
         float gap = 8;
@@ -177,7 +177,7 @@ public final class HudEditorScreen extends PhaseScreen {
         ui.block("editor#bar", barX, y - 24, barW, W.BUTTON_H + 36);
         Txt.drawCenter(g, Txt.fit(g, hint, Txt.SMALL, barW - 24), uw / 2f, y - 15, Txt.SMALL, Colors.DUST);
         W.secondary(ui, g, "editor#reset", x, y, bw, W.BUTTON_H, Txt.tr("phase-core.editor.reset"), Icon.REFRESH, true, this::reset);
-        W.primary(ui, g, "editor#done", x + bw + gap, y, bw, W.BUTTON_H, Txt.tr("phase-core.editor.done"), Icon.CHECK, true, this::close);
+        W.primary(ui, g, "editor#done", x + bw + gap, y, bw, W.BUTTON_H, Txt.tr("phase-core.editor.done"), Icon.CHECK, true, this::onClose);
     }
 
     private void reset() {
@@ -233,7 +233,7 @@ public final class HudEditorScreen extends PhaseScreen {
         float ny = (float) (gy - grabY);
         guideX = Float.NaN;
         guideY = Float.NaN;
-        if (!hasShiftDown()) {
+        if (!GameCompat.shiftDown()) {
             float[] sx = snapAxis(nx, w, width, true);
             nx = sx[0];
             guideX = sx[1];

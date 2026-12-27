@@ -1,7 +1,9 @@
 package dev.phasecore.ui.settings;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.phasecore.PhaseCoreClient;
 import dev.phasecore.PhaseKeys;
+import dev.phasecore.compat.Keys;
 import dev.phasecore.ui.Ui;
 import dev.phasecore.ui.W;
 import dev.phasecore.ui.core.Anim;
@@ -17,12 +19,11 @@ import dev.phasecore.ui.render.Txt;
 import dev.phasecore.ui.screen.ModulesScreen;
 import dev.phasecore.ui.screen.PhaseScreen;
 import dev.phasecore.ui.screen.ScreenReplacer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.option.OptionsScreen;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.text.Text;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
+import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -58,11 +59,11 @@ public final class SettingsScreen extends PhaseScreen {
     private float maxScroll;
     private final Anim scrollAnim = Anim.move(0f, 220f);
     private final Anim bodyFade = Anim.fade(1f, 120f);
-    private KeyBinding capture;
+    private KeyMapping capture;
     /** The char event that follows a key bound by capture must not start a search; cleared each frame. */
     private boolean swallowChar;
     private String keyFilter;
-    private BindConflicts conflicts = BindConflicts.of(List.<KeyBinding>of(), b -> null);
+    private BindConflicts conflicts = BindConflicts.of(List.<KeyMapping>of(), b -> null);
     private final Map<String, Double> pending = new HashMap<>();
     private Runnable overlay;
     private final float[] navField = new float[4];
@@ -78,10 +79,10 @@ public final class SettingsScreen extends PhaseScreen {
     }
 
     public SettingsScreen(Screen parent, Page start) {
-        super(Text.translatable("phase-core.settings.title"), parent);
+        super(Component.translatable("phase-core.settings.title"), parent);
         this.page = start;
         // not in init(): a window resize calls it again and would drop a pending mipmap change
-        this.mipmapAtOpen = net.minecraft.client.MinecraftClient.getInstance().options.getMipmapLevels().getValue();
+        this.mipmapAtOpen = net.minecraft.client.Minecraft.getInstance().options.mipmapLevels().get();
     }
 
     @Override
@@ -91,11 +92,11 @@ public final class SettingsScreen extends PhaseScreen {
         capture = null;
         packs.close();
         shaders.close();
-        client.options.write();
-        int mip = client.options.getMipmapLevels().getValue();
+        minecraft.options.save();
+        int mip = minecraft.options.mipmapLevels().get();
         if (mip != mipmapAtOpen) {
-            client.setMipmapLevels(mip);
-            client.reloadResourcesConcurrently();
+            minecraft.updateMaxMipLevel(mip);
+            minecraft.delayTextureReload();
             mipmapAtOpen = mip;
         }
     }
@@ -149,12 +150,12 @@ public final class SettingsScreen extends PhaseScreen {
         return pageQuery;
     }
 
-    boolean capturing(KeyBinding binding) {
+    boolean capturing(KeyMapping binding) {
         return capture == binding;
     }
 
-    boolean conflict(KeyBinding binding) {
-        return conflicts.conflict(binding.getBoundKeyTranslationKey());
+    boolean conflict(KeyMapping binding) {
+        return conflicts.conflict(binding.saveString());
     }
 
     BindConflicts conflicts() {
@@ -170,43 +171,43 @@ public final class SettingsScreen extends PhaseScreen {
         scroll = Math.min(scroll, 0f);
     }
 
-    boolean filtered(KeyBinding binding) {
-        return keyFilter != null && keyFilter.equals(binding.getBoundKeyTranslationKey());
+    boolean filtered(KeyMapping binding) {
+        return keyFilter != null && keyFilter.equals(binding.saveString());
     }
 
-    void filterKey(KeyBinding binding) {
+    void filterKey(KeyMapping binding) {
         if (binding.isUnbound()) {
             return;
         }
-        setKeyFilter(binding.getBoundKeyTranslationKey());
+        setKeyFilter(binding.saveString());
     }
 
-    void startCapture(KeyBinding binding) {
+    void startCapture(KeyMapping binding) {
         capture = capture == binding ? null : binding;
         focus = Focus.NONE;
     }
 
-    void unbind(KeyBinding binding) {
-        bind(binding, InputUtil.UNKNOWN_KEY);
+    void unbind(KeyMapping binding) {
+        bind(binding, InputConstants.UNKNOWN);
     }
 
-    void resetBinding(KeyBinding binding) {
+    void resetBinding(KeyMapping binding) {
         bind(binding, binding.getDefaultKey());
     }
 
     void resetAllBindings() {
-        for (KeyBinding b : client.options.allKeys) {
-            b.setBoundKey(b.getDefaultKey());
+        for (KeyMapping b : minecraft.options.keyMappings) {
+            b.setKey(b.getDefaultKey());
         }
-        KeyBinding.updateKeysByCode();
-        client.options.write();
+        KeyMapping.resetMapping();
+        minecraft.options.save();
         keyFilter = null;
         toast(Txt.tr("phase-core.settings.controls.reset_done"));
     }
 
-    private void bind(KeyBinding binding, InputUtil.Key key) {
-        client.options.setKeyCode(binding, key);
-        KeyBinding.updateKeysByCode();
+    private void bind(KeyMapping binding, InputConstants.Key key) {
+        Keys.bind(binding, key);
+        KeyMapping.resetMapping();
         capture = null;
     }
 
@@ -245,7 +246,7 @@ public final class SettingsScreen extends PhaseScreen {
     // ---- drawing --------------------------------------------------------------------------------
 
     @Override
-    protected void renderBackdrop(DrawContext context, Gfx g, float delta) {
+    protected void renderBackdrop(GuiGraphics context, Gfx g, float delta) {
         if (inWorld()) {
             super.renderBackdrop(context, g, delta);
             return;
@@ -259,7 +260,7 @@ public final class SettingsScreen extends PhaseScreen {
         overlay = null;
         swallowChar = false;
         pageField[2] = 0f;
-        conflicts = BindConflicts.of(Arrays.asList(client.options.allKeys), KeyBinding::getBoundKeyTranslationKey);
+        conflicts = BindConflicts.of(Arrays.stream(minecraft.options.keyMappings).filter(Keys::ordinary).toList(), KeyMapping::saveString);
         float padX = Math.max(10f, Math.min(24f, uw * 0.025f));
         float padY = Math.max(10f, Math.min(24f, Math.min(uw * 0.025f, uh * 0.032f)));
         float pw = g.snap(Math.min(uw - padX * 2f, 1180f));
@@ -289,7 +290,7 @@ public final class SettingsScreen extends PhaseScreen {
         g.vline(x + w, y + 10f, h - 20f, Colors.LINE);
 
         float iy = y + 14f;
-        W.icon(ui, g, "settings#back", x + 10f, iy, 18f, Icon.BACK, false, this::close);
+        W.icon(ui, g, "settings#back", x + 10f, iy, 18f, Icon.BACK, false, this::onClose);
         float ts = 1.29f;
         Txt.draw(g, Family.DISPLAY, Txt.fit(g, Family.DISPLAY, Txt.tr("phase-core.settings.title"), ts, w - 44f, Weight.SEMIBOLD),
                 x + 34f, iy + (18f - Txt.height(g, ts, Family.DISPLAY)) / 2f, ts, Colors.BONE, Weight.SEMIBOLD, false);
@@ -370,7 +371,7 @@ public final class SettingsScreen extends PhaseScreen {
         Icons.draw(g, Icon.CHEVRON_RIGHT, x + w - 16f, fy + 10f, 8f, Colors.lerp(Colors.DUST, Colors.BONE, hv));
         ui.click(id, x + 6f, fy, w - 12f, 20f, () -> {
             ScreenReplacer.allowVanillaOnce();
-            client.setScreen(new OptionsScreen(this, client.options));
+            minecraft.setScreen(new OptionsScreen(this, minecraft.options));
         });
     }
 
@@ -544,16 +545,16 @@ public final class SettingsScreen extends PhaseScreen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    protected boolean press(double mouseX, double mouseY, int button) {
         float x = scale.toUnitsX(mouseX);
         float y = scale.toUnitsY(mouseY);
         if (capture != null) {
             // any mouse button can be bound, like in the vanilla controls
-            bind(capture, InputUtil.Type.MOUSE.createFromCode(button));
+            bind(capture, InputConstants.Type.MOUSE.getOrCreate(button));
             return true;
         }
         focus = inside(navField, x, y) ? Focus.NAV : inside(pageField, x, y) && pageVisibleField() ? Focus.PAGE : Focus.NONE;
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.press(mouseX, mouseY, button);
     }
 
     private boolean pageVisibleField() {
@@ -563,13 +564,13 @@ public final class SettingsScreen extends PhaseScreen {
     @Override
     protected boolean onKey(int keyCode, int scanCode, int modifiers) {
         if (capture != null) {
-            KeyBinding b = capture;
+            KeyMapping b = capture;
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
                 capture = null;
             } else if (keyCode == GLFW.GLFW_KEY_BACKSPACE || keyCode == GLFW.GLFW_KEY_DELETE) {
-                bind(b, InputUtil.UNKNOWN_KEY);
+                bind(b, InputConstants.UNKNOWN);
             } else {
-                bind(b, InputUtil.fromKeyCode(keyCode, scanCode));
+                bind(b, Keys.pressed(keyCode, scanCode));
             }
             swallowChar = true;
             return true;
@@ -587,7 +588,7 @@ public final class SettingsScreen extends PhaseScreen {
             } else if (keyFilter != null) {
                 keyFilter = null;
             } else {
-                close();
+                onClose();
             }
             return true;
         }
@@ -604,8 +605,8 @@ public final class SettingsScreen extends PhaseScreen {
             }
             return true;
         }
-        if (focus == Focus.NONE && PhaseKeys.modules.matchesKey(keyCode, scanCode)) {
-            client.setScreen(new ModulesScreen(this));
+        if (focus == Focus.NONE && Keys.matches(PhaseKeys.modules, keyCode, scanCode)) {
+            minecraft.setScreen(new ModulesScreen(this));
             return true;
         }
         if (focus == Focus.NONE && query.isEmpty() && keyCode == GLFW.GLFW_KEY_PAGE_DOWN) {
@@ -648,11 +649,11 @@ public final class SettingsScreen extends PhaseScreen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    protected boolean key(int keyCode, int scanCode, int modifiers) {
         if (capture != null) {
             return onKey(keyCode, scanCode, modifiers);
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.key(keyCode, scanCode, modifiers);
     }
 
     @Override
@@ -673,20 +674,20 @@ public final class SettingsScreen extends PhaseScreen {
         return ui;
     }
 
-    net.minecraft.client.MinecraftClient mc() {
-        return client;
+    net.minecraft.client.Minecraft mc() {
+        return minecraft;
     }
 
     void openModules() {
-        client.setScreen(new ModulesScreen(this));
+        minecraft.setScreen(new ModulesScreen(this));
     }
 
     void openHudEditor() {
-        client.setScreen(new dev.phasecore.ui.screen.HudEditorScreen(this));
+        minecraft.setScreen(new dev.phasecore.ui.screen.HudEditorScreen(this));
     }
 
     void openWardrobe() {
-        client.setScreen(new dev.phasecore.ui.screen.WardrobeScreen(this));
+        minecraft.setScreen(new dev.phasecore.ui.screen.WardrobeScreen(this));
     }
 
     static PhaseCoreClient core() {

@@ -6,10 +6,10 @@ import dev.phasecore.module.ModuleCategory;
 import dev.phasecore.module.ModuleIds;
 import dev.phasecore.module.setting.ChoiceSetting;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.option.Perspective;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
 
 /**
  * Look around 360° without turning the player: while the key is held (or toggled) the camera
@@ -22,9 +22,9 @@ public final class FreelookModule extends ActionKeyModule {
     private boolean refused;
     private float yaw;
     private float pitch;
-    private Perspective saved;
+    private CameraType saved;
 
-    public FreelookModule(KeyBinding key) {
+    public FreelookModule(KeyMapping key) {
         super(ModuleIds.FREELOOK, ModuleCategory.UTILITIES, false, key);
     }
 
@@ -40,13 +40,13 @@ public final class FreelookModule extends ActionKeyModule {
         return pitch;
     }
 
-    public void tick(MinecraftClient client) {
-        boolean refuse = isEnabled() && blocked() != null && client.currentScreen == null && key().isPressed();
+    public void tick(Minecraft client) {
+        boolean refuse = isEnabled() && blocked() != null && client.screen == null && key().isDown();
         if (refuse && !refused) {
             Notices.show(Notices.Kind.BLOCKED, Txt.tr(nameKey()) + " · " + Txt.tr(blocked().translationKey()), 2400);
         }
         refused = refuse;
-        boolean down = isActive() && client.player != null && key().isPressed();
+        boolean down = isActive() && client.player != null && key().isDown();
         boolean want;
         if (mode.is("toggle")) {
             want = active;
@@ -54,7 +54,7 @@ public final class FreelookModule extends ActionKeyModule {
                 want = !active;
             }
         } else {
-            want = down && client.currentScreen == null;
+            want = down && client.screen == null;
         }
         if (!isActive() || client.player == null) {
             want = false;
@@ -67,20 +67,20 @@ public final class FreelookModule extends ActionKeyModule {
         }
     }
 
-    private void start(MinecraftClient client) {
+    private void start(Minecraft client) {
         active = true;
-        yaw = client.player.getYaw();
-        pitch = client.player.getPitch();
-        saved = client.options.getPerspective();
+        yaw = client.player.getYRot();
+        pitch = client.player.getXRot();
+        saved = client.options.getCameraType();
         if (saved.isFirstPerson()) {
-            client.options.setPerspective(Perspective.THIRD_PERSON_BACK);
+            client.options.setCameraType(CameraType.THIRD_PERSON_BACK);
         }
     }
 
-    private void stop(MinecraftClient client) {
+    private void stop(Minecraft client) {
         active = false;
         if (saved != null) {
-            client.options.setPerspective(saved);
+            client.options.setCameraType(saved);
             saved = null;
         }
     }
@@ -88,13 +88,13 @@ public final class FreelookModule extends ActionKeyModule {
     /** Mouse movement while active; same scale as vanilla look input. */
     public void look(double dx, double dy) {
         yaw += (float) dx * 0.15f;
-        pitch = MathHelper.clamp(pitch + (float) dy * 0.15f, -90f, 90f);
+        pitch = Mth.clamp(pitch + (float) dy * 0.15f, -90f, 90f);
     }
 
     @Override
     protected void onDisable() {
         if (active) {
-            stop(MinecraftClient.getInstance());
+            stop(Minecraft.getInstance());
         }
     }
 }

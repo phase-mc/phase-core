@@ -39,6 +39,21 @@ export async function deleteProfile(p: Profile) {
   }
 }
 
+/** Поиск виновного мода: спрашивает, запускает и открывает обзор профиля, где идёт поиск. */
+export async function startCulpritSearch(id: string): Promise<boolean> {
+  const ok = await app.confirm({ title: t("culprit.startTitle"), body: t("culprit.startBody"), confirmText: t("culprit.go"), danger: false });
+  if (!ok) return false;
+  try {
+    await api.culpritStart(id);
+  } catch (e) {
+    app.fail(e);
+    return false;
+  }
+  app.overviewVersion++;
+  app.openProfile(id, "overview");
+  return true;
+}
+
 export function openProfileFolder(id: string) {
   api.openFolder("game", id).catch((e) => app.fail(e));
 }

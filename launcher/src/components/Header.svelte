@@ -2,7 +2,7 @@
   // Шапка 64px над левой панелью разделов: знак с фазой и словесный знак, по центру поиск-палитра Ctrl+K,
   // справа статус Phase LAN, аккаунт и кнопки окна. Разделы и «Настройки» — в левой панели (Rail).
   // Шапка прозрачная и тащит окно: пустые места помечены data-tauri-drag-region.
-  import { Check, ChevronDown, Copy, Plus, Search, Settings, UserRound } from "@lucide/svelte";
+  import { Check, ChevronDown, Copy, Download, Plus, Search, Settings, UserRound } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { onWindowResized, windowAction, windowIsMaximized } from "../lib/api";
   import { shortId } from "../lib/format";
@@ -92,6 +92,14 @@
 
   {#if app.ready}
 
+    {#if app.update}
+      <button class="upd" disabled={app.updatePercent !== null || app.game.phase !== "idle"} onclick={() => app.installLauncherUpdate()}>
+        <Download size={14} />
+        {app.updatePercent !== null
+          ? t("update.loading", { n: app.updatePercent })
+          : t(app.update.canInstall ? "update.chip" : "update.chipPage", { v: app.update.version })}
+      </button>
+    {/if}
     <button class="lan" onclick={() => app.goto("network")} title={tk(`top.lan.${lanState}`)} aria-label={tk(`top.lan.${lanState}`)}>
       <span class="ldot" data-state={lanState}></span>
       <span class="ltext"><span class="lpre">Phase</span> LAN</span>
@@ -137,7 +145,7 @@
         <div class="acc-id">
           <div class="acc-nick truncate-1">{app.activeAccount?.nick ?? t("account.empty")}</div>
           <div class="acc-sub">
-            <span class="badge badge-soft">{t("account.offline")}</span>
+            <span class="badge badge-soft">{t(app.activeAccount?.kind === "microsoft" ? "account.license" : "account.offline")}</span>
             {#if app.activeAccount}
               <button class="idcopy mono" onclick={copyId} title={t("account.copyId")}>
                 {shortId(app.activeAccount.uuid)}
@@ -273,6 +281,29 @@
     text-overflow: ellipsis;
   }
 
+  .upd {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    padding: 0 11px;
+    border: 0;
+    border-radius: var(--r-control);
+    background: var(--acc-tint);
+    color: var(--acc-text);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color var(--dur) var(--ease);
+  }
+  .upd:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--acc) 24%, transparent);
+  }
+  .upd:disabled {
+    cursor: default;
+    opacity: 0.7;
+  }
   .lan {
     display: flex;
     align-items: center;

@@ -4,10 +4,10 @@ import dev.phasecore.PhaseCoreClient;
 import dev.phasecore.config.PhaseConfig;
 import dev.phasecore.mixin.OptionsScreenAccessor;
 import dev.phasecore.ui.settings.SettingsScreen;
-import net.minecraft.client.gui.screen.GameMenuScreen;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.TitleScreen;
-import net.minecraft.client.gui.screen.option.OptionsScreen;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
 
 /**
  * Swaps vanilla screens for the Phase ones: title for the lobby, pause for the Phase pause menu and the
@@ -43,12 +43,12 @@ public final class ScreenReplacer {
             return new LobbyScreen();
         }
         // F3+Esc opens the pause screen without a menu; keep vanilla behaviour there.
-        if (screen.getClass() == GameMenuScreen.class && ((GameMenuScreen) screen).shouldShowMenu() && prefs().pause) {
+        if (screen.getClass() == PauseScreen.class && ((PauseScreen) screen).showsPauseMenu() && prefs().pause) {
             if (vanillaPauseOnce) {
                 vanillaPauseOnce = false;
                 return screen;
             }
-            return new PauseScreen();
+            return new dev.phasecore.ui.screen.PauseScreen();
         }
         if (screen.getClass() == OptionsScreen.class) {
             if (vanillaOptionsOnce) {

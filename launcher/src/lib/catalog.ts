@@ -1,4 +1,4 @@
-// Категории каталога Modrinth по типу контента: короткий список того, что реально ищут для 1.21.1.
+// Категории каталога Modrinth по типу контента: короткий список того, что реально ищут.
 // Значения — слаги Modrinth (facet `categories:<slug>`), подписи — в словаре `catalog.cat.<slug>`.
 import type { CatalogKind, ContentKind } from "./api";
 

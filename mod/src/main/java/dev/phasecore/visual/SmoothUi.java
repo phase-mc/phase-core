@@ -5,7 +5,7 @@ import dev.phasecore.module.ModuleCategory;
 import dev.phasecore.module.ModuleIds;
 import dev.phasecore.module.setting.BoolSetting;
 import dev.phasecore.ui.core.Anim;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 /** Short movements for the game's own interface: hotbar frame, player list, chat and the third-person camera. */
 public final class SmoothUi extends Module {
@@ -49,12 +49,12 @@ public final class SmoothUi extends Module {
     }
 
     /** Vertical shift of the player list. */
-    public float listShift(MinecraftClient client) {
+    public float listShift(Minecraft client) {
         float t = list.get();
         if (t >= 1f) {
             return 0f;
         }
-        int rows = Math.min(20, client.getNetworkHandler() == null ? 1 : client.getNetworkHandler().getListedPlayerListEntries().size());
+        int rows = Math.min(20, client.getConnection() == null ? 1 : client.getConnection().getListedOnlinePlayers().size());
         return -(1f - t) * (rows * 9 + 40);
     }
 

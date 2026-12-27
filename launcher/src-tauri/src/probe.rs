@@ -1,14 +1,21 @@
-//! Проверочный прогон без окна Tauri: настоящий путь запуска в новой временной папке до главного
-//! меню игры. Только тест с `#[ignore]`, в сборку не попадает. Нужны:
+//! Проверочный прогон без окна Tauri: настоящий путь запуска в новой временной папке. Только тест
+//! с `#[ignore]`, в сборку не попадает. Нужны:
 //! `PHASE_PROBE_SOURCE` — папка с уже скачанными assets/libraries/runtime/versions (только копируются),
-//! `PHASE_PROBE_MOD` — jar мода Phase Core.
+//! `PHASE_PROBE_MOD` — jar мода Phase Core; не подходит версии — запуск идёт без него.
+//! По желанию: `PHASE_PROBE_MC` — версия игры, `PHASE_PROBE_SHOT` и `PHASE_PROBE_OUT` — скрипт
+//! PowerShell и путь снимка окна игры, `PHASE_PROBE_LOG` — куда записать весь вывод игры.
+//!
+//! Тест проходит, если запустился звуковой движок (конец загрузки ресурсов) и игра после этого
+//! ещё 20 секунд жива без ошибок загрузчика. Сам по себе это не доказательство главного меню:
+//! у ванили нет строки лога о нём, поэтому экран подтверждает только снимок окна.
 //! `cargo test probe_launch -- --ignored --nocapture`
 
 use crate::launch::{self, LaunchContext};
 use crate::paths::Paths;
 use crate::progress::Reporter;
 use crate::util::{copy_recursive, TempDir};
-use crate::{accounts, core, java, jvm, mc, net, presets, profiles::FpsPreset, settings};
+use crate::content::{self, ContentIndex, ContentKind, ContentRecord};
+use crate::{accounts, core, fabric_meta, java, jvm, mc, net, presets, profiles::FpsPreset, settings, version_change};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -16,7 +23,9 @@ use std::time::{Duration, Instant};
 
 const RAM_MB: u32 = 2048;
 const LIMIT: Duration = Duration::from_secs(120);
-const READY: &str = "Sound engine started";
+const LOADED: &str = "Sound engine started";
+/// Сколько игра должна прожить после загрузки ресурсов, прежде чем снимать окно.
+const SETTLE: Duration = Duration::from_secs(20);
 const FAILED: &[&str] = &[
     "Incompatible mods found",
     "Some of your mods are incompatible",
@@ -53,41 +62,81 @@ fn watch(mut child: std::process::Child) -> (bool, Vec<String>) {
     drop(tx);
     let started = Instant::now();
     let mut deadline = started + LIMIT;
-    let (mut ready, mut failed, mut lines) = (false, false, Vec::new());
-    while let Ok(line) = rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
-        if line.contains(READY) && !failed {
-            ready = true;
-        }
-        let bad = FAILED.iter().any(|m| line.contains(m));
-        if (bad && !failed) || (ready && deadline > Instant::now() + Duration::from_secs(5)) {
-            // Ещё несколько секунд: подробности отказа или падение сразу после звука.
-            deadline = deadline.min(Instant::now() + Duration::from_secs(5));
-        }
-        failed |= bad;
-        lines.push(line);
-        if Instant::now() >= deadline {
-            break;
+    let mut loaded_at = None;
+    let (mut failed, mut lines) = (false, Vec::new());
+    while Instant::now() < deadline {
+        match rx.recv_timeout(Duration::from_millis(500).min(deadline.saturating_duration_since(Instant::now()))) {
+            Ok(line) => {
+                if line.contains(LOADED) && loaded_at.is_none() {
+                    loaded_at = Some(Instant::now());
+                    deadline = deadline.min(Instant::now() + SETTLE);
+                }
+                if !failed && FAILED.iter().any(|m| line.contains(m)) {
+                    failed = true;
+                    // Ещё несколько секунд: подробности отказа.
+                    deadline = deadline.min(Instant::now() + Duration::from_secs(5));
+                }
+                lines.push(line);
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
         }
     }
     let exited = child.try_wait().ok().flatten();
+    if exited.is_none() {
+        snapshot(child.id());
+    }
     let _ = child.kill();
     let _ = child.wait();
     println!("время после старта: {} с, сам завершился: {exited:?}", started.elapsed().as_secs());
-    (ready && !failed && exited.is_none(), lines)
+    if let Some(t) = loaded_at {
+        println!("ресурсы загружены через {} с", t.duration_since(started).as_secs());
+    }
+    (loaded_at.is_some() && !failed && exited.is_none(), lines)
+}
+
+/// Снимок только окна своей игры.
+fn snapshot(pid: u32) {
+    let (Some(script), Some(out)) = (std::env::var_os("PHASE_PROBE_SHOT"), std::env::var_os("PHASE_PROBE_OUT")) else {
+        return;
+    };
+    let r = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
+        .arg(script)
+        .arg(pid.to_string())
+        .arg(out)
+        .output();
+    match r {
+        Ok(o) => println!("снимок: {}", String::from_utf8_lossy(&o.stdout).trim()),
+        Err(e) => println!("снимок не сделан: {e}"),
+    }
 }
 
 fn env_path(name: &str) -> PathBuf {
     std::env::var_os(name).map(PathBuf::from).unwrap_or_else(|| panic!("задайте {name}"))
 }
 
-async fn launch(paths: &Paths, game_dir: &Path, mod_jar: &Path) -> anyhow::Result<(bool, Vec<String>)> {
+async fn launch(paths: &Paths, game_dir: &Path, mod_jar: &Path, mc_version: &str) -> anyhow::Result<(bool, Vec<String>)> {
     let client = net::client()?;
-    let java_bin = java::ensure_java(&client, paths, &Silent).await?;
-    let prepared = mc::prepare(&client, paths, None, &Silent).await?;
-    for w in core::sync(&client, game_dir, &paths.cache_dir(), FpsPreset::Balanced, &Silent).await? {
+    let vanilla = mc::load_vanilla(&client, paths, mc_version).await?;
+    let (java_bin, java_major) = java::ensure_java(&client, paths, vanilla.java_major(), &Silent).await?;
+    println!("Minecraft {mc_version}, Java {java_major}");
+    let prepared = mc::prepare(&client, paths, vanilla, None, &Silent).await?;
+    println!("Fabric Loader {}", prepared.loader_version);
+    for w in core::sync(&client, game_dir, &paths.cache_dir(), mc_version, FpsPreset::Balanced, &Silent).await? {
         println!("предупреждение: {w}");
     }
-    core::install_local_mod(game_dir, mod_jar)?;
+    for m in core::status(game_dir, FpsPreset::Balanced) {
+        println!("ядро {}: {:?} {}", m.slug, m.state, m.version.unwrap_or_default());
+    }
+    // Свой мод выбирается тем же правилом, что и в лаунчере.
+    let candidates = paths.root.join("mod-candidates");
+    std::fs::create_dir_all(&candidates)?;
+    std::fs::copy(mod_jar, candidates.join(mod_jar.file_name().unwrap()))?;
+    match core::find_local_mod(&candidates, mc_version) {
+        Some(jar) => core::install_local_mod(game_dir, &jar)?,
+        None => println!("мод Phase Core не подходит версии {mc_version}"),
+    }
     presets::apply_preset(game_dir, FpsPreset::Balanced)?;
     presets::apply_launch_options(game_dir, settings::Language::Ru, false)?;
     // Без звука и без экрана первого запуска: нужен только признак главного меню.
@@ -103,10 +152,15 @@ async fn launch(paths: &Paths, game_dir: &Path, mod_jar: &Path) -> anyhow::Resul
 
     let mut classpath = prepared.classpath.clone();
     classpath.push(prepared.client_jar.clone());
+    let mut jvm_args = jvm::jvm_args(java_major, RAM_MB, settings::GcMode::G1, "");
+    jvm_args.push(prepared.logging_arg.clone());
+    jvm_args.push("-Dlog4j2.formatMsgNoLookups=true".into());
+    jvm_args.extend(launch::offline_api_args(mc_version));
     let ctx = LaunchContext {
         uuid: accounts::offline_uuid("PhaseProbe"),
         nick: "PhaseProbe".into(),
-        jvm_args: jvm::jvm_args(RAM_MB, settings::GcMode::G1, ""),
+        access_token: None,
+        jvm_args,
         resolution: Some((854, 480)),
         game_dir: game_dir.to_path_buf(),
         assets_root: paths.assets_dir(),
@@ -118,6 +172,34 @@ async fn launch(paths: &Paths, game_dir: &Path, mod_jar: &Path) -> anyhow::Resul
     };
     let args = launch::build_args(&prepared.version, &ctx, &mc::OsInfo::current());
     Ok(watch(launch::spawn(&java_bin, &args, game_dir)?))
+}
+
+/// Профиль версии `from` с модами Modrinth, своим jar и выключенным модом ядра → смена на `to`.
+async fn change_version(paths: &Paths, game_dir: &Path, mod_jar: &Path, from: &str, to: &str) -> anyhow::Result<()> {
+    let client = net::client()?;
+    core::sync(&client, game_dir, &paths.cache_dir(), from, FpsPreset::Balanced, &Silent).await?;
+    core::install_local_mod(game_dir, mod_jar)?;
+    let mods = ContentKind::Mod.dir(game_dir);
+    let mut index = ContentIndex::load(game_dir);
+    for slug in ["modmenu", "placeholder-api", "appleskin", "jade", "mouse-tweaks"] {
+        let list = content::fetch_versions(&client, slug, ContentKind::Mod, from).await?;
+        let (v, f) = content::pick_version(&list, ContentKind::Mod, from).ok_or_else(|| anyhow::anyhow!("{slug}: нет версии"))?;
+        content::download_file(&client, &mods, f, &|_, _| {}).await?;
+        index.items.insert(
+            content::index_key(ContentKind::Mod, &f.filename),
+            ContentRecord { project_id: Some(v.project_id.clone()), ..Default::default() },
+        );
+    }
+    let own = r#"{"id":"probe-own","version":"1","depends":{"minecraft":"~1.21.1 <1.21.2"}}"#;
+    std::fs::write(mods.join("probe-own.jar"), fabric_meta::test_jar(own))?;
+    let (lithium, _) = index.find(ContentKind::Mod, Some("lithium"), None).ok_or_else(|| anyhow::anyhow!("нет lithium"))?;
+    core::set_file_state(&mods, &lithium, false)?;
+    index.save(game_dir)?;
+
+    let ready = version_change::prepare(&client, game_dir, to, &|n, total| println!("скачано {n}/{total}")).await?;
+    let ((), updated, disabled) = version_change::apply(game_dir, ready, || Ok(()))?;
+    println!("смена {from} → {to}: обновлено {updated}, выключено {disabled:?}");
+    Ok(())
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -134,10 +216,22 @@ async fn probe_launch() {
     }
     let game_dir = paths.game_dir("default").unwrap();
     std::fs::create_dir_all(&game_dir).unwrap();
-    let (ready, lines) = launch(&paths, &game_dir, &mod_jar).await.unwrap();
+    let mc_version = std::env::var("PHASE_PROBE_MC").unwrap_or_else(|_| mc::DEFAULT_MC_VERSION.into());
+    // PHASE_PROBE_CHANGE — версия, на которую перевести профиль с модами перед запуском.
+    let mc_version = match std::env::var("PHASE_PROBE_CHANGE") {
+        Ok(to) => {
+            change_version(&paths, &game_dir, &mod_jar, &mc_version, &to).await.unwrap();
+            to
+        }
+        Err(_) => mc_version,
+    };
+    let (ready, lines) = launch(&paths, &game_dir, &mod_jar, &mc_version).await.unwrap();
+    if let Some(log) = std::env::var_os("PHASE_PROBE_LOG") {
+        std::fs::write(log, lines.join("\n")).unwrap();
+    }
     let shown: Vec<&String> = lines.iter().filter(|l| !l.contains("\tat ")).collect();
     for l in shown.iter().rev().take(40).rev() {
         println!("{l}");
     }
-    assert!(ready, "игра не дошла до главного меню");
+    assert!(ready, "игра не загрузилась или упала");
 }

@@ -16,7 +16,7 @@ import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Icons;
 import dev.phasecore.ui.render.Icons.Icon;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import org.lwjgl.glfw.GLFW;
 
 import java.io.IOException;
@@ -424,7 +424,7 @@ final class ConfigsPopover implements PhaseScreen.Popover {
         ConfigLibrary lib = lib();
         String name = lib.active().map(ConfigsPopover::title).orElseGet(() -> Txt.tr("phase-core.pult.config.own"));
         try {
-            MinecraftClient.getInstance().keyboard.setClipboard(lib.exportCode(name));
+            Minecraft.getInstance().keyboardHandler.setClipboard(lib.exportCode(name));
             host.toast(Txt.tr("phase-core.configs.copied", name));
             error = null;
         } catch (ShareCode.Invalid e) {
@@ -433,7 +433,7 @@ final class ConfigsPopover implements PhaseScreen.Popover {
     }
 
     private void paste() {
-        String code = MinecraftClient.getInstance().keyboard.getClipboard();
+        String code = Minecraft.getInstance().keyboardHandler.getClipboard();
         try {
             NamedConfig saved = lib().importCode(code);
             load(saved);
@@ -466,7 +466,7 @@ final class ConfigsPopover implements PhaseScreen.Popover {
                     : text.substring(0, text.offsetByCodePoints(text.length(), -1));
             case GLFW.GLFW_KEY_V -> {
                 if (ctrl) {
-                    String clip = MinecraftClient.getInstance().keyboard.getClipboard();
+                    String clip = Minecraft.getInstance().keyboardHandler.getClipboard();
                     for (int i = 0; clip != null && i < clip.length(); i++) {
                         type(clip.charAt(i));
                     }

@@ -10,8 +10,8 @@ import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Icons;
 import dev.phasecore.ui.render.Icons.Icon;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.resource.language.LanguageDefinition;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.language.LanguageInfo;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,7 +35,7 @@ final class LanguageList implements Form.Block {
     private List<Lang> list() {
         List<Lang> out = new ArrayList<>();
         List<Lang> rest = new ArrayList<>();
-        for (Map.Entry<String, LanguageDefinition> e : MinecraftClient.getInstance().getLanguageManager().getAllLanguages().entrySet()) {
+        for (Map.Entry<String, LanguageInfo> e : Minecraft.getInstance().getLanguageManager().getLanguages().entrySet()) {
             Lang l = new Lang(e.getKey(), e.getValue().name(), e.getValue().region());
             if (l.code.equals("ru_ru") || l.code.equals("en_us")) {
                 out.add(l);
@@ -76,8 +76,8 @@ final class LanguageList implements Form.Block {
         }
         float h = height(g, w) - Form.SECTION_GAP;
         g.panel(x, y, w, h, Form.CARD_R, Colors.withAlpha(Colors.SURFACE_2, 0.85f), Colors.LINE);
-        MinecraftClient mc = MinecraftClient.getInstance();
-        String current = mc.options.language;
+        Minecraft mc = Minecraft.getInstance();
+        String current = mc.options.languageCode;
         int cols = columns(w);
         float colW = (w - 20f - (cols - 1) * 12f) / cols;
         int perCol = (list.size() + cols - 1) / cols;
@@ -109,7 +109,7 @@ final class LanguageList implements Form.Block {
     }
 
     /** Any language; RU and EN reach launcher-sync.json through LanguageSync.tick, like the vanilla screen. */
-    private static void choose(MinecraftClient mc, String code) {
+    private static void choose(Minecraft mc, String code) {
         LanguageSync.chooseGame(mc, code);
     }
 }

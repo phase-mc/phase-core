@@ -56,6 +56,8 @@ pub struct ContinueItem {
     pub day: Option<i64>,
     pub version: Option<String>,
     pub address: Option<String>,
+    /// Можно войти сразу; `false` — версия профиля этого не умеет, будет обычный запуск.
+    pub quick_play: bool,
 }
 
 pub fn png_data_url(png: &[u8]) -> String {
@@ -247,6 +249,7 @@ pub fn make_continue(worlds: Vec<WorldInfo>, servers: Vec<ServerInfo>) -> Vec<Co
             day: Some(w.day),
             version: w.version,
             address: None,
+            quick_play: true,
         })
         .collect();
     items.extend(servers.into_iter().filter(|s| s.quick_play).map(|s| ContinueItem {
@@ -261,6 +264,7 @@ pub fn make_continue(worlds: Vec<WorldInfo>, servers: Vec<ServerInfo>) -> Vec<Co
         day: None,
         version: None,
         address: Some(s.address),
+        quick_play: true,
     }));
     // Со временем — по убыванию; без времени (серверы) — после, в исходном порядке.
     items.sort_by(|a, b| match (a.last_played_at, b.last_played_at) {

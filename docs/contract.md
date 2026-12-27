@@ -47,7 +47,7 @@
   "profileId": "default",
   "profileName": "Основной",
   "fpsPreset": "balanced",
-  "launcherVersion": "0.5.2",
+  "launcherVersion": "0.6.0",
   "accent": "sun",
   "theme": "dark"
 }
@@ -133,9 +133,11 @@ interface ApiError { code: ErrorCode; message: string }
 type ErrorCode =
   | "invalid_nick" | "nick_not_found" | "network" | "io" | "invalid_image"
   | "invalid_input" | "not_found" | "busy" | "last_profile" | "game_running"
-  | "java" | "launch" | "unknown";
+  | "java" | "launch" | "unknown"
+  | "auth_cancelled" | "auth_expired" | "auth_failed" | "auth_no_game" | "auth_no_xbox" | "auth_age" | "auth_region"  // вход Microsoft
+  | "update_rejected";  // обновление лаунчера не подписано нашим ключом
 
-interface Account { nick: string; uuid: string; addedAt: number }   // uuid — оффлайн UUID v3 с дефисами; addedAt — unix ms
+interface Account { nick: string; uuid: string; addedAt: number; kind: "offline" | "microsoft" }   // uuid с дефисами: оффлайн UUID v3 или UUID лицензии; addedAt — unix ms; kind по умолчанию "offline"
 interface WindowSettings { width: number; height: number; fullscreen: boolean }
 interface Settings {
   language: Language;                 // по умолчанию "ru"
@@ -146,14 +148,15 @@ interface Settings {
   extraJvmArgs: string;               // по умолчанию ""
   window: WindowSettings;             // по умолчанию 1280×720, false
   minimizeOnLaunch: boolean;          // по умолчанию true
+  backupWorlds: boolean;              // по умолчанию true; копировать миры перед обновлением модов
   ramReviewed: boolean;               // ramMb уже приведена к безопасному значению или выбрана вручную
 }
 type SettingsPatch = Partial<Pick<Settings,
-  "language" | "ramMb" | "gc" | "extraJvmArgs" | "window" | "minimizeOnLaunch">>;
+  "language" | "ramMb" | "gc" | "extraJvmArgs" | "window" | "minimizeOnLaunch" | "backupWorlds">>;
 
 interface Profile {
   id: string; name: string;
-  mcVersion: string;                  // "1.21.1"
+  mcVersion: string;                  // релиз Minecraft из list_game_versions, по умолчанию "1.21.1"; меняет profile_set_version
   loader: "fabric";
   loaderVersion: string | null;       // фактическая версия Fabric Loader после установки
   fpsPreset: FpsPreset;               // по умолчанию "balanced"
@@ -179,7 +182,11 @@ interface ProfileOverview {
   ramMb: number;                      // эффективная: profile.ramMb ?? settings.ramMb, шаг 512 в [2048, maxRamMb]
   sizeBytes: number;
   core: CoreModStatus[];
+  phaseMod: boolean;                  // под версию профиля есть мод Phase Core
+  quickPlay: boolean;                 // версия умеет прямой вход в мир и на сервер (1.20+)
 }
+interface GameVersion { id: string; releaseTime: string; recommended: boolean; phaseMod: boolean }
+interface PlayResult { quickPlay: boolean }
 
 interface InstalledItem {
   fileName: string;                   // имя на диске (с .disabled, если выключен)
@@ -225,7 +232,11 @@ interface GameState { phase: GamePhase; profileId: string | null; pid: number | 
 interface WorldInfo { folder: string; name: string; lastPlayed: number; gameMode: 0 | 1 | 2 | 3; hardcore: boolean; day: number; version: string | null; icon: string | null }
 interface ServerInfo { name: string; address: string; icon: string | null; lastJoinedAt: number | null; quickPlay: boolean }
 interface ContinueItem { kind: "world" | "server"; target: string; name: string; icon: string | null; cover: string | null; lastPlayedAt: number | null;
-  gameMode: number | null; hardcore: boolean | null; day: number | null; version: string | null; address: string | null }
+  gameMode: number | null; hardcore: boolean | null; day: number | null; version: string | null; address: string | null;
+  quickPlay?: boolean;                // false — версия профиля не умеет прямой вход, будет обычный запуск
+}
+interface WorldBackup { world: string; id: string; createdAt: number; kind: "manual" | "auto" | "restore"; sizeBytes: number }  // world — папка в saves/, самого мира может уже не быть
+interface BackupProgress { profileId: string; world: string; current: number; total: number }  // событие backup://progress, байты
 interface QuickPlay { kind: "world" | "server"; target: string }
 interface ScreenshotInfo { profileId: string; file: string; takenAt: number; width: number; height: number; sizeBytes: number }
 interface CrashInfo { profileId: string; reportFile: string | null; reportPath: string | null; createdAt: number; description: string | null;
@@ -249,10 +260,16 @@ interface LanStatus {
   companion: CompanionStatus;
   checkedAt: number;
 }
-interface CompanionStatus { available: boolean; version: string | null; fileName: string | null; error: string | null }  // есть ли сборка для fabric 1.21.1
+interface CompanionStatus { available: boolean; version: string | null; fileName: string | null; error: string | null }  // есть ли сборка для fabric и версии активного профиля
 
+interface CulpritSearch { step: number; stepsLeft: number; on: string[]; off: string[]; found: string[] | null; unread: string[] }  // on/off — имена подозреваемых, включённых и выключенных сейчас; found — ответ; unread — файлы без читаемого fabric.mod.json, в поиске не участвуют
+interface VersionChangeItem { file: string; name: string; iconUrl: string | null; result: "keep" | "update" | "disable"; newVersion: string | null }
+interface VersionChange { mods: VersionChangeItem[] }
+interface VersionChangeResult { profiles: ProfilesState; updated: number; disabled: string[] }
+interface PackExportResult { linked: number; inside: string[]; skipped: string[] }  // ссылок на Modrinth; файлы внутри архива; файлы, которые не попали
+interface LauncherUpdate { version: string; canInstall: boolean }  // canInstall: false — выпуск без подписи или сборка без ключа, открываем страницу выпуска
 interface CacheInfo { bytes: number }
-interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLibrary; capes: CapeLibrary; system: SystemInfo; game: GameState }
+interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLibrary; capes: CapeLibrary; system: SystemInfo; game: GameState; microsoftLogin: boolean }  // microsoftLogin — есть ли в сборке вход Microsoft
 ```
 
 ## 4. Команды Tauri
@@ -261,13 +278,26 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 | Команда | Аргументы | Ответ | Заметки |
 |---|---|---|---|
 | `app_bootstrap` | — | `Bootstrap` | первый рендер; при первом запуске создаёт профиль `default` («Основной» / «Main» по языку настроек) и библиотеку скинов со встроенным `phase-default` (активен). Профиль `default` со старым именем ровно «Phase Core» переименовывается так же |
+| `launcher_update_check` | — | `LauncherUpdate \| null` | новый выпуск лаунчера по `latest.json` последнего релиза; старше или той же версии — `null` |
+| `launcher_update_install` | `version` | — | скачивает установщик, сверяет SHA-256 и подпись, запускает его и закрывает лаунчер; `game_running` при идущей игре, `busy` при копировании мира, `update_rejected` при неверной подписи; событие `launcher-update://progress` |
+| `launcher_update_page` | `version` | — | открывает страницу выпуска в браузере |
 | `settings_update` | `patch: SettingsPatch` | `Settings` | `ramMb`: округление к шагу 512 в `[2048, maxRamMb]`; `window`: 640..7680 × 480..4320; `extraJvmArgs`: ≤ 1000 символов, без переводов строк, без `-Xmx`/`-Xms`, иначе `invalid_input` |
 | `account_add` | `nick` | `Settings` | `invalid_nick`; дубликат без учёта регистра — `invalid_input`; первый аккаунт становится активным |
-| `account_remove` | `nick` | `Settings` | при удалении активного активным становится первый оставшийся или `null` |
+| `account_remove` | `nick` | `Settings` | при удалении активного активным становится первый оставшийся или `null`; у лицензии удаляется и токен |
+| `account_ms_login` | — | `Settings` | вход Microsoft, см. раздел 5; ждёт до 5 минут; новый вызов отменяет прежний; лицензия становится активной и заменяет запись с тем же ником |
+| `account_ms_cancel` | — | `void` | ждущий вход отвечает `auth_cancelled` |
 | `account_set_active` | `nick` | `Settings` | `not_found` |
 | `profiles_list` | — | `ProfilesState` | |
-| `profile_create` | `name, base?: ProfileBase` | `ProfilesState` | имя 1..32 символа после trim; `base` по умолчанию `phase`; новый профиль становится активным |
-| `profile_import_mrpack` | `path, name?: string \| null` | `PackImportResult` | `.mrpack` Modrinth для 1.21.1 + Fabric, см. раздел 5; новый профиль активный, `core: false`; события `pack://progress` |
+| `list_game_versions` | — | `GameVersion[]` | релизы Mojang от 1.16.5, под которые есть стабильный Fabric, новые сверху; кэш `<appData>/game-versions.json` на час; если списка нет ни в сети, ни в кэше, создание профиля на другой версии отвечает `network` |
+| `profile_create` | `name, base?: ProfileBase, mcVersion?: string` | `ProfilesState` | имя 1..32 символа после trim; `base` по умолчанию `phase`, `mcVersion` — `1.21.1`; новый профиль становится активным |
+| `culprit_state` | `profileId` | `CulpritSearch \| null` | идёт ли поиск виновного мода |
+| `culprit_start` | `profileId` | `CulpritSearch` | меньше двух включённых модов — `invalid_input`; поиск уже идёт — `busy` |
+| `culprit_answer` | `profileId, broken: boolean` | `CulpritSearch` | осталась ли проблема с тем, что включено сейчас |
+| `culprit_finish` | `profileId, keepOff: boolean` | — | возвращает моды; `keepOff` оставляет найденный выключенным |
+| `profile_version_check` | `id, mcVersion` | `VersionChange` | что станет с включёнными модами игрока на другой версии; ничего не меняет |
+| `profile_set_version` | `id, mcVersion` | `VersionChangeResult` | копии миров (если включены), загрузка всех новых файлов, замена, выключение неготовых; при сбое всё возвращается; та же версия — `invalid_input`; событие `version://progress` |
+| `profile_export_mrpack` | `profileId, path, name, version, configs: boolean` | `PackExportResult` | сохраняет `.mrpack`: включённые моды, ресурспаки и шейдеры, которые есть на Modrinth, — ссылками с хэшами, остальные — внутри архива; `configs` добавляет папку `config` (из `config/phase-core` — только `config.json` и `configs/*.json`); миры, список серверов, `options.txt` и выключенные файлы не попадают |
+| `profile_import_mrpack` | `path, name?: string \| null` | `PackImportResult` | `.mrpack` Modrinth на Fabric, версия берётся из архива, см. раздел 5; новый профиль активный, `core: false`; события `pack://progress` |
 | `profile_rename` | `id, name` | `ProfilesState` | |
 | `profile_duplicate` | `id, name` | `ProfilesState` | копирует `config/`, `mods/`, `resourcepacks/`, `shaderpacks/`, `options.txt`, `.phase/` |
 | `profile_delete` | `id` | `ProfilesState` | `last_profile`; `game_running`, если он запущен; папку удаляет только внутри `<appData>` |
@@ -282,9 +312,9 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 | `content_list` | `profileId, kind` | `InstalledItem[]` | сортировка: ядро, потом по имени |
 | `content_set_enabled` | `profileId, kind, fileName, enabled` | `InstalledItem[]` | суффикс `.disabled`; имя файла проверяется: без `/ \ ..` |
 | `content_delete` | `profileId, kind, fileName` | `InstalledItem[]` | удаляет файл или папку пака из профиля |
-| `catalog_search` | `query: CatalogQuery, profileId` | `CatalogPage` | Modrinth `/v2/search`, фасеты из раздела 5; плохая `category` — `invalid_input` |
-| `catalog_install` | `profileId, projectId, kind` | `InstalledItem[]` | версия под 1.21.1 (release → beta → alpha), обязательные зависимости модов, проверка хэша, события `content://progress` |
-| `catalog_install_modpack` | `projectId, name?: string \| null` | `PackImportResult` | последняя версия под 1.21.1 + fabric, primary `.mrpack` только с `https://cdn.modrinth.com/`, проверка хэша, затем импорт как `profile_import_mrpack`; `pack.projectId = projectId`, `pack.version` — номер версии; `not_found`, если подходящей версии нет |
+| `catalog_search` | `query: CatalogQuery, profileId, mcVersion?: string` | `CatalogPage` | Modrinth `/v2/search`, фасеты из раздела 5; плохая `category` — `invalid_input` |
+| `catalog_install` | `profileId, projectId, kind` | `InstalledItem[]` | версия под Minecraft профиля (release → beta → alpha), обязательные зависимости модов, проверка хэша, события `content://progress` |
+| `catalog_install_modpack` | `projectId, name?: string \| null, mcVersion?: string` | `PackImportResult` | последняя версия под `mcVersion` (по умолчанию — версия активного профиля) + fabric, primary `.mrpack` только с `https://cdn.modrinth.com/`, проверка хэша, затем импорт как `profile_import_mrpack`; `pack.projectId = projectId`, `pack.version` — номер версии; `not_found`, если подходящей версии нет |
 | `core_status` | `profileId` | `CoreModStatus[]` | без сети |
 | `skins_list` | — | `SkinLibrary` | |
 | `skin_add_nick` | `nick` | `SkinLibrary` | Mojang API + кэш; `invalid_nick`, `nick_not_found`, `network`; новый скин становится активным |
@@ -302,15 +332,19 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 | `cape_texture` | `id` | `string` | data URL |
 | `system_info` | — | `SystemInfo` | |
 | `cache_info` / `cache_clear` | — | `CacheInfo` | чистит только `<appData>/cache` и кэш поиска |
-| `game_play` | `profileId, quick?: QuickPlay` | — | `busy`, если уже `preparing`/`running`; весь конвейер раздела 5; возвращается после старта процесса. `quick` — сразу в мир (`--quickPlaySingleplayer <папка>`, папка должна быть в `saves`, иначе `not_found`) или на сервер (`--quickPlayMultiplayer <host[:port]>`, только `[A-Za-z0-9.-]`, порт 1–65535, ≤ 255 символов, иначе `invalid_input`); вход на сервер пишется в `.phase/play.json` |
+| `game_play` | `profileId, quick?: QuickPlay` | `PlayResult` | `busy`, если уже `preparing`/`running`; весь конвейер раздела 5; возвращается после старта процесса. `quick` — сразу в мир (`--quickPlaySingleplayer <папка>`, папка должна быть в `saves`, иначе `not_found`) или на сервер (`--quickPlayMultiplayer <host[:port]>`, только `[A-Za-z0-9.-]`, порт 1–65535, ≤ 255 символов, иначе `invalid_input`); вход на сервер пишется в `.phase/play.json`. Версии до 1.20 прямого входа не умеют: игра открывается в главном меню, ответ `quickPlay: false` |
 | `profile_worlds` | `profileId` | `WorldInfo[]` | `saves/*/level.dat` (gzip NBT), по `lastPlayed` убыв.; битые миры пропускаются |
+| `world_backups` | `profileId` | `WorldBackup[]` | копии всех миров профиля, новые сверху; без сети |
+| `world_backup_create` | `profileId, world` | `WorldBackup[]` | ручная копия; `game_running`, если профиль или сам мир (`session.lock`) открыт; `busy`, если уже идёт копирование; события `backup://progress` |
+| `world_backup_restore` | `profileId, world, id` | `WorldBackup[]` | откат, см. раздел 5; текущее состояние остаётся копией `restore` |
+| `world_backup_delete` | `profileId, world, id` | `WorldBackup[]` | удаляет только файл копии |
 | `profile_servers` | `profileId` | `ServerInfo[]` | `servers.dat` (NBT), порядок файла; `quickPlay: false` — адрес не годится для быстрого входа |
 | `continue_list` | `profileId` | `ContinueItem[]` | ≤ 20, миры и серверы по времени, серверы без времени — после |
 | `profile_screenshots` | `profileId, limit` | `ScreenshotInfo[]` | новые первыми, `limit` 1..200 |
 | `backdrop_screenshots` | `limit` | `ScreenshotInfo[]` | по всем профилям |
 | `screenshot_image` | `profileId, file, maxWidth?` | `string` | `data:image/jpeg;base64,…`, ширина по умолчанию 1600 (160..3840, без увеличения), кэш в `<appData>/cache/screenshots/` |
 | `profile_crash` | `profileId` | `CrashInfo \| null` | последний `crash-reports/*.txt` новее последнего удачного запуска или `Incompatible mods found!` из `logs/latest.log`; подозреваемый отключается `content_set_enabled` с `fileName = suspect.file` (обратимо) |
-| `content_updates` | `profileId` | `UpdateItem[]` | Modrinth `POST /v2/version_files/update` по sha1 (fabric, 1.21.1), таймаут 30 с, `network`. Моды ядра (`core: true`) в список не попадают: их обновляет sync ядра при запуске |
+| `content_updates` | `profileId` | `UpdateItem[]` | Modrinth `POST /v2/version_files/update` по sha1 (fabric, версия профиля), таймаут 30 с, `network`. Моды ядра (`core: true`) в список не попадают: их обновляет sync ядра при запуске |
 | `content_update` | `profileId, file` | `InstalledItem[]` | скачивание с проверкой sha512/sha1, атомарная замена; новая версия включённого мода сверяется с `depends`/`breaks` в `fabric.mod.json` включённых модов папки, при конфликте файл не меняется и приходит `invalid_input` с причиной; `game_running`, `not_found`, `invalid_input`, `network` |
 | `profile_configs` | `profileId` | `ConfigInfo[]` | файлы `<gameDir>/config/phase-core/configs/*.json` по разделу 1, по `updatedAt` (новые сверху); битые пропускаются |
 | `config_import_code` | `profileId, code` | `ConfigInfo[]` | декодирует `PHASE1:` (раздел 1), проверяет размер, форму и `kind`, выводит id из `name` (кириллица транслитерируется; `phase` и `phase-…` получают префикс `my-`), пишет файл атомарно; `invalid_input` с текстом `<причина>: …`, причины: `empty`, `prefix`, `too_long`, `corrupt`, `too_big`, `not_config`, `bad_name`, `limit` |
@@ -342,16 +376,22 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 | `pack://progress` | `{ stage: "read" \| "download" \| "overrides" \| "done", current, total, detail: string \| null }`: `read` 0/1 → 1/1 (detail — имя модпака), `download` — файлы (detail — путь), `overrides` — записи архива, `done` 1/1 |
 | `wardrobe://changed` | `{ skins: SkinLibrary, capes: CapeLibrary }` — выбор из игрового гардероба, после выхода из игры |
 | `friends://changed` | `FriendList` — список друзей из игры, после выхода из игры (v0.4) |
+| `backup://progress` | `BackupProgress` — копия или откат мира |
+| `version://progress` | `{ profileId, current, total }` — загрузка модов под другую версию |
+| `launcher-update://progress` | `number` — проценты загрузки нового лаунчера |
 
 ## 5. Поведение бэкенда
-- **Ядро оптимизации** (Modrinth, fabric + 1.21.1, для всех пресетов): `fabric-api`, `sodium`, `sodium-extra`, `reeses-sodium-options`, `lithium`, `immediatelyfast`, `ferrite-core`, `entityculling`, `moreculling`, `modernfix`, `dynamic-fps`, `fastquit`. Пресет `shaders` добавляет `iris`, в остальных `iris` выключается (`.disabled`), но не удаляется.
+- **Вход Microsoft (по желанию)**: рядом с оффлайн-никами, они работают как раньше. Идентификатор приложения — переменная `PHASE_MS_CLIENT_ID` при сборке; без неё `microsoftLogin: false` и кнопки нет. Лаунчер открывает страницу Microsoft в браузере игрока (OAuth с PKCE и `state`), ответ принимает на `http://localhost:<порт>`, пароль не видит. Дальше Xbox Live → XSTS → Minecraft. Токен обновления хранится только в диспетчере учётных данных Windows (`Phase Core/microsoft/<uuid>/<часть>`), токен игры — только в памяти; в `settings.json`, журналы и тексты ошибок токены не попадают. При запуске токен обновляется; если это не удалось, игра стартует без него с предупреждением: одиночная игра работает, серверы с проверкой лицензии не пустят.
+- **Слабая сеть**: файл с известным хэшем качается в `<имя>.part` и после обрыва, в том числе после перезапуска лаунчера, продолжается с того же байта; загрузка сдаётся после трёх попыток подряд без новых данных. Используется системный прокси Windows (HTTP, HTTPS, SOCKS). Короткий запрос при обрыве повторяется до трёх раз. Если адрес так и не ответил, короткие запросы к нему 15 секунд отвечают `network` сразу, а после двух разных адресов — к любому; успешный ответ и нажатие «Играть» сбрасывают это. Поэтому установленный профиль без сети запускается без долгого ожидания.
+- **Копии миров**: `<gameDir>/phase-backups/<папка мира>/<мс>-<вид>.zip`, всё содержимое мира, кроме `session.lock`; ссылки и junction не раскрываются. Перед `content_update` при `settings.backupWorlds` (по умолчанию включено) копируются миры, у которых `level.dat` новее последней копии; если копия не удалась, мод не обновляется. Автоматических и защитных копий хранится по три на мир, ручные сами не удаляются. Откат: копия распаковывается в `saves/.phase-restore-<мс>`, затем снимается копия текущего мира, папки меняются местами; ошибка на любом шаге оставляет мир прежним. Пока идёт копирование, `game_play` отвечает `busy`. Замок общий для всех открытых лаунчеров (`%TEMP%/phase-core-worlds.lock`). Откат, прерванный падением, доводится до конца при следующем старте. Копии удаляются вместе с профилем и не переносятся в его дубликат.
+- **Ядро оптимизации** (Modrinth, fabric + версия профиля, для всех пресетов; мод, у которого нет версии под неё, пропускается): `fabric-api`, `sodium`, `sodium-extra`, `reeses-sodium-options`, `lithium`, `immediatelyfast`, `ferrite-core`, `entityculling`, `moreculling`, `modernfix`, `dynamic-fps`, `fastquit`. Пресет `shaders` добавляет `iris`, в остальных `iris` выключается (`.disabled`), но не удаляется.
 - **Семья Sodium** (`sodium`, `sodium-extra`, `reeses-sodium-options`, `iris` в пресете `shaders`) ставится только совместимой связкой: дополнения требуют конкретную версию Sodium в своём `fabric.mod.json`, и Modrinth этого не показывает. Лаунчер берёт до 6 последних версий каждого мода семьи (тот же порядок, что у остальных: release → beta → alpha, свежее выше), читает `fabric.mod.json` (кэш `cache/modmeta/<versionId>.json`; иначе локальная копия с тем же хэшем; иначе jar скачивается с проверкой хэша и потом не качается второй раз) и выбирает самый свежий Sodium, под который нашлась версия каждого дополнения (у каждого — самая свежая совместимая, с учётом `depends` и `breaks` в обе стороны). Если полной связки нет, берётся Sodium с наибольшим числом подходящих дополнений, остальные — как недоступные. Предикаты версий — как у Fabric Loader: массив — «или», пробел — «и», `*`, `=`, `>=`, `<=`, `>`, `<`, `~`, `^`, `1.2.x`, метаданные сборки (`+…`) не учитываются.
 - **Проверка на диске.** После sync включённые моды семьи сверяются с включённым Sodium и между собой; несовместимые переименовываются в `.disabled` с предупреждением и попадают в `coreDisabled`, так что следующий sync включит и проверит их заново. Без включённого Sodium выключаются все дополнения.
 - **Устойчивость.** Если мод временно недоступен, сохраняется уже установленная версия. Если её нет, статус — `unavailable`, запуск продолжается с предупреждением. Ошибка фатальна только для `fabric-api` без локальной копии. Моды, зависящие от недоступного `sodium`, пропускаются.
 - **Профиль без ядра** (`core: false`): sync ядра и пресет (`options.txt`/sodium) пропускаются; управляемые моды ядра, кроме `fabric-api`, переименовываются в `.disabled`, их список хранится в `.phase/content.json` (`coreDisabled`). `fabric-api` докачивается, если его нет (от него зависит мод Phase Core). При `core: true` следующий sync возвращает отключённое ядром; выключенное вручную остаётся выключенным. Язык и полный экран в `options.txt` пишутся всегда.
 - **Fabric Loader модпака.** Если `pack != null` и `loaderVersion` задан, ставится ровно эта версия (проверка допустимых символов; без сети — кэш этой версии).
 - **Импорт `.mrpack`:**
-  - `modrinth.index.json`: `formatVersion == 1`, `game == "minecraft"`, `dependencies.minecraft == "1.21.1"`, есть `fabric-loader`; forge/neoforge/quilt-loader — `invalid_input`;
+  - `modrinth.index.json`: `formatVersion == 1`, `game == "minecraft"`, `dependencies.minecraft` — версия из `list_game_versions`, есть `fabric-loader`; forge/neoforge/quilt-loader — `invalid_input`;
   - лимиты: файл ≤ 512 МБ, записей ≤ 20000, распаковано ≤ 2 ГБ, индекс ≤ 8 МБ; `files[]` ≤ 3000, файл ≤ 512 МБ, всего ≤ 4 ГБ; 5 параллельных загрузок;
   - путь в `files[]` — только относительный из обычных компонентов (без `..`, корня, диска, `:`; обратная косая черта — тоже разделитель); `env.client == "unsupported"` — пропуск;
   - скачивание только с `https://cdn.modrinth.com/` (без логина и порта), иначе путь попадает в `skipped`; проверка sha512, без него — sha1;
@@ -362,7 +402,7 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 - Свой мод `phase-core*.jar` подхватывается так: в debug-сборке из `../mod/build/libs/` (кроме `-sources` и `-dev`), иначе рядом с бинарником.
 - **Phase Companion** (если `profile.companion`):
   - манифест `https://github.com/phase-mc/phase-companion/releases/latest/download/companion.json`, `schema: 1`, формат как в Phase LAN: `{"schema":1,"mods":[{"loader":"fabric","mc":["1.21.1"],"version":"…","file":"….jar","url":"…","size":N,"blake3":"…"}]}` (бэкенд также принимает `entries` и строку в `mc`);
-  - запись выбирается по `loader: "fabric"` и `mc` со значением `"1.21.1"` (последняя подходящая);
+  - запись выбирается по `loader: "fabric"` и `mc` с версией активного профиля (последняя подходящая);
   - файл берётся только с префиксов `https://github.com/phase-mc/phase-companion/releases/`, `https://objects.githubusercontent.com/`, `https://release-assets.githubusercontent.com/`;
   - проверяются размер ≤ 4 МБ, `size` и BLAKE3;
   - кладётся в `mods/` как управляемый файл; если `companion = false`, файл убирается.
@@ -395,10 +435,10 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
   - «запущен» — есть процесс с точным именем `Phase.exe`, без учёта регистра;
   - на других ОС — `installed: false`.
 - **Поиск на Modrinth** (раздел «Моды», команда `catalog_search`) — фасеты поиска:
-  - `mod`: `[["project_type:mod"],["categories:fabric"],["versions:1.21.1"]]`;
-  - `resourcepack`: `[["project_type:resourcepack"],["versions:1.21.1"]]`;
-  - `shader`: `[["project_type:shader"],["versions:1.21.1"],["categories:iris","categories:optifine"]]`;
-  - `modpack`: `[["project_type:modpack"],["categories:fabric"],["versions:1.21.1"]]`;
+  - `mod`: `[["project_type:mod"],["categories:fabric"],["versions:<версия>"]]`;
+  - `resourcepack`: `[["project_type:resourcepack"],["versions:<версия>"]]`;
+  - `shader`: `[["project_type:shader"],["versions:<версия>"],["categories:iris","categories:optifine"]]`;
+  - `modpack`: `[["project_type:modpack"],["categories:fabric"],["versions:<версия>"]]`;
   - `category` добавляет фасет `["categories:<slug>"]`. Списки категорий по типам — `launcher/src/lib/catalog.ts`.
   - Загрузка версии:
     - `mod`: `loaders=["fabric"]`;
@@ -406,3 +446,25 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
     - `shader`: `["iris","optifine"]`.
   - User-Agent: `phase-core-launcher/<версия> (phase.yeskendir.com)`.
 - **Сеть.** Таймауты: подключение 15 с, чтение 30 с. Не больше 3 повторов. Бесконечных ожиданий нет.
+
+### Обновление лаунчера
+- Описание выпуска — `https://github.com/phase-mc/phase-core/releases/latest/download/latest.json`: `{"version":"0.6.0","file":"Phase.Core_0.6.0_x64-setup.exe","sha256":"…","signature":"…"}`. Его пишет `launcher/scripts/update-manifest.mjs` в сборке выпуска. Проверка — один раз при старте; без сети ничего не показывается, данных о пользователе запрос не несёт.
+- `signature` — подпись minisign с версией внутри: старый подписанный установщик под видом нового не проходит. Закрытый ключ — только в секрете репозитория `TAURI_SIGNING_PRIVATE_KEY`, открытый — в переменной `PHASE_UPDATE_PUBKEY` и попадает в сборку.
+- Нет ключа в сборке или подписи в выпуске — лаунчер ничего не ставит сам, только открывает страницу выпуска.
+
+### Поиск виновного мода
+- Состояние — `<gameDir>/.phase/culprit.json`; список включённых до поиска модов записан раньше, чем тронут первый файл, поэтому вернуть всё можно и после сбоя. Моды узнаются по id из `fabric.mod.json`.
+- На каждом шаге выключена примерно половина подозреваемых вместе с модами, которые без них не запустятся. Оправданные моды включены. Fabric API не подозревается и не выключается.
+- `a.jar` и `a.jar.disabled` рядом — `invalid_input` до первого изменения. Нечитаемый файл состояния — ошибка, а не «поиска нет». Пока идёт поиск, экспорт и смена версии отвечают `busy`; в копии профиля моды включены обратно.
+- Команды берут тот же замок, что запуск и копии миров; пока профиль в игре — `game_running`.
+
+### Смена версии профиля
+- Включённый мод игрока: есть сборка под новую версию — `update`; установленный файл подходит (по Modrinth или по `depends.minecraft`) — `keep`; иначе `disable`. Мод, чья библиотека выключается, тоже `disable`: без неё игра не запустится.
+- Сначала копии миров, у которых нет свежей, и все загрузки, потом замена. Журнал лежит в `<gameDir>/.phase/version-change-<время>/` и пишется раньше каждого шага: сбой возвращает прежние файлы и версию, оборванная смена отменяется при следующем запуске лаунчера. Прежние файлы обновлённых модов удаляются после успеха, моды без новой сборки только выключаются.
+- Ядро, свой мод и Companion прежней версии убираются, под новую их ставит запуск. До него они числятся отсутствующими. Выключенное игроком остаётся выключенным. Закреплённая версия загрузчика сбрасывается.
+- Новые обязательные зависимости обновлённых модов не докачиваются: их назовёт разбор краша.
+
+### Версии игры
+- Java берётся из описания версии Mojang, кроме 1.17.x: там нужна 16, а моды собраны под 17, поэтому ставится Java 17.
+- Файл игрока в `mods/`, который занял имя нашего мода (его нет в индексе, содержимое другое), лаунчер не перезаписывает и не удаляет, в том числе выключенный.
+- На 1.16.5 с оффлайн-ником игре задаются адреса-заглушки сервисов Mojang (`*.invalid`): иначе «Сетевая игра» недоступна. Когда вход Microsoft удался, они не ставятся.

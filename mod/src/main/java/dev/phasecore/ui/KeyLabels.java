@@ -1,7 +1,7 @@
 package dev.phasecore.ui;
 
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.Locale;
@@ -147,20 +147,20 @@ public final class KeyLabels {
         };
     }
 
-    public static String of(InputUtil.Key key) {
+    public static String of(InputConstants.Key key) {
         if (key == null) {
             return "";
         }
-        String latin = latinForTranslationKey(key.getTranslationKey());
-        return latin != null ? latin : sanitizeGlyphs(key.getLocalizedText().getString());
+        String latin = latinForTranslationKey(key.getName());
+        return latin != null ? latin : sanitizeGlyphs(key.getDisplayName().getString());
     }
 
-    public static String of(KeyBinding binding) {
+    public static String of(KeyMapping binding) {
         if (binding == null) {
             return "";
         }
-        String latin = latinForTranslationKey(binding.getBoundKeyTranslationKey());
-        return latin != null ? latin : sanitizeGlyphs(binding.getBoundKeyLocalizedText().getString());
+        String latin = latinForTranslationKey(binding.saveString());
+        return latin != null ? latin : sanitizeGlyphs(binding.getTranslatedKeyMessage().getString());
     }
 
     public static String fromTranslationKey(String translationKey) {
@@ -168,7 +168,7 @@ public final class KeyLabels {
         if (latin != null) {
             return latin;
         }
-        return of(InputUtil.fromTranslationKey(translationKey));
+        return of(InputConstants.getKey(translationKey));
     }
 
     public static String fromKeyCode(int keyCode) {
@@ -176,13 +176,13 @@ public final class KeyLabels {
         if (latin != null) {
             return latin;
         }
-        return of(InputUtil.Type.KEYSYM.createFromCode(keyCode));
+        return of(InputConstants.Type.KEYSYM.getOrCreate(keyCode));
     }
 
-    public static String keystroke(KeyBinding binding) {
+    public static String keystroke(KeyMapping binding) {
         if (binding == null || binding.isUnbound()) {
             return "—";
         }
-        return keystroke(binding.getBoundKeyTranslationKey(), binding.getBoundKeyLocalizedText().getString());
+        return keystroke(binding.saveString(), binding.getTranslatedKeyMessage().getString());
     }
 }

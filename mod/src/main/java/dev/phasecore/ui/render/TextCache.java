@@ -1,6 +1,6 @@
 package dev.phasecore.ui.render;
 
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 /**
  * Styled texts and their widths for strings drawn again and again (HUD, screens), so a repeated draw
@@ -13,7 +13,7 @@ final class TextCache {
         int font;
         /** Whether the Phase faces have every character. */
         boolean covered;
-        Text styled;
+        Component styled;
         /** Width in font pixels; negative until measured. */
         int width = -1;
         private int used;

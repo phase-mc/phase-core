@@ -1,10 +1,10 @@
 package dev.phasecore.skin;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import dev.phasecore.PhaseCoreClient;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.util.Identifier;
+import dev.phasecore.compat.GameCompat;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceLocation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,7 +24,7 @@ public final class TextureLoader {
     }
 
     /** Loads a texture that already passed {@link SkinPathPolicy}; checks the image size again. */
-    public static Optional<Identifier> load(Path file, SkinPathPolicy.Kind kind, String prefix) {
+    public static Optional<ResourceLocation> load(Path file, SkinPathPolicy.Kind kind, String prefix) {
         Optional<PngInfo> info = PngInfo.read(file);
         if (info.isEmpty() || !validSize(info.get().width, info.get().height, kind)) {
             return Optional.empty();
@@ -35,8 +35,8 @@ public final class TextureLoader {
                 image.close();
                 return Optional.empty();
             }
-            Identifier id = Identifier.of(PhaseCoreClient.MOD_ID, prefix + "_" + COUNTER.incrementAndGet());
-            MinecraftClient.getInstance().getTextureManager().registerTexture(id, new NativeImageBackedTexture(image));
+            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(PhaseCoreClient.MOD_ID, prefix + "_" + COUNTER.incrementAndGet());
+            Minecraft.getInstance().getTextureManager().register(id, GameCompat.texture("Phase Core " + prefix, image, false));
             return Optional.of(id);
         } catch (IOException | RuntimeException e) {
             LOGGER.warn("Phase Core: texture {} was not loaded: {}", file.getFileName(), e.getMessage());
@@ -48,9 +48,9 @@ public final class TextureLoader {
         return kind == SkinPathPolicy.Kind.SKIN ? PngInfo.validSkin(w, h) : PngInfo.validCape(w, h);
     }
 
-    public static void release(Identifier id) {
+    public static void release(ResourceLocation id) {
         if (id != null) {
-            MinecraftClient.getInstance().getTextureManager().destroyTexture(id);
+            Minecraft.getInstance().getTextureManager().release(id);
         }
     }
 }

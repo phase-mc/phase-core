@@ -1,5 +1,6 @@
 package dev.phasecore.ui;
 
+import dev.phasecore.compat.GuiPose;
 import dev.phasecore.module.impl.ContainerPreviewModule.Contents;
 import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.core.ThemeAccent;
@@ -7,11 +8,11 @@ import dev.phasecore.ui.render.FontTiers.Family;
 import dev.phasecore.ui.render.FontTiers.Weight;
 import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.tooltip.TooltipComponent;
-import net.minecraft.item.ItemStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 
@@ -20,7 +21,7 @@ import java.util.List;
  * through, and stack counts in mono, right and bottom aligned inside each cell (see {@link SlotCount}). A tooltip that
  * holds this grid gets a Regolith frame instead of the game's purple one; other tooltips keep theirs.
  */
-public record ContainerTooltip(Contents contents) implements TooltipComponent {
+public record ContainerTooltip(Contents contents) implements ClientTooltipComponent {
     private static final int COLUMNS = 9;
     /** Like a slot of the inventory: the item with one pixel around it. */
     private static final int CELL = 18;
@@ -36,9 +37,9 @@ public record ContainerTooltip(Contents contents) implements TooltipComponent {
     private static boolean framed;
 
     /** Called when the game starts a tooltip: its frame is ours only if it holds a preview. */
-    public static void begin(List<? extends TooltipComponent> components) {
+    public static void begin(List<? extends ClientTooltipComponent> components) {
         framed = false;
-        for (TooltipComponent c : components) {
+        for (ClientTooltipComponent c : components) {
             if (c instanceof ContainerTooltip) {
                 framed = true;
                 return;
@@ -55,13 +56,13 @@ public record ContainerTooltip(Contents contents) implements TooltipComponent {
      * Draws the frame of a tooltip that holds a preview, where the game would draw its own: a solid surface, a
      * hairline edge and light along the right side. Returns false for every other tooltip, which keeps the game's frame.
      */
-    public static boolean frame(DrawContext context, int x, int y, int width, int height, int z) {
+    public static boolean frame(GuiGraphics context, int x, int y, int width, int height, int z) {
         if (!framed) {
             return false;
         }
-        context.getMatrices().push();
-        context.getMatrices().translate(0f, 0f, z);
-        Gfx g = Gfx.begin(context, (float) MinecraftClient.getInstance().getWindow().getScaleFactor());
+        GuiPose.push(context);
+        GuiPose.raise(context, z);
+        Gfx g = Gfx.begin(context, (float) Minecraft.getInstance().getWindow().getGuiScale());
         float fx = x - FRAME_OUT;
         float fy = y - FRAME_OUT;
         float fw = width + FRAME_OUT * 2;
@@ -70,23 +71,31 @@ public record ContainerTooltip(Contents contents) implements TooltipComponent {
         g.stroke(fx, fy, fw, fh, FRAME_R, g.px(), Colors.LINE);
         g.rim(fx, fy, fw, fh, FRAME_R, ThemeAccent.current());
         g.flush();
-        context.getMatrices().pop();
+        GuiPose.pop(context);
         return true;
     }
 
     @Override
+    //? if >=1.21.11 {
+    /*public int getHeight(Font textRenderer) {
+    *///?} else {
     public int getHeight() {
+    //?}
         return contents.rows() * STEP - 1 + PAD * 2 + 2;
     }
 
     @Override
-    public int getWidth(TextRenderer textRenderer) {
+    public int getWidth(Font textRenderer) {
         return COLUMNS * STEP - 1 + PAD * 2;
     }
 
     @Override
-    public void drawItems(TextRenderer textRenderer, int x, int y, DrawContext context) {
-        Gfx g = Gfx.begin(context, (float) MinecraftClient.getInstance().getWindow().getScaleFactor());
+    //? if >=1.21.11 {
+    /*public void renderImage(Font textRenderer, int x, int y, int width, int height, GuiGraphics context) {
+    *///?} else {
+    public void renderImage(Font textRenderer, int x, int y, GuiGraphics context) {
+    //?}
+        Gfx g = Gfx.begin(context, (float) Minecraft.getInstance().getWindow().getGuiScale());
         int cells = contents.rows() * COLUMNS;
         float w = COLUMNS * STEP - 1 + PAD * 2;
         float h = contents.rows() * STEP - 1 + PAD * 2;
@@ -102,17 +111,17 @@ public record ContainerTooltip(Contents contents) implements TooltipComponent {
             if (!stack.isEmpty()) {
                 int ix = x + PAD + i % COLUMNS * STEP + 1;
                 int iy = y + PAD + i / COLUMNS * STEP + 1;
-                context.drawItem(stack, ix, iy, i);
+                context.renderItem(stack, ix, iy, i);
                 // durability and cooldown from the game; the count is ours
-                context.drawItemInSlot(textRenderer, stack, ix, iy, "");
+                context.renderItemDecorations(textRenderer, stack, ix, iy, "");
             }
         }
         counts(g, context, x, y, cells);
     }
 
-    private void counts(Gfx g, DrawContext context, int x, int y, int cells) {
-        context.getMatrices().push();
-        context.getMatrices().translate(0f, 0f, COUNT_Z);
+    private void counts(Gfx g, GuiGraphics context, int x, int y, int cells) {
+        GuiPose.push(context);
+        GuiPose.raise(context, COUNT_Z);
         Txt.beginHud(g.pxPerUnit());
         for (int i = 0; i < cells; i++) {
             String text = SlotCount.text(contents.slots().get(i).getCount());
@@ -130,6 +139,6 @@ public record ContainerTooltip(Contents contents) implements TooltipComponent {
         }
         g.flush();
         Txt.endHud();
-        context.getMatrices().pop();
+        GuiPose.pop(context);
     }
 }

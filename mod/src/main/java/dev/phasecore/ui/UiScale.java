@@ -1,8 +1,9 @@
 package dev.phasecore.ui;
 
+import com.mojang.blaze3d.platform.Window;
 import dev.phasecore.PhaseCoreClient;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.Window;
+import dev.phasecore.compat.GameCompat;
+import net.minecraft.client.Minecraft;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -48,12 +49,12 @@ public final class UiScale {
     }
 
     public static UiScale current() {
-        Window window = MinecraftClient.getInstance().getWindow();
-        int fbW = Math.max(1, window.getFramebufferWidth());
-        int fbH = Math.max(1, window.getFramebufferHeight());
+        Window window = Minecraft.getInstance().getWindow();
+        int fbW = Math.max(1, window.getWidth());
+        int fbH = Math.max(1, window.getHeight());
         float user = configuredScale();
-        float pixels = pixelsPerUnit(fbW, fbH, contentScale(window.getHandle()), user);
-        double gui = Math.max(1.0, window.getScaleFactor());
+        float pixels = pixelsPerUnit(fbW, fbH, contentScale(GameCompat.window(window)), user);
+        double gui = Math.max(1.0, window.getGuiScale());
         double[] px = physicalPixelTransform(fbW, fbH, gui);
         float toGuiX = (float) (pixels * px[0]);
         float toGuiY = (float) (pixels * px[1]);
@@ -62,10 +63,10 @@ public final class UiScale {
 
     /** True when the current window size, GUI scale and Phase UI scale preference still match this instance. */
     public boolean matchesCurrent() {
-        Window window = MinecraftClient.getInstance().getWindow();
-        return framebufferW == Math.max(1, window.getFramebufferWidth())
-                && framebufferH == Math.max(1, window.getFramebufferHeight())
-                && Double.compare(guiScale, Math.max(1.0, window.getScaleFactor())) == 0
+        Window window = Minecraft.getInstance().getWindow();
+        return framebufferW == Math.max(1, window.getWidth())
+                && framebufferH == Math.max(1, window.getHeight())
+                && Double.compare(guiScale, Math.max(1.0, window.getGuiScale())) == 0
                 && Float.compare(userScale, configuredScale()) == 0;
     }
 

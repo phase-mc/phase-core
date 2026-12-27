@@ -8,7 +8,7 @@ import dev.phasecore.ui.core.ThemeAccent;
 import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Icons;
 import dev.phasecore.ui.render.Icons.Icon;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.Mth;
 
 /**
  * The live view of the Combat modules on the model of the Pult: the target mark in its mode, a loop of the hit
@@ -33,7 +33,7 @@ final class CombatPreview {
             totem(g, cx, feet - ph * 0.55f, ph / 1.8f);
         } else if (m == Features.friends) {
             int c = Features.friends.color();
-            float bob = Motion.reduced() ? 0f : ph * 0.012f * MathHelper.sin(Motion.seconds() * 2f);
+            float bob = Motion.reduced() ? 0f : ph * 0.012f * Mth.sin(Motion.seconds() * 2f);
             // beside the head rather than over it: the stage is short above the doll
             g.crescent(cx + ph * 0.24f, feet - ph * 0.9f + bob, ph * 0.055f, 0.7f, (float) Math.PI, c);
         } else {
@@ -54,14 +54,14 @@ final class CombatPreview {
             case "crescent" -> {
                 float r = ph * 0.6f * k;
                 float cy = feet - ph * 0.53f;
-                float sway = (float) Math.toRadians(35f + 18f * MathHelper.sin(t * 1.3f));
+                float sway = (float) Math.toRadians(35f + 18f * Mth.sin(t * 1.3f));
                 g.crescent(cx, cy, r, 0.16f, (float) Math.PI - sway, Colors.withAlpha(c, 0.8f));
                 g.arc(cx, cy, r + g.px(), -sway - 1.1f, -sway + 1.1f, g.px() * 1.4f, edge(c));
             }
             case "mark" -> {
                 float s = ph * 0.065f * k;
                 float h = s * 1.4f;
-                float y = feet - ph * 1.1f - 0.42f * ph / 1.8f * (k - 1f) - ph * 0.012f * MathHelper.sin(t * 2.4f);
+                float y = feet - ph * 1.1f - 0.42f * ph / 1.8f * (k - 1f) - ph * 0.012f * Mth.sin(t * 2.4f);
                 float bend = cx - s * 0.28f;
                 diamondHalf(g, cx, y - h, cx - s, y, cx, y + h, bend, y, Colors.withAlpha(Colors.lerp(c, Colors.NIGHT, 0.55f), 0.6f));
                 diamondHalf(g, cx, y - h, bend, y, cx, y + h, cx + s, y, c);
@@ -69,7 +69,7 @@ final class CombatPreview {
                 g.line(cx + s, y, cx, y + h, g.px() * 1.4f, edge(c));
             }
             case "brackets" -> {
-                float grow = ph * 0.03f * k + (Motion.reduced() ? 0f : ph * 0.012f * MathHelper.sin(t * 2.2f));
+                float grow = ph * 0.03f * k + (Motion.reduced() ? 0f : ph * 0.012f * Mth.sin(t * 2.2f));
                 float x0 = cx - ph * 0.2f - grow;
                 float x1 = cx + ph * 0.2f + grow;
                 float y0 = feet - ph * 1.03f - grow;
@@ -88,10 +88,10 @@ final class CombatPreview {
             }
             default -> {
                 float rx = ph * 0.27f * k;
-                float light = t * 0.55f * MathHelper.TAU;
+                float light = t * 0.55f * Mth.TWO_PI;
                 g.orbit(cx, feet, rx, rx * 0.3f, 0f, g.px() * 2.4f, c, light);
-                float lx = cx + MathHelper.cos(light) * rx;
-                float ly = feet + MathHelper.sin(light) * rx * 0.3f;
+                float lx = cx + Mth.cos(light) * rx;
+                float ly = feet + Mth.sin(light) * rx * 0.3f;
                 g.circle(lx, ly, g.px() * 2.2f, edge(c));
             }
         }
@@ -111,7 +111,7 @@ final class CombatPreview {
 
     /** A pseudo-random number of a particle, 0..1, the same every loop. */
     private static float noise(int i, int salt) {
-        float v = MathHelper.sin(i * 12.9898f + salt * 78.233f) * 43758.547f;
+        float v = Mth.sin(i * 12.9898f + salt * 78.233f) * 43758.547f;
         return v - (float) Math.floor(v);
     }
 
@@ -131,9 +131,9 @@ final class CombatPreview {
             }
             float p = t / own;
             float u = -0.6f + 1.6f * noise(i, 2);
-            float a = MathHelper.TAU * noise(i, 3);
+            float a = Mth.TWO_PI * noise(i, 3);
             float speed = (1.1f + 1.5f * noise(i, 4)) * (shape.equals("bubbles") ? 0.45f : 1f);
-            float vx = MathHelper.sqrt(1f - u * u) * MathHelper.cos(a) * speed;
+            float vx = Mth.sqrt(1f - u * u) * Mth.cos(a) * speed;
             float vy = u * speed;
             float drag = shape.equals("sparks") ? 3.2f : 2.4f;
             float gravity = switch (shape) {
@@ -152,7 +152,7 @@ final class CombatPreview {
                 case "sparks" -> {
                     float sx = vx * (float) Math.exp(-drag * t);
                     float sy = -(vy * (float) Math.exp(-drag * t) - gravity * t);
-                    float len = MathHelper.sqrt(sx * sx + sy * sy) + 1e-4f;
+                    float len = Mth.sqrt(sx * sx + sy * sy) + 1e-4f;
                     float l = r * (1.4f + Math.min(2.2f, len * 0.6f));
                     g.line(x, y, x - sx / len * l, y - sy / len * l, Math.max(g.px(), r * 0.32f), col);
                 }
@@ -162,11 +162,11 @@ final class CombatPreview {
                     g.ring(x, y, rr, Math.max(g.px(), r * 0.2f * (1f - 0.8f * pop)), col);
                 }
                 case "stars" -> {
-                    float rr = r * (0.9f + 0.25f * MathHelper.sin(t * 14f + i));
+                    float rr = r * (0.9f + 0.25f * Mth.sin(t * 14f + i));
                     g.line(x, y - rr, x, y + rr, Math.max(g.px(), rr * 0.2f), col);
                     g.line(x - rr * 0.8f, y, x + rr * 0.8f, y, Math.max(g.px(), rr * 0.2f), col);
                 }
-                default -> g.crescent(x, y, r, 0.6f, MathHelper.TAU * noise(i, 6) + t * 3f, col);
+                default -> g.crescent(x, y, r, 0.6f, Mth.TWO_PI * noise(i, 6) + t * 3f, col);
             }
         }
     }
@@ -184,11 +184,11 @@ final class CombatPreview {
         float fade = Math.min(1f, p / 0.08f) * (p < 0.6f ? 1f : 1f - (p - 0.6f) / 0.4f);
         float travel = (1f - (float) Math.exp(-2.1f * t)) / 2.1f;
         for (int i = 0; i < 20; i++) {
-            float a = MathHelper.TAU * i / 20f;
+            float a = Mth.TWO_PI * i / 20f;
             float speed = 2.6f + (i % 3) * 0.35f;
             float up = 0.35f + (i % 4) * 0.12f;
-            float x = cx + MathHelper.cos(a) * speed * travel * unit;
-            float y = cy + MathHelper.sin(a) * speed * travel * unit * 0.32f - (up * travel - 0.7f * t * t) * unit;
+            float x = cx + Mth.cos(a) * speed * travel * unit;
+            float y = cy + Mth.sin(a) * speed * travel * unit * 0.32f - (up * travel - 0.7f * t * t) * unit;
             int col = Colors.withAlpha(i % 2 == 0 ? c : warm, fade);
             if (i % 5 == 0) {
                 float r = 0.085f * unit;

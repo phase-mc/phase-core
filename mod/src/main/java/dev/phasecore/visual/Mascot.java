@@ -1,7 +1,11 @@
 package dev.phasecore.visual;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.phasecore.Features;
 import dev.phasecore.combat.ShadowPass;
+import dev.phasecore.compat.GameCompat;
+import dev.phasecore.compat.WorldDraw;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.ModuleCategory;
 import dev.phasecore.module.ModuleIds;
@@ -13,17 +17,12 @@ import dev.phasecore.skin.LocalSkin;
 import dev.phasecore.skin.SkinSettings;
 import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.core.Motion;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
 /**
@@ -69,7 +68,7 @@ public final class Mascot extends Module {
     private final int[] colors = new int[(LAT + 1) * (LON + 1)];
     private boolean syncing;
     private boolean placed;
-    private World placedIn;
+    private Level placedIn;
     private double mx;
     private double my;
     private double mz;
@@ -81,7 +80,7 @@ public final class Mascot extends Module {
     }
 
     public static void register() {
-        WorldRenderEvents.AFTER_ENTITIES.register(context -> {
+        WorldDraw.afterEntities(context -> {
             if (Features.on(Features.mascot) && !ShadowPass.active()) {
                 Features.mascot.world(context);
             }
@@ -116,7 +115,7 @@ public final class Mascot extends Module {
     }
 
     /** Takes over a choice made in the launcher or written to skin.json while the game runs. */
-    public void tick(MinecraftClient client) {
+    public void tick(Minecraft client) {
         String stored = LocalSkin.get().mascot();
         if (!stored.equals(kind.get())) {
             syncing = true;
@@ -137,67 +136,66 @@ public final class Mascot extends Module {
         placed = false;
     }
 
-    private void world(WorldRenderContext context) {
+    private void world(WorldDraw.Frame context) {
         Look look = look(kind.get());
-        MinecraftClient client = MinecraftClient.getInstance();
-        ClientPlayerEntity p = client.player;
-        if (look == null || p == null || client.world == null || !(context.consumers() instanceof VertexConsumerProvider.Immediate consumers)
-                || context.matrixStack() == null) {
+        Minecraft client = Minecraft.getInstance();
+        LocalPlayer p = client.player;
+        if (look == null || p == null || client.level == null) {
             placed = false;
             return;
         }
         Camera camera = context.camera();
-        float delta = context.tickCounter().getTickDelta(false);
+        float delta = context.delta();
         // where it wants to be: by the right shoulder, a little behind, bobbing slowly
         float scale = p.getScale();
-        float body = MathHelper.lerpAngleDegrees(delta, p.prevBodyYaw, p.bodyYaw) * MathHelper.RADIANS_PER_DEGREE;
-        float head = MathHelper.lerpAngleDegrees(delta, p.prevHeadYaw, p.headYaw);
-        double fx = -MathHelper.sin(body);
-        double fz = MathHelper.cos(body);
+        float body = Mth.rotLerp(delta, p.yBodyRotO, p.yBodyRot) * Mth.DEG_TO_RAD;
+        float head = Mth.rotLerp(delta, p.yHeadRotO, p.yHeadRot);
+        double fx = -Mth.sin(body);
+        double fz = Mth.cos(body);
         double rx = -fz;
         double rz = fx;
-        float bob = Motion.reduced() ? 0f : 0.06f * MathHelper.sin(Motion.seconds() * 1.7f);
+        float bob = Motion.reduced() ? 0f : 0.06f * Mth.sin(Motion.seconds() * 1.7f);
         double side = 0.62 * scale;
-        double tx = MathHelper.lerp(delta, p.lastRenderX, p.getX()) + rx * side - fx * 0.14 * scale;
-        double ty = MathHelper.lerp(delta, p.lastRenderY, p.getY()) + (p.isInSneakingPose() ? 1.32 : 1.6) * scale + bob;
-        double tz = MathHelper.lerp(delta, p.lastRenderZ, p.getZ()) + rz * side - fz * 0.14 * scale;
+        double tx = Mth.lerp(delta, p.xOld, p.getX()) + rx * side - fx * 0.14 * scale;
+        double ty = Mth.lerp(delta, p.yOld, p.getY()) + (p.isCrouching() ? 1.32 : 1.6) * scale + bob;
+        double tz = Mth.lerp(delta, p.zOld, p.getZ()) + rz * side - fz * 0.14 * scale;
         float dt = Motion.frameSeconds();
         double dx = tx - mx;
         double dy = ty - my;
         double dz = tz - mz;
-        if (!placed || placedIn != client.world || dx * dx + dy * dy + dz * dz > 36.0) {
+        if (!placed || placedIn != client.level || dx * dx + dy * dy + dz * dz > 36.0) {
             mx = tx;
             my = ty;
             mz = tz;
             myaw = head;
             placed = true;
-            placedIn = client.world;
+            placedIn = client.level;
         } else {
             float k = 1f - (float) Math.exp(-dt * 6f);
             mx += dx * k;
             my += dy * k;
             mz += dz * k;
-            myaw += MathHelper.wrapDegrees(head - myaw) * (1f - (float) Math.exp(-dt * 4f));
+            myaw += Mth.wrapDegrees(head - myaw) * (1f - (float) Math.exp(-dt * 4f));
         }
-        if (p.isInvisible() || p.isSpectator() || !firstPerson.on() && !camera.isThirdPerson() && camera.getFocusedEntity() == p) {
+        if (p.isInvisible() || p.isSpectator() || !firstPerson.on() && !camera.isDetached() && GameCompat.entity(camera) == p) {
             return;
         }
-        Vec3d cam = camera.getPos();
-        MatrixStack m = context.matrixStack();
-        m.push();
+        Vec3 cam = GameCompat.position(camera);
+        PoseStack m = context.matrices();
+        m.pushPose();
         m.translate(mx - cam.x, my - cam.y, mz - cam.z);
-        float yaw = -myaw * MathHelper.RADIANS_PER_DEGREE;
-        m.multiply(turn.rotationY(yaw));
-        VertexConsumer v = consumers.getBuffer(WorldLayers.SOLID);
-        body(v, m.peek(), RADIUS * size.value() * scale, yaw, look);
-        m.pop();
-        consumers.draw(WorldLayers.SOLID);
+        float yaw = -myaw * Mth.DEG_TO_RAD;
+        m.mulPose(turn.rotationY(yaw));
+        VertexConsumer v = context.consumers().getBuffer(WorldLayers.SOLID);
+        body(v, m.last(), RADIUS * size.value() * scale, yaw, look);
+        m.popPose();
+        context.consumers().endBatch(WorldLayers.SOLID);
     }
 
     /** The round body lit from the side, then the two eyes just over its surface, facing where it looks (+Z). */
-    private void body(VertexConsumer v, MatrixStack.Entry e, float r, float yaw, Look look) {
-        float c = MathHelper.cos(yaw);
-        float s = MathHelper.sin(yaw);
+    private void body(VertexConsumer v, PoseStack.Pose e, float r, float yaw, Look look) {
+        float c = Mth.cos(yaw);
+        float s = Mth.sin(yaw);
         for (int i = 0; i < colors.length; i++) {
             // the light is fixed in the world, the body turns: its normals go to the world by the same yaw
             float wx = UX[i] * c + UZ[i] * s;
@@ -220,8 +218,8 @@ public final class Mascot extends Module {
         eye(v, e, r, -ex, ey, look.eyes());
     }
 
-    private void put(VertexConsumer v, MatrixStack.Entry e, int i, float r) {
-        v.vertex(e, UX[i] * r, UY[i] * r, UZ[i] * r).color(colors[i]);
+    private void put(VertexConsumer v, PoseStack.Pose e, int i, float r) {
+        v.addVertex(e, UX[i] * r, UY[i] * r, UZ[i] * r).setColor(colors[i]);
     }
 
     /** The lit side of the look, its night side and a warm touch on the terminator between them. */
@@ -231,7 +229,7 @@ public final class Mascot extends Module {
     }
 
     /** A small upright oval on the front of the body, a hair above the surface so it never fights with it. */
-    private static void eye(VertexConsumer v, MatrixStack.Entry e, float r, float x, float y, int color) {
+    private static void eye(VertexConsumer v, PoseStack.Pose e, float r, float x, float y, int color) {
         float z = (float) Math.sqrt(Math.max(0f, 1f - x * x - y * y));
         // the eye's own frame: d out of the body, u across, w up along the surface
         float ux = z;
@@ -254,10 +252,10 @@ public final class Mascot extends Module {
             float x1 = cx + ux * EYE_COS[i + 1] * ax + wx * EYE_SIN[i + 1] * ay;
             float y1 = cy + wy * EYE_SIN[i + 1] * ay;
             float z1 = cz + uz * EYE_COS[i + 1] * ax + wz * EYE_SIN[i + 1] * ay;
-            v.vertex(e, cx, cy, cz).color(color);
-            v.vertex(e, x0, y0, z0).color(color);
-            v.vertex(e, x1, y1, z1).color(color);
-            v.vertex(e, cx, cy, cz).color(color);
+            v.addVertex(e, cx, cy, cz).setColor(color);
+            v.addVertex(e, x0, y0, z0).setColor(color);
+            v.addVertex(e, x1, y1, z1).setColor(color);
+            v.addVertex(e, cx, cy, cz).setColor(color);
         }
     }
 }

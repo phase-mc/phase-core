@@ -1,14 +1,14 @@
 package dev.phasecore.ui.render;
 
+import dev.phasecore.compat.GuiImages;
+import dev.phasecore.compat.GuiPose;
+import dev.phasecore.compat.GuiShapes;
 import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.core.ThemeAccent;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import org.joml.Matrix4f;
+import net.minecraft.client.gui.GuiGraphics;
 
 /**
- * The Phase drawing layer on top of {@link DrawContext}: float coordinates, anti-aliased rounded shapes,
+ * The Phase drawing layer on top of {@link GuiGraphics}: float coordinates, anti-aliased rounded shapes,
  * gradients and soft glows, all emitted into the GUI layer. Edges are feathered by one physical pixel,
  * so panels stay smooth at any GUI scale. Shapes and vanilla text are flushed in painter's order.
  */
@@ -17,7 +17,8 @@ public final class Gfx {
     private static final int MAX_OUTLINE = 4 * 16 + 8;
     private static final float[] CORNER_START = {(float) Math.PI, (float) (Math.PI * 1.5), 0f, (float) (Math.PI * 0.5)};
 
-    private DrawContext ctx;
+    private final GuiShapes shapes = new GuiShapes();
+    private GuiGraphics ctx;
     private float pxPerUnit = 2f;
     private final float[] alphaStack = new float[16];
     private int alphaDepth;
@@ -44,7 +45,7 @@ public final class Gfx {
      * Starts drawing for a frame.
      * @param pxPerUnit physical pixels per drawing unit (used for feathering and crisp text)
      */
-    public static Gfx begin(DrawContext context, float pxPerUnit) {
+    public static Gfx begin(GuiGraphics context, float pxPerUnit) {
         Gfx g = INSTANCE;
         g.ctx = context;
         g.pxPerUnit = Math.max(0.5f, pxPerUnit);
@@ -55,7 +56,7 @@ public final class Gfx {
         return g;
     }
 
-    public DrawContext ctx() {
+    public GuiGraphics ctx() {
         return ctx;
     }
 
@@ -103,7 +104,7 @@ public final class Gfx {
     /** Draws everything queued so far. Call before vanilla draws that render immediately. */
     public void flush() {
         if (pendingShapes || pendingOther) {
-            ctx.draw();
+            shapes.flush(ctx);
         }
         pendingShapes = false;
         pendingOther = false;
@@ -112,63 +113,60 @@ public final class Gfx {
     /** Text, items and textures go through other layers; keep them ordered with shapes. */
     public void beforeOther() {
         if (pendingShapes) {
-            ctx.draw();
+            shapes.flush(ctx);
             pendingShapes = false;
         }
         pendingOther = true;
     }
 
-    private VertexConsumer shapes() {
+    /** The next vertices are shapes under the current transform. */
+    private void shapes() {
         if (pendingOther) {
-            ctx.draw();
+            shapes.flush(ctx);
             pendingOther = false;
         }
         pendingShapes = true;
-        return ctx.getVertexConsumers().getBuffer(RenderLayer.getGui());
+        shapes.start(ctx);
     }
 
     // ---- primitives -----------------------------------------------------------------------------
 
-    private void vtx(VertexConsumer vc, Matrix4f m, float x, float y, int c) {
-        vc.vertex(m, x, y, 0f).color(c);
+    private void vtx(float x, float y, int c) {
+        shapes.vertex(x, y, c);
     }
 
     /** Triangle as a degenerate quad, wound to face the GUI camera. */
-    private void tri(VertexConsumer vc, Matrix4f m, float ax, float ay, int ac, float bx, float by, int bc,
+    private void tri(float ax, float ay, int ac, float bx, float by, int bc,
                      float cx, float cy, int cc) {
         float cross = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
         if (cross > 0f) {
-            vtx(vc, m, ax, ay, ac);
-            vtx(vc, m, cx, cy, cc);
-            vtx(vc, m, bx, by, bc);
-            vtx(vc, m, bx, by, bc);
+            vtx(ax, ay, ac);
+            vtx(cx, cy, cc);
+            vtx(bx, by, bc);
+            vtx(bx, by, bc);
         } else {
-            vtx(vc, m, ax, ay, ac);
-            vtx(vc, m, bx, by, bc);
-            vtx(vc, m, cx, cy, cc);
-            vtx(vc, m, cx, cy, cc);
+            vtx(ax, ay, ac);
+            vtx(bx, by, bc);
+            vtx(cx, cy, cc);
+            vtx(cx, cy, cc);
         }
     }
 
     /** Quad a-b-c-d (any winding, convex). */
-    private void quad(VertexConsumer vc, Matrix4f m, float ax, float ay, int ac, float bx, float by, int bc,
+    private void quad(float ax, float ay, int ac, float bx, float by, int bc,
                       float cx, float cy, int cc, float dx, float dy, int dc) {
         float area = (ax * by - bx * ay) + (bx * cy - cx * by) + (cx * dy - dx * cy) + (dx * ay - ax * dy);
         if (area > 0f) {
-            vtx(vc, m, dx, dy, dc);
-            vtx(vc, m, cx, cy, cc);
-            vtx(vc, m, bx, by, bc);
-            vtx(vc, m, ax, ay, ac);
+            vtx(dx, dy, dc);
+            vtx(cx, cy, cc);
+            vtx(bx, by, bc);
+            vtx(ax, ay, ac);
         } else {
-            vtx(vc, m, ax, ay, ac);
-            vtx(vc, m, bx, by, bc);
-            vtx(vc, m, cx, cy, cc);
-            vtx(vc, m, dx, dy, dc);
+            vtx(ax, ay, ac);
+            vtx(bx, by, bc);
+            vtx(cx, cy, cc);
+            vtx(dx, dy, dc);
         }
-    }
-
-    private Matrix4f matrix() {
-        return ctx.getMatrices().peek().getPositionMatrix();
     }
 
     public void rect(float x, float y, float w, float h, int color) {
@@ -179,8 +177,8 @@ public final class Gfx {
         if (Colors.alpha(c) == 0) {
             return;
         }
-        VertexConsumer vc = shapes();
-        quad(vc, matrix(), x, y, c, x + w, y, c, x + w, y + h, c, x, y + h, c);
+        shapes();
+        quad(x, y, c, x + w, y, c, x + w, y + h, c, x, y + h, c);
     }
 
     public void gradientV(float x, float y, float w, float h, int top, int bottom) {
@@ -189,8 +187,8 @@ public final class Gfx {
         }
         int t = tint(top);
         int b = tint(bottom);
-        VertexConsumer vc = shapes();
-        quad(vc, matrix(), x, y, t, x + w, y, t, x + w, y + h, b, x, y + h, b);
+        shapes();
+        quad(x, y, t, x + w, y, t, x + w, y + h, b, x, y + h, b);
     }
 
     public void gradientH(float x, float y, float w, float h, int left, int right) {
@@ -199,8 +197,8 @@ public final class Gfx {
         }
         int l = tint(left);
         int r = tint(right);
-        VertexConsumer vc = shapes();
-        quad(vc, matrix(), x, y, l, x + w, y, r, x + w, y + h, r, x, y + h, l);
+        shapes();
+        quad(x, y, l, x + w, y, r, x + w, y + h, r, x, y + h, l);
     }
 
     /** Hairline aligned to the pixel grid. */
@@ -270,8 +268,7 @@ public final class Gfx {
         float f = px();
         float half = f * 0.5f;
         outline(x, y, w, h, r);
-        VertexConsumer vc = shapes();
-        Matrix4f m = matrix();
+        shapes();
         float mx = x + w / 2f;
         float my = y + h / 2f;
         int mc = Colors.lerp(t, b, 0.5f);
@@ -282,11 +279,11 @@ public final class Gfx {
             float bx = ox[j] - nx[j] * half, by = oy[j] - ny[j] * half;
             int ac = Colors.lerp(t, b, (ay - y) / h);
             int bc = Colors.lerp(t, b, (by - y) / h);
-            tri(vc, m, mx, my, mc, ax, ay, ac, bx, by, bc);
+            tri(mx, my, mc, ax, ay, ac, bx, by, bc);
             // feather ring
             float aox = ox[i] + nx[i] * half, aoy = oy[i] + ny[i] * half;
             float box = ox[j] + nx[j] * half, boy = oy[j] + ny[j] * half;
-            quad(vc, m, ax, ay, ac, bx, by, bc, box, boy, bc & 0x00FFFFFF, aox, aoy, ac & 0x00FFFFFF);
+            quad(ax, ay, ac, bx, by, bc, box, boy, bc & 0x00FFFFFF, aox, aoy, ac & 0x00FFFFFF);
         }
     }
 
@@ -306,8 +303,7 @@ public final class Gfx {
         float sw = feather ? w : Math.max(px(), snap(x + w) - sx);
         float sh = feather ? h : Math.max(px(), snap(y + h) - sy);
         outline(sx, sy, sw, sh, r);
-        VertexConsumer vc = shapes();
-        Matrix4f m = matrix();
+        shapes();
         int n = outlineCount;
         float half = feather ? px() * 0.5f : 0f;
         int clear = c & 0x00FFFFFF;
@@ -317,11 +313,11 @@ public final class Gfx {
             float box = ox[j] - nx[j] * half, boy = oy[j] - ny[j] * half;
             float aix = ox[i] - nx[i] * (t - half), aiy = oy[i] - ny[i] * (t - half);
             float bix = ox[j] - nx[j] * (t - half), biy = oy[j] - ny[j] * (t - half);
-            quad(vc, m, aox, aoy, c, box, boy, c, bix, biy, c, aix, aiy, c);
+            quad(aox, aoy, c, box, boy, c, bix, biy, c, aix, aiy, c);
             if (feather) {
                 float f = px();
-                quad(vc, m, aox, aoy, c, box, boy, c, box + nx[j] * f, boy + ny[j] * f, clear, aox + nx[i] * f, aoy + ny[i] * f, clear);
-                quad(vc, m, aix, aiy, c, bix, biy, c, bix - nx[j] * f, biy - ny[j] * f, clear, aix - nx[i] * f, aiy - ny[i] * f, clear);
+                quad(aox, aoy, c, box, boy, c, box + nx[j] * f, boy + ny[j] * f, clear, aox + nx[i] * f, aoy + ny[i] * f, clear);
+                quad(aix, aiy, c, bix, biy, c, bix - nx[j] * f, biy - ny[j] * f, clear, aix - nx[i] * f, aiy - ny[i] * f, clear);
             }
         }
     }
@@ -338,13 +334,12 @@ public final class Gfx {
             return;
         }
         outline(x + inset, y + top, w - inset * 2f, h - top + bottom, r);
-        VertexConsumer vc = shapes();
-        Matrix4f m = matrix();
+        shapes();
         int clear = c & 0x00FFFFFF;
         int n = outlineCount;
         for (int i = 0; i < n; i++) {
             int j = (i + 1) % n;
-            quad(vc, m, ox[i], oy[i], c, ox[j], oy[j], c, ox[j] + nx[j] * size, oy[j] + ny[j] * size, clear,
+            quad(ox[i], oy[i], c, ox[j], oy[j], c, ox[j] + nx[j] * size, oy[j] + ny[j] * size, clear,
                     ox[i] + nx[i] * size, oy[i] + ny[i] * size, clear);
         }
         // the second half of the outline is its bottom, from right to left: without this fill a lighter strip would
@@ -353,7 +348,7 @@ public final class Gfx {
             float ya = Math.min(oy[i], bottomEdge(ox[i], x, y, w, h, r));
             float yb = Math.min(oy[i + 1], bottomEdge(ox[i + 1], x, y, w, h, r));
             if (oy[i] > ya || oy[i + 1] > yb) {
-                quad(vc, m, ox[i], ya, c, ox[i + 1], yb, c, ox[i + 1], oy[i + 1], c, ox[i], oy[i], c);
+                quad(ox[i], ya, c, ox[i + 1], yb, c, ox[i + 1], oy[i + 1], c, ox[i], oy[i], c);
             }
         }
     }
@@ -448,8 +443,7 @@ public final class Gfx {
         if (Colors.alpha(ci) == 0 && Colors.alpha(ce) == 0) {
             return;
         }
-        VertexConsumer vc = shapes();
-        Matrix4f m = matrix();
+        shapes();
         int seg = circleSegments(Math.max(rx, ry));
         float f = px() * 0.5f;
         float prevX = cx + rx - f, prevY = cy;
@@ -457,10 +451,10 @@ public final class Gfx {
             float a = (float) (Math.PI * 2 * i / seg);
             float cos = (float) Math.cos(a), sin = (float) Math.sin(a);
             float x = cx + cos * (rx - f), y = cy + sin * (ry - f);
-            tri(vc, m, cx, cy, ci, prevX, prevY, ce, x, y, ce);
+            tri(cx, cy, ci, prevX, prevY, ce, x, y, ce);
             float pa = (float) (Math.PI * 2 * (i - 1) / seg);
             float pcos = (float) Math.cos(pa), psin = (float) Math.sin(pa);
-            quad(vc, m, prevX, prevY, ce, x, y, ce, cx + cos * (rx + f), cy + sin * (ry + f), ce & 0x00FFFFFF,
+            quad(prevX, prevY, ce, x, y, ce, cx + cos * (rx + f), cy + sin * (ry + f), ce & 0x00FFFFFF,
                     cx + pcos * (rx + f), cy + psin * (ry + f), ce & 0x00FFFFFF);
             prevX = x;
             prevY = y;
@@ -476,8 +470,7 @@ public final class Gfx {
         if (Colors.alpha(c) == 0 || rx <= 0 || ry <= 0) {
             return;
         }
-        VertexConsumer vc = shapes();
-        Matrix4f m = matrix();
+        shapes();
         int seg = 160;
         float hw = Math.max(thickness, px()) / 2f + px() * 0.5f;
         float cr = (float) Math.cos(rotation), sr = (float) Math.sin(rotation);
@@ -502,8 +495,8 @@ public final class Gfx {
             if (i > 0) {
                 int clearPrev = prev & 0x00FFFFFF;
                 int clear = ci & 0x00FFFFFF;
-                quad(vc, m, px[0], py[0], clearPrev, qx[0], qy[0], clear, qx[1], qy[1], ci, px[1], py[1], prev);
-                quad(vc, m, px[1], py[1], prev, qx[1], qy[1], ci, qx[2], qy[2], clear, px[2], py[2], clearPrev);
+                quad(px[0], py[0], clearPrev, qx[0], qy[0], clear, qx[1], qy[1], ci, px[1], py[1], prev);
+                quad(px[1], py[1], prev, qx[1], qy[1], ci, qx[2], qy[2], clear, px[2], py[2], clearPrev);
             }
             System.arraycopy(qx, 0, px, 0, 3);
             System.arraycopy(qy, 0, py, 0, 3);
@@ -517,8 +510,7 @@ public final class Gfx {
         if (Colors.alpha(c) == 0) {
             return;
         }
-        VertexConsumer vc = shapes();
-        Matrix4f m = matrix();
+        shapes();
         int seg = 48;
         int mid = Colors.fade(c, 0.42f);
         int clear = c & 0x00FFFFFF;
@@ -528,12 +520,12 @@ public final class Gfx {
             float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0);
             float c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
             // inner disc to 40% radius, then two rings for a smooth falloff
-            tri(vc, m, cx, cy, c, cx + c0 * rx * 0.4f, cy + s0 * ry * 0.4f, Colors.fade(c, 0.78f),
+            tri(cx, cy, c, cx + c0 * rx * 0.4f, cy + s0 * ry * 0.4f, Colors.fade(c, 0.78f),
                     cx + c1 * rx * 0.4f, cy + s1 * ry * 0.4f, Colors.fade(c, 0.78f));
-            quad(vc, m, cx + c0 * rx * 0.4f, cy + s0 * ry * 0.4f, Colors.fade(c, 0.78f),
+            quad(cx + c0 * rx * 0.4f, cy + s0 * ry * 0.4f, Colors.fade(c, 0.78f),
                     cx + c1 * rx * 0.4f, cy + s1 * ry * 0.4f, Colors.fade(c, 0.78f),
                     cx + c1 * rx * 0.7f, cy + s1 * ry * 0.7f, mid, cx + c0 * rx * 0.7f, cy + s0 * ry * 0.7f, mid);
-            quad(vc, m, cx + c0 * rx * 0.7f, cy + s0 * ry * 0.7f, mid, cx + c1 * rx * 0.7f, cy + s1 * ry * 0.7f, mid,
+            quad(cx + c0 * rx * 0.7f, cy + s0 * ry * 0.7f, mid, cx + c1 * rx * 0.7f, cy + s1 * ry * 0.7f, mid,
                     cx + c1 * rx, cy + s1 * ry, clear, cx + c0 * rx, cy + s0 * ry, clear);
         }
     }
@@ -549,8 +541,7 @@ public final class Gfx {
         if (Colors.alpha(c) == 0) {
             return;
         }
-        VertexConsumer vc = shapes();
-        Matrix4f m = matrix();
+        shapes();
         int seg = Math.max(6, (int) (circleSegments(r) * Math.abs(a1 - a0) / (Math.PI * 2)));
         float f = px() * 0.5f;
         float ri = r - thickness / 2f, ro = r + thickness / 2f;
@@ -560,11 +551,11 @@ public final class Gfx {
             float t1 = a0 + (a1 - a0) * (i + 1) / seg;
             float c0 = (float) Math.cos(t0), s0 = (float) Math.sin(t0);
             float c1 = (float) Math.cos(t1), s1 = (float) Math.sin(t1);
-            quad(vc, m, cx + c0 * (ri + f), cy + s0 * (ri + f), c, cx + c1 * (ri + f), cy + s1 * (ri + f), c,
+            quad(cx + c0 * (ri + f), cy + s0 * (ri + f), c, cx + c1 * (ri + f), cy + s1 * (ri + f), c,
                     cx + c1 * (ro - f), cy + s1 * (ro - f), c, cx + c0 * (ro - f), cy + s0 * (ro - f), c);
-            quad(vc, m, cx + c0 * (ro - f), cy + s0 * (ro - f), c, cx + c1 * (ro - f), cy + s1 * (ro - f), c,
+            quad(cx + c0 * (ro - f), cy + s0 * (ro - f), c, cx + c1 * (ro - f), cy + s1 * (ro - f), c,
                     cx + c1 * (ro + f), cy + s1 * (ro + f), clear, cx + c0 * (ro + f), cy + s0 * (ro + f), clear);
-            quad(vc, m, cx + c0 * (ri + f), cy + s0 * (ri + f), c, cx + c1 * (ri + f), cy + s1 * (ri + f), c,
+            quad(cx + c0 * (ri + f), cy + s0 * (ri + f), c, cx + c1 * (ri + f), cy + s1 * (ri + f), c,
                     cx + c1 * (ri - f), cy + s1 * (ri - f), clear, cx + c0 * (ri - f), cy + s0 * (ri - f), clear);
         }
     }
@@ -585,21 +576,20 @@ public final class Gfx {
         float hw = thickness / 2f;
         float f = px() * 0.5f;
         float pxn = -uy, pyn = ux;
-        VertexConsumer vc = shapes();
-        Matrix4f m = matrix();
+        shapes();
         int clear = c & 0x00FFFFFF;
         float in = Math.max(0f, hw - f), out = hw + f;
-        quad(vc, m, x1 + pxn * in, y1 + pyn * in, c, x2 + pxn * in, y2 + pyn * in, c,
+        quad(x1 + pxn * in, y1 + pyn * in, c, x2 + pxn * in, y2 + pyn * in, c,
                 x2 - pxn * in, y2 - pyn * in, c, x1 - pxn * in, y1 - pyn * in, c);
-        quad(vc, m, x1 + pxn * in, y1 + pyn * in, c, x2 + pxn * in, y2 + pyn * in, c,
+        quad(x1 + pxn * in, y1 + pyn * in, c, x2 + pxn * in, y2 + pyn * in, c,
                 x2 + pxn * out, y2 + pyn * out, clear, x1 + pxn * out, y1 + pyn * out, clear);
-        quad(vc, m, x1 - pxn * in, y1 - pyn * in, c, x2 - pxn * in, y2 - pyn * in, c,
+        quad(x1 - pxn * in, y1 - pyn * in, c, x2 - pxn * in, y2 - pyn * in, c,
                 x2 - pxn * out, y2 - pyn * out, clear, x1 - pxn * out, y1 - pyn * out, clear);
-        cap(vc, m, x1, y1, -ux, -uy, in, out, c, clear);
-        cap(vc, m, x2, y2, ux, uy, in, out, c, clear);
+        cap(x1, y1, -ux, -uy, in, out, c, clear);
+        cap(x2, y2, ux, uy, in, out, c, clear);
     }
 
-    private void cap(VertexConsumer vc, Matrix4f m, float x, float y, float ux, float uy, float in, float out, int c, int clear) {
+    private void cap(float x, float y, float ux, float uy, float in, float out, int c, int clear) {
         int seg = 6;
         float base = (float) Math.atan2(uy, ux) - (float) (Math.PI / 2);
         for (int i = 0; i < seg; i++) {
@@ -607,8 +597,8 @@ public final class Gfx {
             float a1 = base + (float) Math.PI * (i + 1) / seg;
             float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0);
             float c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
-            tri(vc, m, x, y, c, x + c0 * in, y + s0 * in, c, x + c1 * in, y + s1 * in, c);
-            quad(vc, m, x + c0 * in, y + s0 * in, c, x + c1 * in, y + s1 * in, c,
+            tri(x, y, c, x + c0 * in, y + s0 * in, c, x + c1 * in, y + s1 * in, c);
+            quad(x + c0 * in, y + s0 * in, c, x + c1 * in, y + s1 * in, c,
                     x + c1 * out, y + s1 * out, clear, x + c0 * out, y + s0 * out, clear);
         }
     }
@@ -619,10 +609,9 @@ public final class Gfx {
         if (n < 3 || Colors.alpha(c) == 0) {
             return;
         }
-        VertexConsumer vc = shapes();
-        Matrix4f m = matrix();
+        shapes();
         for (int i = 1; i < n - 1; i++) {
-            tri(vc, m, xs[0], ys[0], c, xs[i], ys[i], c, xs[i + 1], ys[i + 1], c);
+            tri(xs[0], ys[0], c, xs[i], ys[i], c, xs[i + 1], ys[i + 1], c);
         }
     }
 
@@ -635,8 +624,7 @@ public final class Gfx {
         if (Colors.alpha(c) == 0 || r <= 0) {
             return;
         }
-        VertexConsumer vc = shapes();
-        Matrix4f m = matrix();
+        shapes();
         int rows = Math.max(12, Math.min(64, (int) (r * pxPerUnit * 0.6f) + 10));
         float cos = (float) Math.cos(rotation), sin = (float) Math.sin(rotation);
         float k = Math.max(0f, Math.min(2f, fullness)) - 1f;
@@ -654,8 +642,8 @@ public final class Gfx {
             float rtx = cx + tx * cos - ys * sin, rty = cy + tx * sin + ys * cos;
             float rfx = cx + fx * cos - fy * sin, rfy = cy + fx * sin + fy * cos;
             if (i > 0) {
-                quad(vc, m, plx, ply, c, rlx, rly, c, rtx, rty, c, ptx, pty, c);
-                quad(vc, m, plx, ply, c, rlx, rly, c, rfx, rfy, clear, pfx, pfy, clear);
+                quad(plx, ply, c, rlx, rly, c, rtx, rty, c, ptx, pty, c);
+                quad(plx, ply, c, rlx, rly, c, rfx, rfy, clear, pfx, pfy, clear);
             }
             plx = rlx;
             ply = rly;
@@ -687,8 +675,7 @@ public final class Gfx {
             circle(cx, cy, r, litColor);
             return;
         }
-        VertexConsumer vc = shapes();
-        Matrix4f m = matrix();
+        shapes();
         float step = px();
         float top = (float) Math.floor((cy - r) * pxPerUnit) / pxPerUnit;
         int rows = (int) Math.ceil((cy + r - top) * pxPerUnit);
@@ -707,7 +694,7 @@ public final class Gfx {
                 float x1 = cx + side * moonX[k + 1];
                 int c0 = Colors.fade(lit, a0);
                 int c1 = Colors.fade(lit, a1);
-                quad(vc, m, x0, y0, c0, x1, y0, c1, x1, y1, c1, x0, y1, c0);
+                quad(x0, y0, c0, x1, y0, c1, x1, y1, c1, x0, y1, c0);
             }
         }
     }
@@ -718,10 +705,9 @@ public final class Gfx {
         if (n < 2) {
             return;
         }
-        VertexConsumer vc = shapes();
-        Matrix4f m = matrix();
+        shapes();
         for (int i = 0; i < n - 1; i++) {
-            quad(vc, m, ax[i], ay[i], ca, ax[i + 1], ay[i + 1], ca, bx[i + 1], by[i + 1], cb, bx[i], by[i], cb);
+            quad(ax[i], ay[i], ca, ax[i + 1], ay[i + 1], ca, bx[i + 1], by[i + 1], cb, bx[i], by[i], cb);
         }
     }
 
@@ -731,29 +717,24 @@ public final class Gfx {
      * Draws a texture region at float coordinates (nearest filtering keeps pixel art crisp).
      * {@code u, v, rw, rh} are texels of a {@code tw × th} texture.
      */
-    public void texture(net.minecraft.util.Identifier id, float x, float y, float w, float h, int u, int v, int rw, int rh,
+    public void texture(net.minecraft.resources.ResourceLocation id, float x, float y, float w, float h, int u, int v, int rw, int rh,
                         int tw, int th) {
         if (id == null || w <= 0 || h <= 0 || alpha <= 0.01f) {
             return;
         }
         flush();
-        net.minecraft.client.util.math.MatrixStack m = ctx.getMatrices();
-        m.push();
-        m.translate(x, y, 0f);
-        m.scale(w / rw, h / rh, 1f);
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        ctx.setShaderColor(1f, 1f, 1f, alpha);
-        ctx.drawTexture(id, 0, 0, rw, rh, u, v, rw, rh, tw, th);
-        ctx.setShaderColor(1f, 1f, 1f, 1f);
-        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
-        m.pop();
+        GuiPose.push(ctx);
+        GuiPose.translate(ctx, x, y);
+        GuiPose.scale(ctx, w / rw, h / rh);
+        GuiImages.texture(ctx, id, rw, rh, u, v, tw, th, alpha);
+        GuiPose.pop(ctx);
     }
 
     // ---- clipping -------------------------------------------------------------------------------
 
     /**
      * Clips to a rect given in drawing units. {@code unitToGui} converts units to GUI pixels
-     * (DrawContext scissors ignore the matrix stack).
+     * (GuiGraphics scissors ignore the matrix stack).
      */
     public void scissor(float x, float y, float w, float h, float unitToGui, float offsetX, float offsetY) {
         flush();

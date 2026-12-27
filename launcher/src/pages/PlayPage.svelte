@@ -166,9 +166,10 @@
   }
 
   const eyebrow = $derived(
-    current ? (current === cards[0] ? t("play.eyebrowLast") : current.kind === "world" ? t("play.eyebrowWorld") : t("play.eyebrowServer")) : t("play.eyebrow"),
+    current ? (current === cards[0] ? t("play.eyebrowLast") : current.kind === "world" ? t("play.eyebrowWorld") : t("play.eyebrowServer")) : t("play.eyebrow", { v: profile?.mcVersion ?? "" }),
   );
-  const mainLabel = $derived(current ? (current.kind === "world" ? t("play.continue") : t("play.joinServer")) : t("play.play"));
+  // До 1.20 игра не умеет входить сразу в мир: кнопка честно открывает меню.
+  const mainLabel = $derived(current && current.quickPlay !== false ? (current.kind === "world" ? t("play.continue") : t("play.joinServer")) : t("play.play"));
   const stageText = $derived(app.progress ? tk(`play.stage.${app.progress.stage}`) : t("play.preparing"));
 
   function runAction() {

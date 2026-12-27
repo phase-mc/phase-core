@@ -2,6 +2,7 @@
   "phase-core.name": "Phase Core",
   "phase-core.locale": "en",
   "key.categories.phase-core": "Phase Core",
+  "key.category.phase-core.main": "Phase Core",
   "key.phase-core.overlay": "Phase Core console",
   "key.phase-core.zoom": "Zoom",
   "key.phase-core.freelook": "Freelook",

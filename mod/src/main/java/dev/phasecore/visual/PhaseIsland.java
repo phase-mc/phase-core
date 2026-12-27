@@ -1,6 +1,7 @@
 package dev.phasecore.visual;
 
 import dev.phasecore.Features;
+import dev.phasecore.compat.GameCompat;
 import dev.phasecore.config.HudPosition;
 import dev.phasecore.hud.HudElement;
 import dev.phasecore.hud.HudModule;
@@ -25,20 +26,20 @@ import dev.phasecore.ui.render.Icons;
 import dev.phasecore.ui.render.Icons.Icon;
 import dev.phasecore.ui.render.MoonPhase;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.decoration.ArmorStandEntity;
-import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -71,12 +72,12 @@ public final class PhaseIsland extends HudModule {
     private final BoolSetting effects = add(new BoolSetting("island_effects", true));
 
     private final boolean[] worn = new boolean[WORN.length];
-    private final Set<RegistryEntry<StatusEffect>> lasting = new HashSet<>();
+    private final Set<Holder<MobEffect>> lasting = new HashSet<>();
     private int ticks;
     private LivingEntity lastHit;
     private int hitAge;
     private int streak;
-    private ClientPlayNetworkHandler session;
+    private ClientPacketListener session;
 
     public PhaseIsland() {
         super(ModuleIds.PHASE_ISLAND, ModuleCategory.INTERFACE, true);
@@ -91,13 +92,13 @@ public final class PhaseIsland extends HudModule {
         streak = 0;
     }
 
-    public void tick(MinecraftClient client) {
+    public void tick(Minecraft client) {
         if (!isActive() || client.player == null) {
             lastHit = null;
             return;
         }
-        if (session != client.getNetworkHandler()) {
-            session = client.getNetworkHandler();
+        if (session != client.getConnection()) {
+            session = client.getConnection();
             streak = 0;
             lastHit = null;
         }
@@ -120,24 +121,24 @@ public final class PhaseIsland extends HudModule {
 
     /** The player hit a creature; if it dies soon, that is a win. */
     public void attacked(Entity entity) {
-        if (isActive() && kills.on() && entity instanceof LivingEntity living && !(living instanceof ArmorStandEntity)) {
+        if (isActive() && kills.on() && entity instanceof LivingEntity living && !(living instanceof ArmorStand)) {
             lastHit = living;
             hitAge = 0;
         }
     }
 
-    private void checkWin(ClientPlayerEntity player) {
+    private void checkWin(LocalPlayer player) {
         if (lastHit == null) {
             return;
         }
-        if (!kills.on() || ++hitAge > KILL_TICKS || lastHit.getWorld() != player.getWorld()) {
+        if (!kills.on() || ++hitAge > KILL_TICKS || lastHit.level() != player.level()) {
             lastHit = null;
             return;
         }
-        if (lastHit.isDead()) {
+        if (lastHit.isDeadOrDying()) {
             streak++;
-            String name = TargetHud.nameHidden(lastHit.getScoreboardTeam(), player.getScoreboardTeam())
-                    ? lastHit.getType().getName().getString() : lastHit.getName().getString();
+            String name = TargetHud.nameHidden(lastHit.getTeam(), player.getTeam())
+                    ? lastHit.getType().getDescription().getString() : lastHit.getName().getString();
             Notices.show(Notices.Kind.KILL, Txt.tr("phase-core.island.kill", name),
                     streak >= 2 ? Txt.tr("phase-core.island.streak", streak) : "", IslandTiming.EVENT_MS);
             lastHit = null;
@@ -151,18 +152,18 @@ public final class PhaseIsland extends HudModule {
         if (!isActive() || !totem.on()) {
             return;
         }
-        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        LocalPlayer player = Minecraft.getInstance().player;
         // the status comes before the inventory update, so the used totem is still counted here
         int left = player == null ? 0 : Math.max(0, totems(player.getInventory()) - 1);
         Notices.show(Notices.Kind.TOTEM, Txt.tr("phase-core.island.totem"),
                 left > 0 ? Txt.tr("phase-core.island.totem.left", left) : Txt.tr("phase-core.island.totem.last"), IslandTiming.EVENT_MS);
     }
 
-    private static int totems(PlayerInventory inventory) {
+    private static int totems(Inventory inventory) {
         int n = 0;
-        for (int i = 0; i < inventory.size(); i++) {
-            ItemStack stack = inventory.getStack(i);
-            if (stack.isOf(Items.TOTEM_OF_UNDYING)) {
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (stack.is(Items.TOTEM_OF_UNDYING)) {
                 n += stack.getCount();
             }
         }
@@ -179,11 +180,11 @@ public final class PhaseIsland extends HudModule {
     }
 
     /** Wraps the game's own screenshot message while the Screenshots module is off: the chat line stays. */
-    public Consumer<Text> watch(Consumer<Text> receiver) {
+    public Consumer<Component> watch(Consumer<Component> receiver) {
         return message -> {
             receiver.accept(message);
             if (ScreenshotsModule.file(message) != null) {
-                MinecraftClient client = MinecraftClient.getInstance();
+                Minecraft client = Minecraft.getInstance();
                 client.execute(() -> {
                     if (isActive() && shots.on()) {
                         screenshot(Txt.tr("phase-core.island.shot"));
@@ -193,35 +194,35 @@ public final class PhaseIsland extends HudModule {
         };
     }
 
-    private void checkWear(ClientPlayerEntity player) {
+    private void checkWear(LocalPlayer player) {
         for (int i = 0; i < WORN.length; i++) {
-            ItemStack stack = player.getEquippedStack(WORN[i]);
-            boolean low = stack.isDamageable() && (stack.getMaxDamage() - stack.getDamage()) * 10 <= stack.getMaxDamage();
+            ItemStack stack = player.getItemBySlot(WORN[i]);
+            boolean low = stack.isDamageableItem() && (stack.getMaxDamage() - stack.getDamageValue()) * 10 <= stack.getMaxDamage();
             if (low && !worn[i]) {
-                Notices.show(Notices.Kind.WARN, Txt.tr("phase-core.island.wear", stack.getName().getString(),
-                        stack.getMaxDamage() - stack.getDamage()), 2600);
+                Notices.show(Notices.Kind.WARN, Txt.tr("phase-core.island.wear", stack.getHoverName().getString(),
+                        stack.getMaxDamage() - stack.getDamageValue()), 2600);
             }
             worn[i] = low;
         }
     }
 
-    private void checkEffects(ClientPlayerEntity player) {
+    private void checkEffects(LocalPlayer player) {
         if (!lasting.isEmpty()) {
-            for (Iterator<RegistryEntry<StatusEffect>> it = lasting.iterator(); it.hasNext(); ) {
-                if (!player.hasStatusEffect(it.next())) {
+            for (Iterator<Holder<MobEffect>> it = lasting.iterator(); it.hasNext(); ) {
+                if (!player.hasEffect(it.next())) {
                     it.remove();
                 }
             }
         }
-        for (StatusEffectInstance e : player.getStatusEffects()) {
-            if (e.isInfinite() || !e.shouldShowIcon() || !e.getEffectType().value().isBeneficial()) {
+        for (MobEffectInstance e : player.getActiveEffects()) {
+            if (e.isInfiniteDuration() || !e.showIcon() || !e.getEffect().value().isBeneficial()) {
                 continue;
             }
             if (e.getDuration() > ENDING_TICKS) {
-                lasting.add(e.getEffectType());
-            } else if (lasting.remove(e.getEffectType())) {
+                lasting.add(e.getEffect());
+            } else if (lasting.remove(e.getEffect())) {
                 // only effects that lasted longer than the warning itself are worth one
-                Notices.show(Notices.Kind.INFO, Txt.tr("phase-core.island.effect", e.getEffectType().value().getName().getString()), 2400);
+                Notices.show(Notices.Kind.INFO, Txt.tr("phase-core.island.effect", e.getEffect().value().getDisplayName().getString()), 2400);
             }
         }
     }
@@ -259,7 +260,7 @@ public final class PhaseIsland extends HudModule {
         }
 
         @Override
-        protected boolean hasContent(MinecraftClient client) {
+        protected boolean hasContent(Minecraft client) {
             return notice && open > 0.001f || resting();
         }
 
@@ -268,7 +269,7 @@ public final class PhaseIsland extends HudModule {
         }
 
         @Override
-        public void update(MinecraftClient client, boolean preview) {
+        public void update(Minecraft client, boolean preview) {
             boolean has = Notices.update();
             if (has && Notices.serial() != serial) {
                 serial = Notices.serial();
@@ -299,9 +300,9 @@ public final class PhaseIsland extends HudModule {
                 updateIdle(client);
             }
             int bars = position().ay == 0f && Math.abs(position().ax - 0.5f) < 0.01f
-                    ? ((BossBarHudAccessor) client.inGameHud.getBossBarHud()).phasecore$bars().size() : 0;
-            below.set(preview || bars == 0 ? 0f : Math.min(bars * 19f + 2f, client.getWindow().getScaledHeight() / 3f));
-            hidden.set(!preview && client.options.playerListKey.isPressed());
+                    ? ((BossBarHudAccessor) client.gui.getBossOverlay()).phasecore$bars().size() : 0;
+            below.set(preview || bars == 0 ? 0f : Math.min(bars * 19f + 2f, client.getWindow().getGuiScaledHeight() / 3f));
+            hidden.set(!preview && client.options.keyPlayerList.isDown());
         }
 
         /** Space before the title: the coloured disc of an event, or the small glyph of a plain notice. */
@@ -313,15 +314,15 @@ public final class PhaseIsland extends HudModule {
             return kind == Notices.Kind.TOTEM || kind == Notices.Kind.KILL || kind == Notices.Kind.SHOT;
         }
 
-        private void updateIdle(MinecraftClient client) {
-            boolean world = idle.is("world") && client.world != null;
+        private void updateIdle(Minecraft client) {
+            boolean world = idle.is("world") && client.level != null;
             int key;
             if (world) {
                 // the server's own time, also while the atmosphere shows another one
-                long server = client.world.getLevelProperties().getTimeOfDay();
+                long server = client.level.getLevelData().getDayTime();
                 int t = (int) Math.floorMod(server, 24000L);
                 key = t * 60 / 1000 | 1 << 20;
-                moonPhase = client.world.getDimension().getMoonPhase(server);
+                moonPhase = GameCompat.moonPhase(client.level, server);
                 if (key != idleKey) {
                     idleText = FloatSetting.timeOfDay(t);
                 }
@@ -353,7 +354,7 @@ public final class PhaseIsland extends HudModule {
         }
 
         @Override
-        public void render(Gfx g, MinecraftClient client, boolean preview) {
+        public void render(Gfx g, Minecraft client, boolean preview) {
             boolean rest = resting();
             float e = notice ? open : 0f;
             float restW = rest ? idleW + 24f : H;

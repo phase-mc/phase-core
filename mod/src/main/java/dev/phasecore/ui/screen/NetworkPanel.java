@@ -8,15 +8,15 @@ import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Icons;
 import dev.phasecore.ui.render.Icons.Icon;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ConfirmLinkScreen;
-import net.minecraft.client.gui.screen.OpenToLanScreen;
-import net.minecraft.client.network.ServerInfo;
-import net.minecraft.util.NetworkUtils;
-import net.minecraft.server.command.PublishCommand;
-import net.minecraft.server.integrated.IntegratedServer;
-import net.minecraft.text.Text;
-import net.minecraft.world.GameMode;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ConfirmLinkScreen;
+import net.minecraft.client.gui.screens.ShareToLanScreen;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.commands.PublishCommand;
+import net.minecraft.util.HttpUtil;
+import net.minecraft.world.level.GameType;
 
 import java.util.List;
 import java.util.Optional;
@@ -36,7 +36,7 @@ public final class NetworkPanel {
     }
 
     public void render(Gfx g, Ui ui, float x, float y, float w, float h) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         float colW = Math.min(w - 32, 440);
         float cx = x + (w - colW) / 2f;
         float cy = y + 14;
@@ -74,8 +74,8 @@ public final class NetworkPanel {
         return h;
     }
 
-    private float worldCard(Gfx g, Ui ui, MinecraftClient client, float x, float y, float w) {
-        IntegratedServer server = client.getServer();
+    private float worldCard(Gfx g, Ui ui, Minecraft client, float x, float y, float w) {
+        IntegratedServer server = client.getSingleplayerServer();
         int port = LanStatus.openPort(client);
         String title = Txt.tr("phase-core.network.world");
         float bw = 0;
@@ -83,7 +83,7 @@ public final class NetworkPanel {
         int dot;
         List<String> body;
         float btnW = 0;
-        if (client.world == null) {
+        if (client.level == null) {
             status = Txt.tr("phase-core.network.world.none");
             dot = Colors.ASH;
             body = Txt.wrap(g, Txt.tr("phase-core.network.world.none_hint"), Txt.SMALL, w - 150, 2);
@@ -95,7 +95,7 @@ public final class NetworkPanel {
             return h;
         }
         if (server == null) {
-            ServerInfo info = client.getCurrentServerEntry();
+            ServerData info = client.getCurrentServer();
             status = Txt.tr("phase-core.network.world.remote");
             dot = Colors.OK;
             String name = info != null ? info.name : Txt.tr("phase-core.network.world.server");
@@ -120,17 +120,17 @@ public final class NetworkPanel {
         float by = y + h - W.BUTTON_H - 10;
         W.primary(ui, g, "world#open", x + 40, by, btnW, W.BUTTON_H, open, null, true, () -> publish(client, server));
         W.secondary(ui, g, "world#more", x + 40 + btnW + 6, by, moreW, W.BUTTON_H, more, null, true,
-                () -> client.setScreen(new OpenToLanScreen(screen)));
+                () -> client.setScreen(new ShareToLanScreen(screen)));
         return h;
     }
 
-    private void publish(MinecraftClient client, IntegratedServer server) {
-        int port = NetworkUtils.findLocalPort();
-        GameMode mode = client.interactionManager != null ? client.interactionManager.getCurrentGameMode() : GameMode.SURVIVAL;
-        boolean ok = server.openToLan(mode, false, port);
-        Text text = ok ? PublishCommand.getStartedText(port) : Text.translatable("commands.publish.failed");
-        client.inGameHud.getChatHud().addMessage(text);
-        client.updateWindowTitle();
+    private void publish(Minecraft client, IntegratedServer server) {
+        int port = HttpUtil.getAvailablePort();
+        GameType mode = client.gameMode != null ? client.gameMode.getPlayerMode() : GameType.SURVIVAL;
+        boolean ok = server.publishServer(mode, false, port);
+        Component text = ok ? PublishCommand.getSuccessMessage(port) : Component.translatable("commands.publish.failed");
+        client.gui.getChat().addMessage(text);
+        client.updateTitle();
         screen.toast(ok ? Txt.tr("phase-core.network.world.opened", port) : Txt.tr("phase-core.network.world.failed"));
     }
 
@@ -163,7 +163,7 @@ public final class NetworkPanel {
                     : "phase-core.network.desktop.failed"));
         } else if (state == LanStatus.Desktop.NOT_INSTALLED || state == LanStatus.Desktop.UNSUPPORTED) {
             label = Txt.tr("phase-core.network.desktop.site");
-            action = () -> ConfirmLinkScreen.open(screen, SITE);
+            action = () -> ConfirmLinkScreen.confirmLinkNow(screen, SITE);
         }
         float bw = label == null ? 0 : W.labelWidth(g, label, null, Txt.BODY) + 24;
         List<String> body = Txt.wrap(g, Txt.tr("phase-core.network.desktop.hint"), Txt.SMALL, w - 60 - bw, 2);

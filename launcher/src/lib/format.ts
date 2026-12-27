@@ -48,6 +48,12 @@ export function formatClock(ts: number): string {
   return new Intl.DateTimeFormat(i18n.locale, { hour: "2-digit", minute: "2-digit" }).format(ts);
 }
 
+/** «27 дек., 21:40»; год — только если он другой. */
+export function formatDateTime(ts: number, now = Date.now()): string {
+  const year = new Date(ts).getFullYear() === new Date(now).getFullYear() ? undefined : "numeric";
+  return new Intl.DateTimeFormat(i18n.locale, { day: "numeric", month: "short", year, hour: "2-digit", minute: "2-digit" }).format(ts);
+}
+
 /** Короткий вид UUID: первые 8 символов. */
 export function shortId(uuid: string): string {
   return uuid.replace(/-/g, "").slice(0, 8);

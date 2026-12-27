@@ -1,10 +1,12 @@
 <script lang="ts">
-  // Мастер нового профиля: строго 1.21.1 · Fabric, основа — пресет Phase, чистый Fabric или .mrpack.
+  // Мастер нового профиля: версия Minecraft и основа — пресет Phase, чистый Fabric или .mrpack.
   import { Check, FileArchive, Gauge, Package } from "@lucide/svelte";
-  import { api, isTauri, pickMrpack, type PackImportResult } from "../lib/api";
+  import { api, isTauri, pickMrpack, type GameVersion, type PackImportResult } from "../lib/api";
   import { t, tk } from "../lib/i18n/index.svelte";
   import { app, errorText } from "../lib/stores/app.svelte";
   import { nameError } from "../lib/validate";
+  import { DEFAULT_VERSION, suggestedVersion } from "../lib/versions";
+  import VersionPicker from "./VersionPicker.svelte";
 
   type Base = "phase" | "fabric" | "mrpack";
 
@@ -15,8 +17,11 @@
   let file = $state<string | null>(null);
   let error = $state<string | null>(null);
   let working = $state(false);
+  let version = $state(DEFAULT_VERSION);
+  let versions = $state<GameVersion[]>([]);
 
   const fileName = $derived(file ? (file.split(/[\\/]/).pop() ?? file) : null);
+  const noMod = $derived(versions.find((v) => v.id === version)?.phaseMod === false);
   const pack = $derived(app.packProgress);
   const packPct = $derived(pack && pack.total > 0 ? Math.round((pack.current / pack.total) * 100) : 0);
 
@@ -32,6 +37,14 @@
       name = "";
       file = null;
       error = null;
+      version = DEFAULT_VERSION;
+      void api
+        .listGameVersions()
+        .then((list) => {
+          versions = list;
+          if (version === DEFAULT_VERSION) version = suggestedVersion(list);
+        })
+        .catch(() => {});
       el.showModal();
       requestAnimationFrame(() => input?.focus());
     } else if (!app.newProfileOpen && el?.open) el.close();
@@ -88,7 +101,7 @@
         app.profiles = res.profiles;
         done(res.profileId, res.skipped);
       } else {
-        app.profiles = await api.profileCreate(trimmed, base);
+        app.profiles = await api.profileCreate(trimmed, base, version);
         done(app.profiles.activeId);
       }
     } catch (er) {
@@ -152,6 +165,14 @@
           <button type="button" class="btn btn-secondary btn-sm" disabled={working} onclick={pick}>
             {fileName ? t("profiles.wizard.pickAgain") : t("profiles.wizard.pick")}
           </button>
+        </div>
+      {/if}
+
+      {#if base !== "mrpack"}
+        <div class="lbl" id="np-version">{t("profiles.wizard.version")}</div>
+        <div class="ver">
+          <VersionPicker bind:value={version} disabled={working} labelledby="np-version" />
+          {#if noMod}<p class="caption vnote">{t("profiles.wizard.versionNoMod", { v: version })}</p>{/if}
         </div>
       {/if}
 
@@ -313,6 +334,13 @@
   }
   .fname.none {
     color: var(--ash);
+  }
+  .ver {
+    margin-bottom: 16px;
+  }
+  .vnote {
+    margin: 8px 0 0;
+    line-height: 1.5;
   }
   .prog {
     display: flex;

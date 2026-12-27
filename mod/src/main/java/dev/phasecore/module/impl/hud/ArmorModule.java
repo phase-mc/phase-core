@@ -1,5 +1,6 @@
 package dev.phasecore.module.impl.hud;
 
+import dev.phasecore.compat.GuiPose;
 import dev.phasecore.config.HudPosition;
 import dev.phasecore.hud.HudElement;
 import dev.phasecore.hud.HudModule;
@@ -11,11 +12,11 @@ import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.render.FontTiers.Weight;
 import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /** Worn armour and held items with durability as a number, a percentage or the vanilla bar. */
 public final class ArmorModule extends HudModule {
@@ -55,9 +56,9 @@ public final class ArmorModule extends HudModule {
         private ItemStack[] sample() {
             if (sample == null) {
                 ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-                sword.setDamage(312);
+                sword.setDamageValue(312);
                 ItemStack chest = new ItemStack(Items.DIAMOND_CHESTPLATE);
-                chest.setDamage(120);
+                chest.setDamageValue(120);
                 sample = new ItemStack[]{new ItemStack(Items.DIAMOND_HELMET), chest, new ItemStack(Items.DIAMOND_LEGGINGS),
                         new ItemStack(Items.DIAMOND_BOOTS), sword, new ItemStack(Items.TOTEM_OF_UNDYING)};
             }
@@ -65,13 +66,13 @@ public final class ArmorModule extends HudModule {
         }
 
         @Override
-        protected boolean hasContent(MinecraftClient client) {
+        protected boolean hasContent(Minecraft client) {
             return count > 0;
         }
 
         @Override
-        public void update(MinecraftClient client, boolean preview) {
-            ClientPlayerEntity player = client.player;
+        public void update(Minecraft client, boolean preview) {
+            LocalPlayer player = client.player;
             boolean useSample = preview && (player == null || isEmpty(player));
             count = 0;
             float maxW = 0;
@@ -79,12 +80,12 @@ public final class ArmorModule extends HudModule {
                 if (!showHands.on() && i >= 4) {
                     continue;
                 }
-                ItemStack stack = useSample ? sample()[i] : (player == null ? ItemStack.EMPTY : player.getEquippedStack(SLOTS[i]));
+                ItemStack stack = useSample ? sample()[i] : (player == null ? ItemStack.EMPTY : player.getItemBySlot(SLOTS[i]));
                 if (stack.isEmpty()) {
                     continue;
                 }
                 int k = count++;
-                int dmg = stack.isDamageable() ? stack.getDamage() : -1;
+                int dmg = stack.isDamageableItem() ? stack.getDamageValue() : -1;
                 if (stacks[k] != stack || lastDamage[k] != dmg || lastCount[k] != stack.getCount()) {
                     stacks[k] = stack;
                     lastDamage[k] = dmg;
@@ -96,9 +97,9 @@ public final class ArmorModule extends HudModule {
             textW = maxW;
         }
 
-        private boolean isEmpty(ClientPlayerEntity player) {
+        private boolean isEmpty(LocalPlayer player) {
             for (EquipmentSlot slot : SLOTS) {
-                if (!player.getEquippedStack(slot).isEmpty()) {
+                if (!player.getItemBySlot(slot).isEmpty()) {
                     return false;
                 }
             }
@@ -106,13 +107,13 @@ public final class ArmorModule extends HudModule {
         }
 
         private void rebuild(int k, ItemStack stack) {
-            if (stack.isDamageable() && !durability.is("bar")) {
+            if (stack.isDamageableItem() && !durability.is("bar")) {
                 int max = stack.getMaxDamage();
-                int left = max - stack.getDamage();
+                int left = max - stack.getDamageValue();
                 float f = max > 0 ? left / (float) max : 1f;
                 texts[k] = durability.is("percent") ? Math.round(f * 100f) + "%" : Integer.toString(left);
                 colors[k] = f > 0.5f ? Colors.BONE : (f > 0.2f ? Colors.WARN : Colors.DANGER);
-            } else if (!stack.isDamageable() && stack.getCount() > 1) {
+            } else if (!stack.isDamageableItem() && stack.getCount() > 1) {
                 texts[k] = Integer.toString(stack.getCount());
                 colors[k] = Colors.BONE;
             } else {
@@ -142,7 +143,7 @@ public final class ArmorModule extends HudModule {
         }
 
         @Override
-        public void render(Gfx g, MinecraftClient client, boolean preview) {
+        public void render(Gfx g, Minecraft client, boolean preview) {
             style.plate(g, width(), height());
             boolean bar = durability.is("bar");
             for (int k = 0; k < count; k++) {
@@ -150,13 +151,13 @@ public final class ArmorModule extends HudModule {
                 float ix = vertical() ? 4 : 4 + k * 18;
                 float iy = vertical() ? 4 + k * 18 : 4;
                 g.beforeOther();
-                g.ctx().getMatrices().push();
-                g.ctx().getMatrices().translate(ix, iy, 0);
-                g.ctx().drawItem(stack, 0, 0);
+                GuiPose.push(g.ctx());
+                GuiPose.translate(g.ctx(), ix, iy);
+                g.ctx().renderItem(stack, 0, 0);
                 if (bar) {
-                    g.ctx().drawItemInSlot(Txt.font(), stack, 0, 0);
+                    g.ctx().renderItemDecorations(Txt.font(), stack, 0, 0);
                 }
-                g.ctx().getMatrices().pop();
+                GuiPose.pop(g.ctx());
                 g.flush();
                 if (!texts[k].isEmpty()) {
                     if (vertical()) {

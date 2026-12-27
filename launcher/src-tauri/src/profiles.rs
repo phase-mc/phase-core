@@ -11,7 +11,8 @@ use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
-pub use crate::mc::MC_VERSION;
+use crate::mc::DEFAULT_MC_VERSION;
+use crate::versions;
 /// Прежнее имя профиля по умолчанию (до v0.2.1); при загрузке заменяется локализованным.
 const LEGACY_DEFAULT_NAME: &str = "Phase Core";
 
@@ -29,6 +30,10 @@ pub const LOG_TAIL_LINES: usize = 2000;
 
 fn default_true() -> bool {
     true
+}
+
+fn default_mc_version() -> String {
+    DEFAULT_MC_VERSION.to_string()
 }
 
 /// Основа нового профиля: с ядром оптимизации или чистый Fabric.
@@ -65,6 +70,8 @@ pub enum FpsPreset {
 pub struct Profile {
     pub id: String,
     pub name: String,
+    /// Версия игры — источник истины для запуска, модов и каталога.
+    #[serde(default = "default_mc_version")]
     pub mc_version: String,
     pub loader: String,
     pub loader_version: Option<String>,
@@ -110,6 +117,10 @@ pub struct ProfileOverview {
     pub ram_mb: u32,
     pub size_bytes: u64,
     pub core: Vec<CoreModStatus>,
+    /// Под версию профиля есть мод Phase Core.
+    pub phase_mod: bool,
+    /// Версия умеет прямой вход в мир и на сервер.
+    pub quick_play: bool,
 }
 
 /// Цвет значка 0..359 из id.
@@ -128,11 +139,11 @@ pub fn validate_name(name: &str) -> ApiResult<String> {
     Ok(name.to_string())
 }
 
-fn make_profile(paths: &Paths, id: &str, name: &str, now: i64) -> Profile {
+fn make_profile(paths: &Paths, id: &str, name: &str, mc: &str, now: i64) -> Profile {
     Profile {
         id: id.to_string(),
         name: name.to_string(),
-        mc_version: MC_VERSION.to_string(),
+        mc_version: mc.to_string(),
         loader: "fabric".to_string(),
         loader_version: None,
         fps_preset: FpsPreset::Balanced,
@@ -154,7 +165,7 @@ fn make_profile(paths: &Paths, id: &str, name: &str, now: i64) -> Profile {
 impl ProfilesState {
     pub fn fresh(paths: &Paths, now: i64, lang: Language) -> Self {
         Self {
-            profiles: vec![make_profile(paths, DEFAULT_PROFILE, default_name(lang), now)],
+            profiles: vec![make_profile(paths, DEFAULT_PROFILE, default_name(lang), DEFAULT_MC_VERSION, now)],
             active_id: DEFAULT_PROFILE.to_string(),
         }
     }
@@ -175,6 +186,10 @@ impl ProfilesState {
                 .map(|d| d.to_string_lossy().to_string())
                 .unwrap_or_default();
             p.hue %= 360;
+            // Строка идёт в пути и адреса: испорченная правкой файла заменяется.
+            if !versions::is_valid_id(&p.mc_version) {
+                p.mc_version = default_mc_version();
+            }
             if p.id == DEFAULT_PROFILE && p.name == LEGACY_DEFAULT_NAME {
                 p.name = default_name(lang).to_string();
             }
@@ -231,10 +246,11 @@ impl ProfilesState {
         paths::gen_id("profile", name, &taken)
     }
 
-    pub fn create(&mut self, paths: &Paths, name: &str, base: ProfileBase, now: i64) -> ApiResult<Profile> {
+    /// `mc` уже проверена по списку версий (`versions::ensure_supported`).
+    pub fn create(&mut self, paths: &Paths, name: &str, base: ProfileBase, mc: &str, now: i64) -> ApiResult<Profile> {
         let name = validate_name(name)?;
         let id = self.new_id(&name);
-        let mut profile = make_profile(paths, &id, &name, now);
+        let mut profile = make_profile(paths, &id, &name, mc, now);
         profile.core = base == ProfileBase::Phase;
         std::fs::create_dir_all(&profile.game_dir)?;
         self.profiles.push(profile.clone());
@@ -248,6 +264,7 @@ impl ProfilesState {
         paths: &Paths,
         id: &str,
         name: &str,
+        mc: &str,
         pack: PackSource,
         loader_version: Option<String>,
         now: i64,
@@ -255,7 +272,7 @@ impl ProfilesState {
         if self.profiles.iter().any(|p| p.id == id) {
             return Err(ApiError::busy("Профиль с таким id уже появился, повтори импорт"));
         }
-        let mut profile = make_profile(paths, id, name, now);
+        let mut profile = make_profile(paths, id, name, mc, now);
         profile.core = false;
         profile.loader_version = loader_version;
         profile.pack = Some(pack);
@@ -273,6 +290,14 @@ impl ProfilesState {
     pub fn set_active(&mut self, id: &str) -> ApiResult<()> {
         self.get(id)?;
         self.active_id = id.to_string();
+        Ok(())
+    }
+
+    /// Смена версии игры: прежний Fabric Loader (в том числе пин модпака) к новой не относится.
+    pub fn set_mc_version(&mut self, id: &str, mc: &str) -> ApiResult<()> {
+        let p = self.get_mut(id)?;
+        p.mc_version = mc.to_string();
+        p.loader_version = None;
         Ok(())
     }
 
@@ -307,7 +332,7 @@ impl ProfilesState {
         let src = self.get(id)?.clone();
         let name = validate_name(name)?;
         let new_id = self.new_id(&name);
-        let mut copy = make_profile(paths, &new_id, &name, now);
+        let mut copy = make_profile(paths, &new_id, &name, &src.mc_version, now);
         copy.fps_preset = src.fps_preset;
         copy.companion = src.companion;
         copy.loader_version = src.loader_version.clone();
@@ -323,6 +348,11 @@ impl ProfilesState {
                 util::copy_recursive(&p, &to.join(part))?;
             }
         }
+        // Оборванная смена версии отменяется и в копии.
+        crate::version_change::recover(to, &src.mc_version);
+        // Идёт поиск виновного мода: в копии он не нужен, выключенные им моды включаем. Битый файл поиска
+        // копия покажет сама, как и исходный профиль.
+        let _ = crate::culprit::finish(to, false);
         self.profiles.push(copy.clone());
         self.active_id = copy.id.clone();
         Ok(copy)
@@ -376,6 +406,8 @@ pub fn overview(profile: &Profile, ram_mb: u32) -> ProfileOverview {
         ram_mb,
         size_bytes: util::dir_size(dir),
         core: core::status(dir, profile.fps_preset),
+        phase_mod: core::local_mod_support()(&profile.mc_version),
+        quick_play: versions::has_quick_play(&profile.mc_version),
     }
 }
 
@@ -462,10 +494,10 @@ mod tests {
     fn generated_ids_are_safe_and_unique() {
         let (_d, paths) = setup();
         let mut s = ProfilesState::load(&paths, 0, Language::Ru);
-        let a = s.create(&paths, "Survival", ProfileBase::Phase, 1).unwrap();
-        let b = s.create(&paths, "Survival", ProfileBase::Phase, 2).unwrap();
-        let c = s.create(&paths, "Привет!", ProfileBase::Phase, 3).unwrap();
-        let d = s.create(&paths, "Default", ProfileBase::Phase, 4).unwrap();
+        let a = s.create(&paths, "Survival", ProfileBase::Phase, "1.21.1", 1).unwrap();
+        let b = s.create(&paths, "Survival", ProfileBase::Phase, "1.21.1", 2).unwrap();
+        let c = s.create(&paths, "Привет!", ProfileBase::Phase, "1.21.1", 3).unwrap();
+        let d = s.create(&paths, "Default", ProfileBase::Phase, "1.21.1", 4).unwrap();
         let ids = [&a.id, &b.id, &c.id, &d.id];
         for id in ids {
             assert!(paths::is_safe_id(id), "{id}");
@@ -480,8 +512,8 @@ mod tests {
         all.dedup();
         assert_eq!(all.len(), s.profiles.len());
         assert!(Path::new(&a.game_dir).starts_with(paths.profiles_root()));
-        assert!(s.create(&paths, "   ", ProfileBase::Phase, 5).is_err());
-        assert!(s.create(&paths, &"x".repeat(33), ProfileBase::Phase, 5).is_err());
+        assert!(s.create(&paths, "   ", ProfileBase::Phase, "1.21.1", 5).is_err());
+        assert!(s.create(&paths, &"x".repeat(33), ProfileBase::Phase, "1.21.1", 5).is_err());
     }
 
     #[test]
@@ -490,7 +522,7 @@ mod tests {
         let mut s = ProfilesState::load(&paths, 0, Language::Ru);
         let err = s.delete(&paths, "default", None).unwrap_err();
         assert_eq!(err.code, ErrorCode::LastProfile);
-        let p = s.create(&paths, "Second", ProfileBase::Phase, 1).unwrap();
+        let p = s.create(&paths, "Second", ProfileBase::Phase, "1.21.1", 1).unwrap();
         let err = s.delete(&paths, &p.id, Some(&p.id)).unwrap_err();
         assert_eq!(err.code, ErrorCode::GameRunning);
         assert_eq!(s.delete(&paths, "nope", None).unwrap_err().code, ErrorCode::NotFound);
@@ -545,11 +577,15 @@ mod tests {
         let (_d, paths) = setup();
         let mut s = ProfilesState::load(&paths, 0, Language::Ru);
         let pack = PackSource { name: "P".into(), version: Some("1".into()), project_id: None };
-        let p = s.add_imported(&paths, "pack-x", "Pack", pack.clone(), Some("0.16.5".into()), 3).unwrap();
+        let p = s.add_imported(&paths, "pack-x", "Pack", "26.4.1", pack.clone(), Some("0.16.5".into()), 3).unwrap();
         assert!(!p.core && p.pack == Some(pack.clone()));
         assert_eq!(p.pinned_loader(), Some("0.16.5"));
+        let mut changed = s.clone();
+        changed.set_mc_version(&p.id, "1.21.11").unwrap();
+        let moved = changed.get(&p.id).unwrap();
+        assert_eq!((moved.mc_version.as_str(), moved.pinned_loader(), moved.pack.clone()), ("1.21.11", None, p.pack.clone()));
         assert_eq!(s.active_id, "pack-x");
-        assert_eq!(s.add_imported(&paths, "pack-x", "Pack", pack, None, 4).unwrap_err().code, ErrorCode::Busy);
+        assert_eq!(s.add_imported(&paths, "pack-x", "Pack", "26.4.1", pack, None, 4).unwrap_err().code, ErrorCode::Busy);
         let v = serde_json::to_value(&p).unwrap();
         assert_eq!(v["pack"]["name"], "P");
         assert!(v["pack"]["projectId"].is_null());
@@ -561,9 +597,9 @@ mod tests {
     fn create_with_base_sets_core() {
         let (_d, paths) = setup();
         let mut s = ProfilesState::load(&paths, 0, Language::Ru);
-        let a = s.create(&paths, "A", ProfileBase::Phase, 1).unwrap();
+        let a = s.create(&paths, "A", ProfileBase::Phase, "1.21.1", 1).unwrap();
         assert!(a.core);
-        let b = s.create(&paths, "B", ProfileBase::Fabric, 2).unwrap();
+        let b = s.create(&paths, "B", ProfileBase::Fabric, "1.21.1", 2).unwrap();
         assert!(!b.core);
         assert_eq!(s.active_id, b.id);
         assert_eq!(serde_json::from_str::<ProfileBase>("\"fabric\"").unwrap(), ProfileBase::Fabric);
@@ -596,13 +632,29 @@ mod tests {
     }
 
     #[test]
+    fn profile_version_is_kept_and_sanitized() {
+        let (_d, paths) = setup();
+        let mut s = ProfilesState::load(&paths, 0, Language::Ru);
+        let p = s.create(&paths, "Старый", ProfileBase::Phase, "1.16.5", 1).unwrap();
+        assert_eq!(s.duplicate(&paths, &p.id, "Копия", 2).unwrap().mc_version, "1.16.5");
+        s.profiles[0].mc_version = "../evil".into();
+        s.save(&paths).unwrap();
+        let back = ProfilesState::load(&paths, 0, Language::Ru);
+        assert_eq!(back.profiles[0].mc_version, "1.21.1");
+        assert_eq!(back.get(&p.id).unwrap().mc_version, "1.16.5");
+        let text = std::fs::read_to_string(paths.profiles_file()).unwrap().replace(r#""mcVersion": "1.16.5","#, "");
+        std::fs::write(paths.profiles_file(), text).unwrap();
+        assert_eq!(ProfilesState::load(&paths, 0, Language::Ru).get(&p.id).unwrap().mc_version, "1.21.1");
+    }
+
+    #[test]
     fn default_name_migration_only_for_untouched_default() {
         let (_d, paths) = setup();
         let mut s = ProfilesState::load(&paths, 0, Language::Ru);
         s.rename("default", "Моя сборка").unwrap();
         s.save(&paths).unwrap();
         assert_eq!(ProfilesState::load(&paths, 0, Language::En).profiles[0].name, "Моя сборка");
-        let other = s.create(&paths, "Phase Core", ProfileBase::Phase, 1).unwrap();
+        let other = s.create(&paths, "Phase Core", ProfileBase::Phase, "1.21.1", 1).unwrap();
         s.save(&paths).unwrap();
         let back = ProfilesState::load(&paths, 0, Language::En);
         assert_eq!(back.get(&other.id).unwrap().name, "Phase Core");

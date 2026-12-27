@@ -1,5 +1,6 @@
 package dev.phasecore.module.impl.hud;
 
+import dev.phasecore.compat.GuiImages;
 import dev.phasecore.config.HudPosition;
 import dev.phasecore.hud.HudElement;
 import dev.phasecore.hud.HudModule;
@@ -10,15 +11,14 @@ import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.render.FontTiers.Weight;
 import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffectUtil;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffectUtil;
+import net.minecraft.world.effect.MobEffects;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -28,7 +28,7 @@ import java.util.List;
 /** Active effects with icon, level and time left; strings change once per second at most. */
 public final class PotionModule extends HudModule {
     private static final int MAX = 12;
-    private static final Comparator<StatusEffectInstance> LONGEST_FIRST =
+    private static final Comparator<MobEffectInstance> LONGEST_FIRST =
             (a, b) -> Integer.compare(b.getDuration(), a.getDuration());
     /** Left, a little under the middle: between the coordinates and the target card. */
     static final HudPosition PLACE = new HudPosition(0f, 0.5f, 4, 10);
@@ -46,9 +46,9 @@ public final class PotionModule extends HudModule {
     }
 
     private final class Element extends HudElement {
-        private final List<RegistryEntry<StatusEffect>> types = new ArrayList<>();
-        private final List<StatusEffectInstance> effects = new ArrayList<>();
-        private final StatusEffectInstance[] sample = new StatusEffectInstance[2];
+        private final List<Holder<MobEffect>> types = new ArrayList<>();
+        private final List<MobEffectInstance> effects = new ArrayList<>();
+        private final MobEffectInstance[] sample = new MobEffectInstance[2];
         private final String[] names = new String[MAX];
         private final String[] times = new String[MAX];
         private final boolean[] ending = new boolean[MAX];
@@ -56,7 +56,7 @@ public final class PotionModule extends HudModule {
         private int count;
         private float textW;
         private int epoch = -1;
-        private ClientPlayerEntity seenBy;
+        private LocalPlayer seenBy;
         private int seenAge = -1;
         private boolean seenLevel;
 
@@ -65,41 +65,46 @@ public final class PotionModule extends HudModule {
         }
 
         @Override
-        protected boolean hasContent(MinecraftClient client) {
+        protected boolean hasContent(Minecraft client) {
             return count > 0;
         }
 
         @Override
-        public void update(MinecraftClient client, boolean preview) {
-            ClientPlayerEntity player = client.player;
+        public void update(Minecraft client, boolean preview) {
+            LocalPlayer player = client.player;
             boolean langChanged = epoch != Txt.epoch();
-            if (!preview && player != null && player == seenBy && player.age == seenAge && seenLevel == showLevel.on()
+            if (!preview && player != null && player == seenBy && player.tickCount == seenAge && seenLevel == showLevel.on()
                     && !langChanged) {
                 // effects only change on ticks; the text width still follows the HUD scale
                 measure();
                 return;
             }
             seenBy = preview ? null : player;
-            seenAge = player == null ? -1 : player.age;
+            seenAge = player == null ? -1 : player.tickCount;
             seenLevel = showLevel.on();
             effects.clear();
             if (player != null) {
-                for (StatusEffectInstance e : player.getStatusEffects()) {
-                    if (e.shouldShowIcon()) {
+                for (MobEffectInstance e : player.getActiveEffects()) {
+                    if (e.showIcon()) {
                         effects.add(e);
                     }
                 }
             }
             if (effects.isEmpty() && preview) {
                 if (sample[0] == null) {
-                    sample[0] = new StatusEffectInstance(StatusEffects.SPEED, 20 * 95, 1);
-                    sample[1] = new StatusEffectInstance(StatusEffects.STRENGTH, 20 * 8, 0);
+                    //? if >=1.21.11 {
+                    /*sample[0] = new MobEffectInstance(MobEffects.SPEED, 20 * 95, 1);
+                    sample[1] = new MobEffectInstance(MobEffects.STRENGTH, 20 * 8, 0);
+                    *///?} else {
+                    sample[0] = new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 20 * 95, 1);
+                    sample[1] = new MobEffectInstance(MobEffects.DAMAGE_BOOST, 20 * 8, 0);
+                    //?}
                 }
                 effects.add(sample[0]);
                 effects.add(sample[1]);
             }
             effects.sort(LONGEST_FIRST);
-            float tickRate = client.world != null ? client.world.getTickManager().getTickRate() : 20f;
+            float tickRate = client.level != null ? client.level.tickRateManager().tickrate() : 20f;
             epoch = Txt.epoch();
             if (langChanged) {
                 // rows without an effect right now would keep the old language
@@ -108,19 +113,19 @@ public final class PotionModule extends HudModule {
             count = Math.min(MAX, effects.size());
             types.clear();
             for (int i = 0; i < count; i++) {
-                StatusEffectInstance e = effects.get(i);
-                types.add(e.getEffectType());
-                long key = ((long) e.getEffectType().hashCode() << 32) ^ ((long) e.getAmplifier() << 24)
-                        ^ (e.isInfinite() ? -1 : e.getDuration() / 20) ^ (showLevel.on() ? 1L << 62 : 0);
+                MobEffectInstance e = effects.get(i);
+                types.add(e.getEffect());
+                long key = ((long) e.getEffect().hashCode() << 32) ^ ((long) e.getAmplifier() << 24)
+                        ^ (e.isInfiniteDuration() ? -1 : e.getDuration() / 20) ^ (showLevel.on() ? 1L << 62 : 0);
                 if (keys[i] != key || names[i] == null) {
                     keys[i] = key;
-                    String name = Text.translatable(e.getTranslationKey()).getString();
+                    String name = Component.translatable(e.getDescriptionId()).getString();
                     if (showLevel.on() && e.getAmplifier() > 0 && e.getAmplifier() < 10) {
-                        name += " " + Text.translatable("enchantment.level." + (e.getAmplifier() + 1)).getString();
+                        name += " " + Component.translatable("enchantment.level." + (e.getAmplifier() + 1)).getString();
                     }
                     names[i] = name;
-                    times[i] = StatusEffectUtil.getDurationText(e, 1f, tickRate).getString();
-                    ending[i] = !e.isInfinite() && e.getDuration() < 20 * 10;
+                    times[i] = MobEffectUtil.formatDuration(e, 1f, tickRate).getString();
+                    ending[i] = !e.isInfiniteDuration() && e.getDuration() < 20 * 10;
                 }
             }
             measure();
@@ -145,14 +150,13 @@ public final class PotionModule extends HudModule {
         }
 
         @Override
-        public void render(Gfx g, MinecraftClient client, boolean preview) {
+        public void render(Gfx g, Minecraft client, boolean preview) {
             style.plate(g, width(), height());
             boolean sh = style.textShadow();
             for (int i = 0; i < count; i++) {
                 float y = 4 + i * 20;
-                Sprite sprite = client.getStatusEffectSpriteManager().getSprite(types.get(i));
                 g.beforeOther();
-                g.ctx().drawSprite(5, (int) y + 1, 0, 16, 16, sprite);
+                GuiImages.effect(g.ctx(), types.get(i), 5, (int) y + 1, 16);
                 g.flush();
                 Txt.draw(g, names[i], 25, y + 1.5f, 1f, Colors.BONE, sh);
                 Txt.mono(g, times[i], 25, y + 11f, 0.8f, ending[i] ? Colors.WARN : Colors.DUST, Weight.MEDIUM, sh);

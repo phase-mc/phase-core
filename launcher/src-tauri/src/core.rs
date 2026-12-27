@@ -1,4 +1,4 @@
-//! Ядро оптимизации: моды Modrinth для всех пресетов, свой мод `phase-core*.jar`.
+//! Ядро оптимизации: моды Modrinth под версию профиля, свой мод `phase-core*.jar`.
 
 use crate::content::{
     self, drop_other_versions, existing_path, index_key, ContentIndex, ContentKind, ContentRecord,
@@ -48,6 +48,9 @@ const MAX_JAR_BYTES: u64 = 64 << 20;
 /// Моды-библиотеки, без которых моды ядра не стартуют и которые не входят в само ядро
 /// (More Culling и Fast Quit требуют Cloth Config).
 const LIBRARIES: &[&str] = &["cloth-config"];
+/// Прежняя запись jar мода: по правилам Fabric это «1.21.1 и новее в ветке 1.21», но мод
+/// собран только под 1.21.1 и на 1.21.2+ роняет игру.
+const LEGACY_MOD_RANGE: &str = "~1.21.1";
 
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -146,6 +149,56 @@ async fn ensure_file(
     net::download(client, &file.url, &on, Some(&hash), &|_, _| {}).await
 }
 
+// ---------- файлы игрока ----------
+
+/// Файл игрока под именем нашего: его нет в индексе и содержимое не то, что ставим мы.
+/// Такой не перезаписываем и не удаляем, в том числе выключенный (`.disabled`).
+pub(crate) fn player_file(index: &ContentIndex, dir: &Path, name: &str, ours: impl Fn(&[u8]) -> bool) -> Option<String> {
+    if index.record(ContentKind::Mod, name).is_some() {
+        return None;
+    }
+    [name.to_string(), format!("{name}{DISABLED_SUFFIX}")].into_iter().find(|n| {
+        let p = dir.join(n);
+        p.exists() && !std::fs::read(&p).is_ok_and(|d| ours(&d))
+    })
+}
+
+pub(crate) fn kept_message(file: &str, what: &str) -> String {
+    format!("Файл mods/{file} ваш — он оставлен, {what} не установлен")
+}
+
+/// Файл игрока занял место новой версии: наша старая рядом с тем же id мода уронила бы запуск.
+pub(crate) fn yield_to_player(game_dir: &Path, index: &mut ContentIndex, slug: &str, theirs: &str) {
+    let dir = ContentKind::Mod.dir(game_dir);
+    if theirs.ends_with(DISABLED_SUFFIX) {
+        return;
+    }
+    let Some(id) = fabric_meta::read_jar(&dir.join(theirs)).map(|m| m.id) else {
+        return;
+    };
+    let duplicate = index
+        .find(ContentKind::Mod, Some(slug), None)
+        .and_then(|(base, _)| existing_path(&dir, &base))
+        .and_then(|(p, _)| fabric_meta::read_jar(&p))
+        .is_some_and(|m| m.id == id);
+    if duplicate {
+        drop_other_versions(game_dir, ContentKind::Mod, index, Some(slug), None, theirs);
+    }
+}
+
+fn player_copy_of(index: &ContentIndex, dir: &Path, file: &content::MrFile) -> Option<String> {
+    let hash = file.hash().ok()?;
+    player_file(index, dir, &file.filename, |d| net::bytes_match(d, &hash))
+}
+
+/// Управляемый мод со слагом `slug` выключен игроком: новый файл тоже ставится выключенным.
+pub(crate) fn managed_disabled(index: &ContentIndex, dir: &Path, slug: &str) -> bool {
+    index
+        .find(ContentKind::Mod, Some(slug), None)
+        .and_then(|(base, _)| existing_path(dir, &base))
+        .is_some_and(|(_, enabled)| !enabled)
+}
+
 type Resolved = (content::MrVersion, content::MrFile);
 
 fn has_local_copy(index: &ContentIndex, dir: &Path, slug: &str) -> bool {
@@ -155,11 +208,11 @@ fn has_local_copy(index: &ContentIndex, dir: &Path, slug: &str) -> bool {
         .unwrap_or(false)
 }
 
-async fn resolve_core(client: &reqwest::Client, slug: String) -> (String, Result<Resolved>) {
+async fn resolve_core(client: &reqwest::Client, slug: String, mc: &str) -> (String, Result<Resolved>) {
     let r = async {
-        let versions = content::fetch_versions(client, &slug, ContentKind::Mod).await?;
-        let (v, f) = content::pick_version(&versions, ContentKind::Mod)
-            .ok_or_else(|| anyhow::anyhow!("нет версии под Fabric 1.21.1"))?;
+        let versions = content::fetch_versions(client, &slug, ContentKind::Mod, mc).await?;
+        let (v, f) = content::pick_version(&versions, ContentKind::Mod, mc)
+            .ok_or_else(|| anyhow::anyhow!("нет версии под Fabric {mc}"))?;
         Ok((v.clone(), f.clone()))
     }
     .await;
@@ -292,10 +345,11 @@ async fn resolve_family(
     cache_dir: &Path,
     mods_dir: &Path,
     slugs: &[String],
+    mc: &str,
 ) -> (HashMap<String, Result<Resolved>>, HashMap<String, Vec<u8>>) {
     let lists: Vec<(String, Result<Vec<content::MrVersion>>)> = stream::iter(slugs.to_vec())
         .map(|slug| async move {
-            let r = content::fetch_versions(client, &slug, ContentKind::Mod).await;
+            let r = content::fetch_versions(client, &slug, ContentKind::Mod, mc).await;
             (slug, r)
         })
         .buffer_unordered(4)
@@ -306,13 +360,13 @@ async fn resolve_family(
     for (slug, r) in lists {
         match r {
             Ok(versions) => {
-                let list: Vec<Resolved> = content::suitable_versions(&versions, ContentKind::Mod)
+                let list: Vec<Resolved> = content::suitable_versions(&versions, ContentKind::Mod, mc)
                     .into_iter()
                     .take(FAMILY_DEPTH)
                     .map(|(v, f)| (v.clone(), f.clone()))
                     .collect();
                 if list.is_empty() {
-                    out.insert(slug, Err(anyhow::anyhow!("нет версии под Fabric 1.21.1")));
+                    out.insert(slug, Err(anyhow::anyhow!("нет версии под Fabric {mc}")));
                 } else {
                     cands.insert(slug, list);
                 }
@@ -387,7 +441,8 @@ fn guard_family_on_disk(index: &ContentIndex, dir: &Path) -> Vec<(String, String
             // Не прочитали Sodium — не судим, решит сам Fabric Loader.
             None => return Vec::new(),
         },
-        None => {}
+        // Свой Sodium игрока (не из индекса) тоже Sodium.
+        None => accepted.extend(mod_metas(dir, true).into_iter().find(|m| m.id == SODIUM_SLUG)),
     }
     let mut off = Vec::new();
     for slug in NEEDS_SODIUM {
@@ -430,14 +485,18 @@ trait LibrarySource {
     async fn fetch(&mut self, project_id: &str) -> Result<Library>;
 }
 
-struct ModrinthLibrary<'a>(&'a reqwest::Client);
+struct ModrinthLibrary<'a> {
+    client: &'a reqwest::Client,
+    mc: &'a str,
+}
 
 impl LibrarySource for ModrinthLibrary<'_> {
     async fn fetch(&mut self, project_id: &str) -> Result<Library> {
-        let versions = content::fetch_versions(self.0, project_id, ContentKind::Mod).await?;
-        let (v, f) = content::pick_version(&versions, ContentKind::Mod)
-            .ok_or_else(|| anyhow::anyhow!("нет версии под Fabric 1.21.1"))?;
-        let data = net::get_bytes_max(self.0, &f.url, MAX_JAR_BYTES).await?;
+        let mc = self.mc;
+        let versions = content::fetch_versions(self.client, project_id, ContentKind::Mod, mc).await?;
+        let (v, f) = content::pick_version(&versions, ContentKind::Mod, mc)
+            .ok_or_else(|| anyhow::anyhow!("нет версии под Fabric {mc}"))?;
+        let data = net::get_bytes_max(self.client, &f.url, MAX_JAR_BYTES).await?;
         if !net::bytes_match(&data, &f.hash()?) {
             anyhow::bail!("файл повреждён при загрузке");
         }
@@ -473,23 +532,39 @@ fn mod_metas(dir: &Path, enabled_only: bool) -> Vec<FabricMeta> {
         .collect()
 }
 
-/// Доставляет обязательные зависимости версии мода ядра, которых в папке нет.
+/// Доставляет обязательные зависимости версии мода ядра, которых в папке нет. `failed` помнит
+/// первую ошибку по проекту на время одного sync: второй мод не ждёт ту же загрузку заново.
 async fn ensure_deps(
     src: &mut impl LibrarySource,
     dir: &Path,
     index: &mut ContentIndex,
     required: &[String],
     core_projects: &HashSet<String>,
+    failed: &mut HashMap<String, String>,
 ) -> Result<()> {
     for pid in required {
         if core_projects.contains(pid) || has_project(index, dir, pid) {
             continue;
         }
-        let lib = src.fetch(pid).await?;
+        if let Some(e) = failed.get(pid) {
+            anyhow::bail!("{e}");
+        }
+        let lib = match src.fetch(pid).await {
+            Ok(lib) => lib,
+            Err(e) => {
+                failed.insert(pid.clone(), format!("{e:#}"));
+                return Err(e);
+            }
+        };
         // Игрок мог положить ту же библиотеку сам — второй копии не нужно.
         let id = fabric_meta::read_jar_bytes(&lib.data).map(|m| m.id);
         if id.is_some_and(|id| mod_metas(dir, false).iter().any(|m| m.id == id)) {
             continue;
+        }
+        if let Some(theirs) = player_file(index, dir, &lib.file_name, |d| d == lib.data) {
+            let message = kept_message(&theirs, "библиотека");
+            failed.insert(pid.clone(), message.clone());
+            anyhow::bail!("{message}");
         }
         net::write_atomic(&dir.join(&lib.file_name), &lib.data)?;
         index.items.insert(
@@ -513,9 +588,27 @@ fn bundles(jar: &Path, id: &str) -> bool {
         .is_some_and(|z| z.file_names().any(|n| n.is_ok_and(|n| n.starts_with(&prefix))))
 }
 
-/// Выключает (`.disabled`) моды ядра, для которых на диске нет нужной библиотеки, чтобы
-/// Fabric Loader не остановил запуск. Возвращает слаг и id библиотеки.
-fn guard_libraries(index: &ContentIndex, dir: &Path) -> Vec<(String, &'static str)> {
+/// Почему мод ядра нельзя оставить: библиотеки нет вовсе или стоит не та версия.
+#[derive(Debug, PartialEq)]
+struct LibraryProblem {
+    slug: String,
+    library: &'static str,
+    /// Версия, которая лежит в `mods/`, но моду не подходит.
+    found: Option<String>,
+}
+
+impl LibraryProblem {
+    fn describe(&self) -> String {
+        match &self.found {
+            Some(v) => format!("библиотека {} версии {v} ему не подходит", self.library),
+            None => format!("нет библиотеки {}", self.library),
+        }
+    }
+}
+
+/// Выключает (`.disabled`) моды ядра, для которых на диске нет подходящей библиотеки, чтобы
+/// Fabric Loader не остановил запуск.
+fn guard_libraries(index: &ContentIndex, dir: &Path) -> Vec<LibraryProblem> {
     let present = mod_metas(dir, true);
     let mut off = Vec::new();
     for (slug, _) in CORE_MODS {
@@ -528,15 +621,19 @@ fn guard_libraries(index: &ContentIndex, dir: &Path) -> Vec<(String, &'static st
         let Some(meta) = fabric_meta::read_jar(&path) else {
             continue;
         };
-        let missing = LIBRARIES.iter().copied().find(|lib| {
-            meta.depends.get(*lib).is_some_and(|alts| {
-                !present.iter().any(|m| m.answers_to(lib) && fabric_meta::matches_any(&m.version, alts))
-                    && !bundles(&path, lib)
+        let problem = LIBRARIES.iter().copied().find_map(|library| {
+            let alts = meta.depends.get(library)?;
+            let installed: Vec<&FabricMeta> = present.iter().filter(|m| m.answers_to(library)).collect();
+            let fits = installed.iter().any(|m| fabric_meta::matches_any(&m.version, alts));
+            (!fits && !bundles(&path, library)).then(|| LibraryProblem {
+                slug: slug.to_string(),
+                library,
+                found: installed.first().map(|m| m.version.clone()),
             })
         });
-        if let Some(lib) = missing {
+        if let Some(problem) = problem {
             if set_file_state(dir, &base, false).is_ok() {
-                off.push((slug.to_string(), lib));
+                off.push(problem);
             }
         }
     }
@@ -549,6 +646,7 @@ pub async fn sync(
     client: &reqwest::Client,
     game_dir: &Path,
     cache_dir: &Path,
+    mc: &str,
     preset: FpsPreset,
     rep: &dyn Reporter,
 ) -> Result<Vec<String>> {
@@ -566,17 +664,18 @@ pub async fn sync(
         .partition(|s| in_family(s));
     // Обычные моды — самая свежая версия; семья Sodium — совместимая связка.
     let mut resolved: HashMap<String, Result<Resolved>> = stream::iter(plain)
-        .map(|slug| resolve_core(client, slug))
+        .map(|slug| resolve_core(client, slug, mc))
         .buffer_unordered(6)
         .collect()
         .await;
-    let (family_resolved, fetched) = resolve_family(client, cache_dir, &dir, &family).await;
+    let (family_resolved, fetched) = resolve_family(client, cache_dir, &dir, &family, mc).await;
     resolved.extend(family_resolved);
     let core_projects: HashSet<String> = resolved
         .values()
         .filter_map(|r| r.as_ref().ok().map(|(v, _)| v.project_id.clone()))
         .collect();
-    let mut libraries = ModrinthLibrary(client);
+    let mut libraries = ModrinthLibrary { client, mc };
+    let mut failed_libraries: HashMap<String, String> = HashMap::new();
     let mut library_errors: HashMap<&str, String> = HashMap::new();
 
     let mut warnings = Vec::new();
@@ -585,6 +684,9 @@ pub async fn sync(
         let slug = *slug;
         rep.report(STAGE, i as u64 + 1, total, &format!("Моды: {}", core_name(slug).unwrap_or_default()));
         if NEEDS_SODIUM.contains(&slug) && sodium_unavailable {
+            if !has_local_copy(&index, &dir, slug) {
+                index.unavailable.insert(slug.to_string());
+            }
             warnings.push(format!("Мод {slug} пропущен: Sodium недоступен"));
             continue;
         }
@@ -608,6 +710,14 @@ pub async fn sync(
         } else {
             existing.as_ref().map(|(_, en)| *en).unwrap_or(true)
         };
+        if let Some(Ok((_, file))) = resolved.get(slug) {
+            if let Some(theirs) = player_copy_of(&index, &dir, file) {
+                yield_to_player(game_dir, &mut index, slug, &theirs);
+                index.unavailable.remove(slug);
+                warnings.push(kept_message(&theirs, &format!("мод {}", core_name(slug).unwrap_or_default())));
+                continue;
+            }
+        }
         let outcome: Result<()> = match resolved.remove(slug) {
             Some(Ok((version, file))) => {
                 let r: Result<()> = async {
@@ -616,7 +726,16 @@ pub async fn sync(
                     if want_enabled {
                         // Неудача не отменяет мод: если библиотеки так и нет, его выключит проверка ниже.
                         let required = content::required_deps(&version);
-                        if let Err(e) = ensure_deps(&mut libraries, &dir, &mut index, &required, &core_projects).await {
+                        let done = ensure_deps(
+                            &mut libraries,
+                            &dir,
+                            &mut index,
+                            &required,
+                            &core_projects,
+                            &mut failed_libraries,
+                        )
+                        .await;
+                        if let Err(e) = done {
                             library_errors.insert(slug, format!("{e:#}"));
                         }
                     }
@@ -655,7 +774,7 @@ pub async fn sync(
                     }
                     if slug == "fabric-api" {
                         index.save(game_dir)?;
-                        let msg = format!("Не удалось получить Fabric API: {e:#}");
+                        let msg = format!("Не удалось получить Fabric API для Minecraft {mc}: {e:#}");
                         let code = if matches!(
                             e.downcast_ref::<ApiError>().map(|a| a.code),
                             Some(ErrorCode::Network)
@@ -678,11 +797,16 @@ pub async fn sync(
         warnings.push(format!("Мод {name} выключен на этот запуск: {reason}"));
         index.core_disabled.insert(slug);
     }
-    for (slug, lib) in guard_libraries(&index, &dir) {
-        let name = core_name(&slug).unwrap_or_else(|| slug.clone());
-        let cause = library_errors.get(slug.as_str()).map(|e| format!(" ({e})")).unwrap_or_default();
-        warnings.push(format!("Мод {name} выключен на этот запуск: нет библиотеки {lib}{cause}"));
-        index.core_disabled.insert(slug);
+    for problem in guard_libraries(&index, &dir) {
+        let slug = problem.slug.as_str();
+        let name = core_name(slug).unwrap_or_else(|| slug.to_string());
+        let cause = library_errors.remove(slug).map(|e| format!(" ({e})")).unwrap_or_default();
+        warnings.push(format!("Мод {name} выключен на этот запуск: {}{cause}", problem.describe()));
+        index.core_disabled.insert(problem.slug);
+    }
+    for (slug, e) in library_errors {
+        let name = core_name(slug).unwrap_or_else(|| slug.to_string());
+        warnings.push(format!("Мод {name}: зависимость не поставлена: {e}"));
     }
     index.save(game_dir)?;
     rep.report(STAGE, total - 1, total, "Моды готовы");
@@ -730,14 +854,24 @@ pub fn has_fabric_api(game_dir: &Path) -> bool {
 }
 
 /// Для профиля без ядра: ставит только Fabric API (нужен всем и моду Phase Core), если его нет.
-pub async fn sync_fabric_api(client: &reqwest::Client, game_dir: &Path, rep: &dyn Reporter) -> Result<Vec<String>> {
+pub async fn sync_fabric_api(
+    client: &reqwest::Client,
+    game_dir: &Path,
+    mc: &str,
+    rep: &dyn Reporter,
+) -> Result<Vec<String>> {
     if has_fabric_api(game_dir) {
         return Ok(Vec::new());
     }
     let dir = ContentKind::Mod.dir(game_dir);
     std::fs::create_dir_all(&dir).context("Не удалось создать папку модов")?;
     rep.report(STAGE, 0, 1, "Моды: Fabric API");
-    let (_, resolved) = resolve_core(client, FABRIC_API_SLUG.to_string()).await;
+    let (_, resolved) = resolve_core(client, FABRIC_API_SLUG.to_string(), mc).await;
+    if let Ok((_, file)) = &resolved {
+        if let Some(theirs) = player_copy_of(&ContentIndex::load(game_dir), &dir, file) {
+            return Ok(vec![kept_message(&theirs, "Fabric API")]);
+        }
+    }
     let outcome: Result<Resolved> = async {
         let (version, file) = resolved?;
         ensure_file(client, &dir, &file, &HashMap::new()).await?;
@@ -770,7 +904,7 @@ pub async fn sync_fabric_api(client: &reqwest::Client, game_dir: &Path, rep: &dy
             } else {
                 ErrorCode::Launch
             };
-            Err(ApiError::new(code, format!("Не удалось получить Fabric API: {e:#}")).into())
+            Err(ApiError::new(code, format!("Не удалось получить Fabric API для Minecraft {mc}: {e:#}")).into())
         }
     }
 }
@@ -787,36 +921,92 @@ fn local_mod_dir() -> Option<PathBuf> {
     }
 }
 
-/// Самый свежий `phase-core*.jar` без `-sources`/`-dev`.
-pub fn find_local_mod(dir: &Path) -> Option<PathBuf> {
-    let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
-    for entry in std::fs::read_dir(dir).ok()?.flatten() {
-        let name = entry.file_name().to_string_lossy().to_lowercase();
-        if !name.starts_with("phase-core")
-            || !name.ends_with(".jar")
-            || name.contains("-sources")
-            || name.contains("-dev")
-        {
-            continue;
-        }
-        let mtime = entry
-            .metadata()
-            .and_then(|m| m.modified())
-            .unwrap_or(std::time::UNIX_EPOCH);
-        if best.as_ref().map(|(t, _)| mtime > *t).unwrap_or(true) {
-            best = Some((mtime, entry.path()));
-        }
-    }
-    best.map(|(_, p)| p)
+struct LocalMod {
+    path: PathBuf,
+    modified: std::time::SystemTime,
+    meta: FabricMeta,
 }
 
-/// Копирует свой мод в `mods/`. `Ok(false)` — мод не найден.
-pub fn sync_local_mod(game_dir: &Path) -> Result<bool> {
-    let Some(src) = local_mod_dir().and_then(|d| find_local_mod(&d)) else {
+/// Все jar мода Phase Core в папке (`phase-core*.jar` без `-sources`/`-dev`).
+fn local_mods(dir: &Path) -> Vec<LocalMod> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name().to_string_lossy().to_lowercase();
+            if !name.starts_with("phase-core")
+                || !name.ends_with(".jar")
+                || name.contains("-sources")
+                || name.contains("-dev")
+            {
+                return None;
+            }
+            let path = entry.path();
+            let meta = fabric_meta::read_jar(&path).filter(|m| m.id == LOCAL_MOD_SLUG)?;
+            let modified = entry
+                .metadata()
+                .and_then(|m| m.modified())
+                .unwrap_or(std::time::UNIX_EPOCH);
+            Some(LocalMod { path, modified, meta })
+        })
+        .collect()
+}
+
+/// Годится ли мод для игры `mc` по `depends.minecraft` из его `fabric.mod.json`.
+fn supports_game(meta: &FabricMeta, mc: &str) -> bool {
+    match meta.depends.get("minecraft") {
+        Some(alts) => alts.iter().any(|p| match p.as_str() {
+            LEGACY_MOD_RANGE => mc == crate::mc::DEFAULT_MC_VERSION,
+            p => fabric_meta::matches(mc, p),
+        }),
+        None => true,
+    }
+}
+
+/// Самый новый подходящий под `mc` jar: по версии мода, при равных — по дате файла. Рядом с лаунчером может лежать
+/// мод прошлой версии, если её ставили поверх.
+pub fn find_local_mod(dir: &Path, mc: &str) -> Option<PathBuf> {
+    local_mods(dir)
+        .into_iter()
+        .filter(|m| supports_game(&m.meta, mc))
+        .max_by(|a, b| fabric_meta::compare(&a.meta.version, &b.meta.version).then(a.modified.cmp(&b.modified)))
+        .map(|m| m.path)
+}
+
+/// Проверка «есть ли мод под версию» по jar рядом с лаунчером; папка читается один раз.
+pub fn local_mod_support() -> impl Fn(&str) -> bool {
+    let mods = local_mod_dir().map(|d| local_mods(&d)).unwrap_or_default();
+    move |mc| mods.iter().any(|m| supports_game(&m.meta, mc))
+}
+
+/// Копирует свой мод в `mods/`. `Ok(false)` — под эту версию мода нет.
+pub fn sync_local_mod(game_dir: &Path, mc: &str) -> Result<bool> {
+    let Some(src) = local_mod_dir().and_then(|d| find_local_mod(&d, mc)) else {
+        remove_incompatible_local_mod(game_dir, mc)?;
         return Ok(false);
     };
     install_local_mod(game_dir, &src)?;
     Ok(true)
+}
+
+/// Убирает ранее поставленный мод, который не подходит профилю и уронил бы запуск. Выключенный
+/// не трогает: он не грузится, а выбор игрока остаётся.
+fn remove_incompatible_local_mod(game_dir: &Path, mc: &str) -> Result<()> {
+    let index = ContentIndex::load(game_dir);
+    let Some((base, _)) = index.find(ContentKind::Mod, Some(LOCAL_MOD_SLUG), None) else {
+        return Ok(());
+    };
+    let installed = existing_path(&ContentKind::Mod.dir(game_dir), &base);
+    let wrong = installed
+        .filter(|(_, enabled)| *enabled)
+        .and_then(|(path, _)| fabric_meta::read_jar(&path))
+        .is_some_and(|m| !supports_game(&m, mc));
+    if wrong {
+        remove_managed(game_dir, LOCAL_MOD_SLUG)?;
+    }
+    Ok(())
 }
 
 pub fn install_local_mod(game_dir: &Path, src: &Path) -> Result<()> {
@@ -827,15 +1017,21 @@ pub fn install_local_mod(game_dir: &Path, src: &Path) -> Result<()> {
         .ok_or_else(|| anyhow::anyhow!("Некорректное имя мода Phase Core"))?;
     let dir = ContentKind::Mod.dir(game_dir);
     let data = std::fs::read(src).context("Не удалось прочитать мод Phase Core")?;
+    let mut index = ContentIndex::load(game_dir);
+    if let Some(theirs) = player_file(&index, &dir, &name, |d| d == data) {
+        yield_to_player(game_dir, &mut index, LOCAL_MOD_SLUG, &theirs);
+        index.save(game_dir)?;
+        anyhow::bail!("{}", kept_message(&theirs, "мод из лаунчера"));
+    }
     let dest = dir.join(&name);
     let off = dir.join(format!("{name}{DISABLED_SUFFIX}"));
     // Выключенную пользователем копию не включаем обратно.
-    let target = if off.exists() && !dest.exists() { off } else { dest };
+    let disabled = !dest.exists() && (off.exists() || managed_disabled(&index, &dir, LOCAL_MOD_SLUG));
+    let target = if disabled { off } else { dest };
     let same = std::fs::read(&target).map(|d| d == data).unwrap_or(false);
     if !same {
         net::write_atomic(&target, &data)?;
     }
-    let mut index = ContentIndex::load(game_dir);
     drop_other_versions(game_dir, ContentKind::Mod, &mut index, Some(LOCAL_MOD_SLUG), None, &name);
     index.items.insert(
         index_key(ContentKind::Mod, &name),
@@ -1124,7 +1320,8 @@ mod tests {
     fn deliver(src: &mut FakeLibrary, mods: &Path, idx: &mut ContentIndex) -> Result<()> {
         let required = ["9s6osm5g".to_string(), "P7dR8mSH".to_string()];
         let core: HashSet<String> = ["P7dR8mSH".to_string()].into();
-        futures::executor::block_on(ensure_deps(src, mods, idx, &required, &core))
+        let mut failed = HashMap::new();
+        futures::executor::block_on(ensure_deps(src, mods, idx, &required, &core, &mut failed))
     }
 
     #[test]
@@ -1146,10 +1343,138 @@ mod tests {
         let (_d, mods, mut idx) = needs_cloth();
         assert!(deliver(&mut FakeLibrary(None, 0), &mods, &mut idx).is_err());
         let off = guard_libraries(&idx, &mods);
-        let slugs: Vec<&str> = off.iter().map(|o| o.0.as_str()).collect();
+        let slugs: Vec<&str> = off.iter().map(|o| o.slug.as_str()).collect();
+        assert_eq!(off[0].describe(), "нет библиотеки cloth-config");
         assert_eq!(slugs, ["moreculling", "fastquit"]);
         assert!(mods.join("moreculling.jar.disabled").is_file() && mods.join("fastquit.jar.disabled").is_file());
         assert!(mods.join("lithium.jar").is_file());
+    }
+
+    #[test]
+    fn failed_library_is_not_fetched_again() {
+        let (_d, mods, mut idx) = needs_cloth();
+        let (mut src, mut failed) = (FakeLibrary(None, 0), HashMap::new());
+        let required = ["9s6osm5g".to_string()];
+        for _ in 0..2 {
+            let r = futures::executor::block_on(ensure_deps(
+                &mut src, &mods, &mut idx, &required, &HashSet::new(), &mut failed,
+            ));
+            assert!(r.unwrap_err().to_string().contains("нет сети"));
+        }
+        assert_eq!(src.1, 1);
+    }
+
+    #[test]
+    fn wrong_library_version_is_named() {
+        let (_d, mods, idx) = needs_cloth();
+        std::fs::write(mods.join("cloth.jar"), fabric_meta::test_jar(r#"{"id":"cloth-config","version":"6.2.62"}"#)).unwrap();
+        let off = guard_libraries(&idx, &mods);
+        assert_eq!(off.len(), 1, "Fast Quit подходит любая версия: {off:?}");
+        assert_eq!(off[0].describe(), "библиотека cloth-config версии 6.2.62 ему не подходит");
+    }
+
+    #[test]
+    fn player_file_with_our_name_is_recognised() {
+        let d = TempDir::new("own");
+        let mut idx = ContentIndex::default();
+        let ours = |data: &[u8]| data == b"ours";
+        assert_eq!(player_file(&idx, d.path(), "a.jar", ours), None);
+        std::fs::write(d.path().join("a.jar"), b"ours").unwrap();
+        assert_eq!(player_file(&idx, d.path(), "a.jar", ours), None);
+        std::fs::write(d.path().join("a.jar"), b"theirs").unwrap();
+        assert_eq!(player_file(&idx, d.path(), "a.jar", ours).as_deref(), Some("a.jar"));
+        std::fs::rename(d.path().join("a.jar"), d.path().join("a.jar.disabled")).unwrap();
+        assert_eq!(player_file(&idx, d.path(), "a.jar", ours).as_deref(), Some("a.jar.disabled"));
+        idx.items.insert(index_key(ContentKind::Mod, "a.jar"), ContentRecord::default());
+        assert_eq!(player_file(&idx, d.path(), "a.jar", ours), None);
+    }
+
+    #[test]
+    fn local_mod_leaves_the_players_file_alone() {
+        let (src, game) = (TempDir::new("src"), TempDir::new("game"));
+        let jar = src.path().join("phase-core-0.5.3.jar");
+        std::fs::write(&jar, phase_jar("1.21.1")).unwrap();
+        let mods = game.path().join("mods");
+        std::fs::create_dir_all(&mods).unwrap();
+        for name in ["phase-core-0.5.3.jar", "phase-core-0.5.3.jar.disabled"] {
+            std::fs::write(mods.join(name), b"theirs").unwrap();
+            let e = install_local_mod(game.path(), &jar).unwrap_err();
+            assert!(e.to_string().contains(name), "{e}");
+            assert_eq!(std::fs::read(mods.join(name)).unwrap(), b"theirs");
+            assert_eq!(std::fs::read_dir(&mods).unwrap().count(), 1);
+            assert!(ContentIndex::load(game.path()).items.is_empty());
+            std::fs::remove_file(mods.join(name)).unwrap();
+        }
+    }
+
+    /// Профиль до индекса (v0.1): файлы из старого манифеста наши и после чтения статуса.
+    #[test]
+    fn files_of_a_profile_without_an_index_stay_ours() {
+        let (src, game) = (TempDir::new("src"), TempDir::new("game"));
+        let jar = src.path().join("phase-core-0.5.3.jar");
+        std::fs::write(&jar, phase_jar("1.21.1")).unwrap();
+        let mods = game.path().join("mods");
+        std::fs::create_dir_all(&mods).unwrap();
+        std::fs::write(mods.join("phase-core-0.5.3.jar"), b"older build").unwrap();
+        std::fs::write(
+            mods.join(".phase-managed.json"),
+            r#"{"mods":{"phase-core":{"filename":"phase-core-0.5.3.jar","sha1":"x","version":"local"}}}"#,
+        )
+        .unwrap();
+        status(game.path(), FpsPreset::Balanced);
+        install_local_mod(game.path(), &jar).unwrap();
+        assert_eq!(std::fs::read(mods.join("phase-core-0.5.3.jar")).unwrap(), phase_jar("1.21.1"));
+    }
+
+    #[test]
+    fn library_does_not_overwrite_the_players_file() {
+        let (_d, mods, mut idx) = needs_cloth();
+        std::fs::write(mods.join("cloth-config.jar"), b"theirs").unwrap();
+        let mut src = FakeLibrary(Some(fabric_meta::test_jar(r#"{"id":"cloth-config","version":"15.0.140"}"#)), 0);
+        let e = deliver(&mut src, &mods, &mut idx).unwrap_err();
+        assert!(e.to_string().contains("mods/cloth-config.jar"), "{e}");
+        assert_eq!(std::fs::read(mods.join("cloth-config.jar")).unwrap(), b"theirs");
+        assert!(idx.record(ContentKind::Mod, "cloth-config.jar").is_none());
+    }
+
+    /// Свой Sodium игрока под новым именем: наш старый убирается, дополнения остаются включены.
+    #[test]
+    fn players_sodium_replaces_ours_without_breaking_addons() {
+        let game = TempDir::new("yield");
+        let mods = game.path().join("mods");
+        std::fs::create_dir_all(&mods).unwrap();
+        let mut idx = ContentIndex::default();
+        for (file, slug, id) in [("sodium-old.jar", "sodium", "sodium"), ("extra.jar", "sodium-extra", "sodium-extra")] {
+            let json = format!(r#"{{"id":"{id}","version":"0.6.0"}}"#);
+            std::fs::write(mods.join(file), fabric_meta::test_jar(&json)).unwrap();
+            idx.items.insert(
+                index_key(ContentKind::Mod, file),
+                ContentRecord { slug: Some(slug.into()), core: true, ..Default::default() },
+            );
+        }
+        std::fs::write(mods.join("sodium-new.jar"), fabric_meta::test_jar(r#"{"id":"sodium","version":"0.6.1"}"#)).unwrap();
+        yield_to_player(game.path(), &mut idx, "sodium", "sodium-new.jar");
+        assert!(!mods.join("sodium-old.jar").exists());
+        assert!(mods.join("sodium-new.jar").is_file());
+        assert!(guard_family_on_disk(&idx, &mods).is_empty());
+    }
+
+    #[test]
+    fn disabled_launcher_mod_survives_a_version_without_it() {
+        let (src, game) = (TempDir::new("src"), TempDir::new("game"));
+        let jar = src.path().join("phase-core-0.5.3.jar");
+        std::fs::write(&jar, phase_jar("1.21.1")).unwrap();
+        install_local_mod(game.path(), &jar).unwrap();
+        let mods = game.path().join("mods");
+        set_file_state(&mods, "phase-core-0.5.3.jar", false).unwrap();
+        remove_incompatible_local_mod(game.path(), "1.21.11").unwrap();
+        assert!(mods.join("phase-core-0.5.3.jar.disabled").is_file());
+
+        let next = src.path().join("phase-core-0.6.0.jar");
+        std::fs::write(&next, phase_jar("1.21.11")).unwrap();
+        install_local_mod(game.path(), &next).unwrap();
+        assert!(mods.join("phase-core-0.6.0.jar.disabled").is_file());
+        assert_eq!(std::fs::read_dir(&mods).unwrap().count(), 1);
     }
 
     #[test]
@@ -1163,17 +1488,38 @@ mod tests {
         assert!(d.path().join("a.jar").is_file() && !d.path().join("a.jar.disabled").exists());
     }
 
+    fn phase_jar(minecraft: &str) -> Vec<u8> {
+        fabric_meta::test_jar(&format!(
+            r#"{{"id":"phase-core","version":"1.0","depends":{{"minecraft":"{minecraft}"}}}}"#
+        ))
+    }
+
     #[test]
-    fn local_mod_lookup_skips_sources_and_dev() {
+    fn local_mod_is_chosen_by_its_minecraft_range() {
         let d = TempDir::new("localmod");
-        std::fs::write(d.path().join("phase-core-0.1.0-sources.jar"), b"x").unwrap();
-        std::fs::write(d.path().join("phase-core-0.1.0-dev.jar"), b"x").unwrap();
-        assert!(find_local_mod(d.path()).is_none());
-        std::fs::write(d.path().join("phase-core-0.1.0.jar"), b"x").unwrap();
-        assert_eq!(
-            find_local_mod(d.path()).unwrap().file_name().unwrap(),
-            "phase-core-0.1.0.jar"
-        );
+        std::fs::write(d.path().join("phase-core-0.1.0-sources.jar"), phase_jar("*")).unwrap();
+        std::fs::write(d.path().join("phase-core-0.1.0-dev.jar"), phase_jar("*")).unwrap();
+        assert!(find_local_mod(d.path(), "1.21.1").is_none());
+        for (file, range) in [("phase-core-0.5.2.jar", "~1.21.1"), ("phase-core-0.5.2+26.4.jar", ">=26.4 <26.5")] {
+            std::fs::write(d.path().join(file), phase_jar(range)).unwrap();
+        }
+        let pick = |mc| find_local_mod(d.path(), mc).map(|p| p.file_name().unwrap().to_string_lossy().to_string());
+        assert_eq!(pick("1.21.1").as_deref(), Some("phase-core-0.5.2.jar"));
+        assert_eq!(pick("26.4.1").as_deref(), Some("phase-core-0.5.2+26.4.jar"));
+        for none in ["1.21", "1.21.11", "1.16.5", "26.1"] {
+            assert_eq!(pick(none), None, "{none}");
+        }
+        // Файл новее по дате, но старее по версии не выбирается.
+        let old = fabric_meta::test_jar(r#"{"id":"phase-core","version":"0.4.9","depends":{"minecraft":"~1.21.1"}}"#);
+        std::fs::write(d.path().join("phase-core-0.4.9.jar"), old).unwrap();
+        assert_eq!(pick("1.21.1").as_deref(), Some("phase-core-0.5.2.jar"));
+        // Ранее поставленный мод не той версии убирается, свой — остаётся.
+        let game = TempDir::new("localmod-game");
+        install_local_mod(game.path(), &d.path().join("phase-core-0.5.2.jar")).unwrap();
+        remove_incompatible_local_mod(game.path(), "1.21.1").unwrap();
+        assert!(game.path().join("mods/phase-core-0.5.2.jar").is_file());
+        remove_incompatible_local_mod(game.path(), "1.20.1").unwrap();
+        assert!(!game.path().join("mods/phase-core-0.5.2.jar").exists());
     }
 
     #[test]

@@ -16,8 +16,8 @@ impl Paths {
     pub fn runtime_dir(&self) -> PathBuf {
         self.root.join("runtime")
     }
-    pub fn java_dir(&self) -> PathBuf {
-        self.runtime_dir().join("java-21")
+    pub fn java_dir(&self, major: u32) -> PathBuf {
+        self.runtime_dir().join(format!("java-{major}"))
     }
     pub fn libraries_dir(&self) -> PathBuf {
         self.root.join("libraries")

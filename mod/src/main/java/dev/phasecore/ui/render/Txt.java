@@ -1,19 +1,21 @@
 package dev.phasecore.ui.render;
 
+import com.mojang.blaze3d.platform.Window;
+import dev.phasecore.compat.GuiPose;
 import dev.phasecore.ui.UiScale;
 import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.render.FontTiers.Family;
 import dev.phasecore.ui.render.FontTiers.Weight;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.resource.language.I18n;
-import net.minecraft.client.util.Window;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Style;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Identifier;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.network.chat.Component;
+//? if >=1.21.11
+/*import net.minecraft.network.chat.FontDescription;*/
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
 
 /**
@@ -62,18 +64,18 @@ public final class Txt {
     private static float em = EM;
     private static float measurePpu = 2f;
 
-    private static final Identifier[][][] FONTS = new Identifier[FAMILIES.length][WEIGHTS.length][FontTiers.MAX + 1];
+    private static final ResourceLocation[][][] FONTS = new ResourceLocation[FAMILIES.length][WEIGHTS.length][FontTiers.MAX + 1];
 
     private Txt() {
     }
 
-    public static TextRenderer font() {
-        return MinecraftClient.getInstance().textRenderer;
+    public static Font font() {
+        return Minecraft.getInstance().font;
     }
 
     /** Translated string; a missing key falls back to English through the vanilla language chain. */
     public static String tr(String key, Object... args) {
-        return I18n.translate(key, args);
+        return I18n.get(key, args);
     }
 
     // ---- HUD scope --------------------------------------------------------------------------------
@@ -96,7 +98,7 @@ public final class Txt {
         return measure(text, size, face(Family.TEXT, autoAt(measurePpu, size, false), size));
     }
 
-    public static float measure(Text text, float size) {
+    public static float measure(Component text, float size) {
         return measure(text.getString(), size, face(Family.TEXT, autoAt(measurePpu, size, isBold(text)), size));
     }
 
@@ -158,12 +160,12 @@ public final class Txt {
         return px <= 13.5f ? Weight.MEDIUM : Weight.REGULAR;
     }
 
-    private static Identifier fontId(int face, int px) {
+    private static ResourceLocation fontId(int face, int px) {
         Family family = familyOf(face);
         Weight weight = weightOf(face);
-        Identifier id = FONTS[family.ordinal()][weight.ordinal()][px];
+        ResourceLocation id = FONTS[family.ordinal()][weight.ordinal()][px];
         if (id == null) {
-            id = Identifier.of("phase-core", FontTiers.path(family, weight, px));
+            id = ResourceLocation.fromNamespaceAndPath("phase-core", FontTiers.path(family, weight, px));
             FONTS[family.ordinal()][weight.ordinal()][px] = id;
         }
         return id;
@@ -182,11 +184,19 @@ public final class Txt {
     private static TextCache.Entry entry(String s, int face, int px) {
         TextCache.Entry e = CACHE.get(s, face << 8 | px);
         if (e.styled == null) {
-            e.styled = e.covered ? Text.literal(plainSpaces(s)).setStyle(Style.EMPTY.withFont(fontId(face, px)))
-                    : Text.literal(s);
-            e.width = font().getWidth(e.styled);
+            e.styled = e.covered ? Component.literal(plainSpaces(s)).setStyle(inFont(fontId(face, px)))
+                    : Component.literal(s);
+            e.width = font().width(e.styled);
         }
         return e;
+    }
+
+    private static Style inFont(ResourceLocation font) {
+        //? if >=1.21.11 {
+        /*return Style.EMPTY.withFont(new FontDescription.Resource(font));
+        *///?} else {
+        return Style.EMPTY.withFont(font);
+        //?}
     }
 
     /** Forgets styled texts and widths; called when fonts and translations are reloaded. */
@@ -211,7 +221,7 @@ public final class Txt {
         return s;
     }
 
-    private static boolean isBold(Text text) {
+    private static boolean isBold(Component text) {
         return text.getStyle().isBold();
     }
 
@@ -226,7 +236,7 @@ public final class Txt {
         return width(g, text, size, auto(g, size, true));
     }
 
-    public static float width(Gfx g, Text text, float size) {
+    public static float width(Gfx g, Component text, float size) {
         return width(g, text.getString(), size, auto(g, size, isBold(text)));
     }
 
@@ -280,16 +290,16 @@ public final class Txt {
 
     // ---- drawing --------------------------------------------------------------------------------
 
-    public static Text bold(String s) {
-        MutableText t = Text.literal(s);
-        return t.formatted(Formatting.BOLD);
+    public static Component bold(String s) {
+        MutableComponent t = Component.literal(s);
+        return t.withStyle(ChatFormatting.BOLD);
     }
 
     public static void draw(Gfx g, String text, float x, float y, float size, int color) {
         draw(g, text, x, y, size, color, auto(g, size, false));
     }
 
-    public static void draw(Gfx g, Text text, float x, float y, float size, int color) {
+    public static void draw(Gfx g, Component text, float x, float y, float size, int color) {
         if (text != null) {
             draw(g, text.getString(), x, y, size, color, auto(g, size, isBold(text)));
         }
@@ -299,7 +309,7 @@ public final class Txt {
         draw(g, text, x, y, size, color, auto(g, size, false), shadow);
     }
 
-    public static void draw(Gfx g, Text text, float x, float y, float size, int color, boolean shadow) {
+    public static void draw(Gfx g, Component text, float x, float y, float size, int color, boolean shadow) {
         if (text != null) {
             draw(g, text.getString(), x, y, size, color, auto(g, size, isBold(text)), shadow);
         }
@@ -393,26 +403,22 @@ public final class Txt {
         g.beforeOther();
         int px = tier(g, size, face);
         int cap = Math.round(familyOf(face).cap * px);
-        Window win = MinecraftClient.getInstance().getWindow();
-        int fbW = win.getFramebufferWidth();
-        int fbH = win.getFramebufferHeight();
-        double gui = win.getScaleFactor();
-        MatrixStack m = g.ctx().getMatrices();
-        Matrix4f cur = m.peek().getPositionMatrix();
+        Window win = Minecraft.getInstance().getWindow();
+        int fbW = win.getWidth();
+        int fbH = win.getHeight();
+        double gui = win.getGuiScale();
         TextCache.Entry e = entry(text, face, px);
         if (!e.covered) {
             // the vanilla font has every script; its capitals start at the draw origin
-            m.push();
-            snapTextMatrix(cur, x, y, 0, fallbackScale(px, face), fbW, fbH, gui, m.peek().getPositionMatrix());
-            g.ctx().drawText(font(), e.styled, 0, 0, c, shadow);
-            m.pop();
+            GuiPose.pushText(g.ctx(), x, y, 0, fallbackScale(px, face), fbW, fbH, gui);
+            g.ctx().drawString(font(), e.styled, 0, 0, c, shadow);
+            GuiPose.pop(g.ctx());
             return;
         }
-        m.push();
         // lock origin to whole physical pixels and draw the face 1:1 texel-to-pixel with zero atlas resampling
-        snapTextMatrix(cur, x, y, cap - (int) BASELINE, 1f, fbW, fbH, gui, m.peek().getPositionMatrix());
-        g.ctx().drawText(font(), e.styled, 0, 0, c, shadow);
-        m.pop();
+        GuiPose.pushText(g.ctx(), x, y, cap - (int) BASELINE, 1f, fbW, fbH, gui);
+        g.ctx().drawString(font(), e.styled, 0, 0, c, shadow);
+        GuiPose.pop(g.ctx());
     }
 
     public static void drawBold(Gfx g, String text, float x, float y, float size, int color) {
@@ -431,7 +437,7 @@ public final class Txt {
         draw(g, text, cx - width(g, text, size) / 2f, y, size, color);
     }
 
-    public static void drawCenter(Gfx g, Text text, float cx, float y, float size, int color) {
+    public static void drawCenter(Gfx g, Component text, float cx, float y, float size, int color) {
         draw(g, text, cx - width(g, text, size) / 2f, y, size, color);
     }
 

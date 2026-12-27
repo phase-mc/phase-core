@@ -1,7 +1,11 @@
 package dev.phasecore.visual;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.phasecore.Features;
 import dev.phasecore.combat.ShadowPass;
+import dev.phasecore.compat.GameCompat;
+import dev.phasecore.compat.WorldDraw;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.ModuleCategory;
 import dev.phasecore.module.ModuleIds;
@@ -11,16 +15,11 @@ import dev.phasecore.module.setting.ColorSetting;
 import dev.phasecore.module.setting.FloatSetting;
 import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.core.Motion;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Arrays;
 import java.util.List;
@@ -69,7 +68,7 @@ public final class Trails extends Module {
     }
 
     public static void register() {
-        WorldRenderEvents.AFTER_ENTITIES.register(context -> {
+        WorldDraw.afterEntities(context -> {
             if (Features.trails != null && !ShadowPass.active()) {
                 Features.trails.world(context);
             }
@@ -101,25 +100,25 @@ public final class Trails extends Module {
         return width.value();
     }
 
-    private void world(WorldRenderContext context) {
-        if (!isActive() || !(context.consumers() instanceof VertexConsumerProvider.Immediate consumers) || context.matrixStack() == null) {
+    private void world(WorldDraw.Frame context) {
+        if (!isActive()) {
             return;
         }
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.world == null || client.player == null) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null || client.player == null) {
             return;
         }
         double now = Motion.millis();
         double lifeMs = life.value() * 1000.0;
-        float delta = context.tickCounter().getTickDelta(false);
+        float delta = context.delta();
         Camera camera = context.camera();
-        MatrixStack.Entry e = context.matrixStack().peek();
-        VertexConsumer v = consumers.getBuffer(WorldLayers.QUADS);
+        PoseStack.Pose e = context.matrices().last();
+        VertexConsumer v = context.consumers().getBuffer(WorldLayers.QUADS);
         boolean any = follow(v, e, camera, client.player, own, delta, now, lifeMs);
         if (friends.on() && Features.on(Features.friends)) {
-            List<AbstractClientPlayerEntity> players = client.world.getPlayers();
+            List<AbstractClientPlayer> players = client.level.players();
             for (int i = 0; i < players.size(); i++) {
-                AbstractClientPlayerEntity p = players.get(i);
+                AbstractClientPlayer p = players.get(i);
                 if (p != client.player && Features.friends.isFriend(p)) {
                     int slot = slot(p.getId(), now);
                     if (slot >= 0) {
@@ -135,7 +134,7 @@ public final class Trails extends Module {
             }
         }
         if (any) {
-            consumers.draw(WorldLayers.QUADS);
+            context.consumers().endBatch(WorldLayers.QUADS);
         }
     }
 
@@ -160,9 +159,9 @@ public final class Trails extends Module {
     }
 
     /** Samples the player's anchor, forgets old points and draws the ribbon; true when anything was drawn. */
-    private boolean follow(VertexConsumer v, MatrixStack.Entry e, Camera camera, AbstractClientPlayerEntity p, TrailBuffer b, float delta,
+    private boolean follow(VertexConsumer v, PoseStack.Pose e, Camera camera, AbstractClientPlayer p, TrailBuffer b, float delta,
                            double now, double lifeMs) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (p.isSpectator() || (p == client.player ? p.isInvisible() : p.isInvisibleTo(client.player))) {
             b.clear();
             return false;
@@ -173,27 +172,27 @@ public final class Trails extends Module {
         if (b.size() == 0) {
             return false;
         }
-        return ribbon(v, e, camera.getPos(), b, now, lifeMs);
+        return ribbon(v, e, GameCompat.position(camera), b, now, lifeMs);
     }
 
     /** Where the ribbon starts: at the feet, or behind the small of the back. */
-    private void anchor(AbstractClientPlayerEntity p, float delta) {
-        ax = MathHelper.lerp(delta, p.lastRenderX, p.getX());
-        ay = MathHelper.lerp(delta, p.lastRenderY, p.getY());
-        az = MathHelper.lerp(delta, p.lastRenderZ, p.getZ());
+    private void anchor(AbstractClientPlayer p, float delta) {
+        ax = Mth.lerp(delta, p.xOld, p.getX());
+        ay = Mth.lerp(delta, p.yOld, p.getY());
+        az = Mth.lerp(delta, p.zOld, p.getZ());
         float scale = p.getScale();
         if (fromFeet()) {
             ay += 0.06 * scale;
             return;
         }
-        float yaw = MathHelper.lerpAngleDegrees(delta, p.prevBodyYaw, p.bodyYaw) * MathHelper.RADIANS_PER_DEGREE;
-        ay += (p.isInSneakingPose() ? 0.82 : 1.0) * scale;
+        float yaw = Mth.rotLerp(delta, p.yBodyRotO, p.yBodyRot) * Mth.DEG_TO_RAD;
+        ay += (p.isCrouching() ? 0.82 : 1.0) * scale;
         // behind the back: against the facing (−sin yaw, 0, cos yaw)
-        ax += MathHelper.sin(yaw) * 0.28 * scale;
-        az -= MathHelper.cos(yaw) * 0.28 * scale;
+        ax += Mth.sin(yaw) * 0.28 * scale;
+        az -= Mth.cos(yaw) * 0.28 * scale;
     }
 
-    private boolean ribbon(VertexConsumer v, MatrixStack.Entry e, Vec3d cam, TrailBuffer b, double now, double lifeMs) {
+    private boolean ribbon(VertexConsumer v, PoseStack.Pose e, Vec3 cam, TrailBuffer b, double now, double lifeMs) {
         float maxLen = length.value();
         int n = 0;
         px[0] = (float) (ax - cam.x);
@@ -210,7 +209,7 @@ public final class Trails extends Module {
             float dx = x - px[n - 1];
             float dy = y - py[n - 1];
             float dz = z - pz[n - 1];
-            float d = MathHelper.sqrt(dx * dx + dy * dy + dz * dz);
+            float d = Mth.sqrt(dx * dx + dy * dy + dz * dz);
             if (d < 1e-4f) {
                 continue;
             }
@@ -262,7 +261,7 @@ public final class Trails extends Module {
             float sx = ty * pz[i] - tz * py[i];
             float sy = tz * px[i] - tx * pz[i];
             float sz = tx * py[i] - ty * px[i];
-            float sl = MathHelper.sqrt(sx * sx + sy * sy + sz * sz);
+            float sl = Mth.sqrt(sx * sx + sy * sy + sz * sz);
             if (sl < 1e-5f) {
                 sx = sxPrev;
                 sy = syPrev;
@@ -297,10 +296,10 @@ public final class Trails extends Module {
             float yB = py[i] - sy * w;
             float zB = pz[i] - sz * w;
             if (i > 0 && strips == 1) {
-                v.vertex(e, lxA, lyA, lzA).color(cAPrev);
-                v.vertex(e, xA, yA, zA).color(cA);
-                v.vertex(e, xB, yB, zB).color(cB);
-                v.vertex(e, lxB, lyB, lzB).color(cBPrev);
+                v.addVertex(e, lxA, lyA, lzA).setColor(cAPrev);
+                v.addVertex(e, xA, yA, zA).setColor(cA);
+                v.addVertex(e, xB, yB, zB).setColor(cB);
+                v.addVertex(e, lxB, lyB, lzB).setColor(cBPrev);
             } else if (i > 0) {
                 // shader packs may paint a whole triangle with the colour of one vertex: a warm and a dark edge on the
                 // same quad would turn into saw teeth, so here every strip has one colour across
@@ -308,10 +307,10 @@ public final class Trails extends Module {
                     float k0 = (float) s / strips;
                     float k1 = (float) (s + 1) / strips;
                     int c = Colors.lerp(cA, cB, (s + 0.5f) / strips);
-                    v.vertex(e, lxA + (lxB - lxA) * k0, lyA + (lyB - lyA) * k0, lzA + (lzB - lzA) * k0).color(c);
-                    v.vertex(e, xA + (xB - xA) * k0, yA + (yB - yA) * k0, zA + (zB - zA) * k0).color(c);
-                    v.vertex(e, xA + (xB - xA) * k1, yA + (yB - yA) * k1, zA + (zB - zA) * k1).color(c);
-                    v.vertex(e, lxA + (lxB - lxA) * k1, lyA + (lyB - lyA) * k1, lzA + (lzB - lzA) * k1).color(c);
+                    v.addVertex(e, lxA + (lxB - lxA) * k0, lyA + (lyB - lyA) * k0, lzA + (lzB - lzA) * k0).setColor(c);
+                    v.addVertex(e, xA + (xB - xA) * k0, yA + (yB - yA) * k0, zA + (zB - zA) * k0).setColor(c);
+                    v.addVertex(e, xA + (xB - xA) * k1, yA + (yB - yA) * k1, zA + (zB - zA) * k1).setColor(c);
+                    v.addVertex(e, lxA + (lxB - lxA) * k1, lyA + (lyB - lyA) * k1, lzA + (lzB - lzA) * k1).setColor(c);
                 }
             }
             lxA = xA;

@@ -1,9 +1,13 @@
 package dev.phasecore.ui.screen;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.phasecore.Features;
 import dev.phasecore.PhaseCoreClient;
 import dev.phasecore.combat.FriendList;
 import dev.phasecore.combat.ShadowPass;
+import dev.phasecore.compat.GameCompat;
+import dev.phasecore.compat.GuiPose;
+import dev.phasecore.compat.Keys;
 import dev.phasecore.config.PhaseConfig;
 import dev.phasecore.hud.HudElement;
 import dev.phasecore.hud.HudLook;
@@ -40,13 +44,11 @@ import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Icons;
 import dev.phasecore.ui.render.Icons.Icon;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.util.Util;
-import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.Util;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -70,9 +72,9 @@ final class VisualsScreen {
 
         boolean inWorld();
 
-        void go(net.minecraft.client.gui.screen.Screen screen);
+        void go(net.minecraft.client.gui.screens.Screen screen);
 
-        net.minecraft.client.gui.screen.Screen self();
+        net.minecraft.client.gui.screens.Screen self();
     }
 
     private enum Kind { SETTING, SCALE, KEY, ACTION_KEY, EDITOR, ACCENT, HUD_LOOK, HUD_PLATE, HUD_OPACITY, HUD_COLOR, UI_SCALE, MOTION, LANGUAGE, SERVER, NOTE,
@@ -749,7 +751,7 @@ final class VisualsScreen {
             }
             case LANGUAGE -> {
                 String[] langs = r.options != null ? r.options : (r.options = new String[]{"Русский", "English"});
-                int on = LauncherSync.RU.equals(LanguageSync.currentSyncLanguage(MinecraftClient.getInstance())) ? 0 : 1;
+                int on = LauncherSync.RU.equals(LanguageSync.currentSyncLanguage(Minecraft.getInstance())) ? 0 : 1;
                 return segments(ui, g, r, right, cy, langs, on, hits, measure);
             }
             default -> {
@@ -961,8 +963,8 @@ final class VisualsScreen {
         if (cap) {
             code = Integer.MAX_VALUE;
         } else if (r.kind == Kind.ACTION_KEY) {
-            KeyBinding b = ((ActionKeyModule) r.module).key();
-            bound = b.getBoundKeyTranslationKey();
+            KeyMapping b = ((ActionKeyModule) r.module).key();
+            bound = b.saveString();
             code = bound.hashCode();
         } else {
             code = ((KeySetting) r.setting).key();
@@ -973,7 +975,7 @@ final class VisualsScreen {
                 r.value = Txt.tr("phase-core.clickgui.press_key");
                 r.valueOf = Boolean.FALSE;
             } else if (r.kind == Kind.ACTION_KEY) {
-                KeyBinding b = ((ActionKeyModule) r.module).key();
+                KeyMapping b = ((ActionKeyModule) r.module).key();
                 boolean none = b.isUnbound();
                 r.value = none ? Txt.tr("phase-core.clickgui.no_key") : KeyLabels.of(b);
                 r.valueOf = !none;
@@ -1042,7 +1044,7 @@ final class VisualsScreen {
         Features.hitSounds.folders();
         java.nio.file.Path dir = Features.hitSounds.folder(false);
         if (dir != null) {
-            Util.getOperatingSystem().open(dir.getParent().toFile());
+            Util.getPlatform().openFile(dir.getParent().toFile());
         }
     }
 
@@ -1090,8 +1092,8 @@ final class VisualsScreen {
 
     /** One friend: a dot of the friend colour, the name, «in this world» when they are here, and a remove button. */
     private void friend(Ui ui, Gfx g, Row r, float x, float cy, float w, boolean hits) {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        boolean here = mc.getNetworkHandler() != null && mc.getNetworkHandler().getPlayerListEntry(r.label) != null;
+        Minecraft mc = Minecraft.getInstance();
+        boolean here = mc.getConnection() != null && mc.getConnection().getPlayerInfo(r.label) != null;
         g.circle(x + 4f, cy, 2.6f, Features.friends.color());
         Txt.mono(g, r.label, x + 12f, cy - Txt.height(g, VALUE, Family.MONO) / 2f, VALUE, Colors.BONE);
         float right = x + w - 18f;
@@ -1137,10 +1139,10 @@ final class VisualsScreen {
             nick = "";
             return;
         }
-        MinecraftClient mc = MinecraftClient.getInstance();
-        PlayerListEntry online = mc.getNetworkHandler() == null ? null : mc.getNetworkHandler().getPlayerListEntry(name);
-        UUID uuid = online == null ? null : online.getProfile().getId();
-        String shown = online == null ? name : online.getProfile().getName();
+        Minecraft mc = Minecraft.getInstance();
+        PlayerInfo online = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(name);
+        UUID uuid = online == null ? null : GameCompat.uuid(online.getProfile());
+        String shown = online == null ? name : GameCompat.name(online.getProfile());
         if (list.add(shown, uuid)) {
             host.undo().push(Txt.tr("phase-core.friends.undo_add", shown), () -> list.remove(shown));
             host.toast(Txt.tr("phase-core.friends.added", shown));
@@ -1224,9 +1226,9 @@ final class VisualsScreen {
 
     /** Combat and Character: the player, turnable with the mouse, with the module's card or frame. */
     private void player(Ui ui, Gfx g, float x, float y, float w, float h) {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        GameOptions o = mc.options;
-        preview.parts(o::isPlayerModelPartEnabled, o.getMainArm().getValue());
+        Minecraft mc = Minecraft.getInstance();
+        Options o = mc.options;
+        preview.parts(o::isModelPartEnabled, o.mainHand().get());
         boolean card = !module.hudElements().isEmpty();
         // with a card in the bottom-left corner the player steps aside to the right
         float cx = x + w * (card ? 0.7f : 0.5f);
@@ -1260,7 +1262,7 @@ final class VisualsScreen {
 
     /** Interface: the widget itself, at its size on screen when it fits. */
     private boolean widget(Gfx g, float x, float y, float w, float h) {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         if (!module.hudElements().isEmpty()) {
             HudElement e = module.hudElements().getFirst();
             if (hud(g, mc, e, x + w / 2f, y + h / 2f + 6f, w - 24f, h - 44f, true)) {
@@ -1271,16 +1273,15 @@ final class VisualsScreen {
             float k = 3f;
             float cx = x + w / 2f;
             float cy = y + h / 2f + 6f;
-            MatrixStack m = g.ctx().getMatrices();
             float before = g.pxPerUnit();
             g.flush();
-            m.push();
-            m.translate(g.snap(cx), g.snap(cy), 0f);
-            m.scale(k, k, 1f);
+            GuiPose.push(g.ctx());
+            GuiPose.translate(g.ctx(), g.snap(cx), g.snap(cy));
+            GuiPose.scale(g.ctx(), k, k);
             g.setPxPerUnit(before * k);
             Features.crosshair.draw(g, 0f, 0f, 0f, 1f);
             g.flush();
-            m.pop();
+            GuiPose.pop(g.ctx());
             g.setPxPerUnit(before);
             return true;
         }
@@ -1293,9 +1294,9 @@ final class VisualsScreen {
      *
      * @param center true: (ax, ay) is the centre; false: (ax, ay) is the bottom-left corner
      */
-    private boolean hud(Gfx g, MinecraftClient mc, HudElement e, float ax, float ay, float maxW, float maxH, boolean center) {
+    private boolean hud(Gfx g, Minecraft mc, HudElement e, float ax, float ay, float maxW, float maxH, boolean center) {
         float ppu = g.pxPerUnit();
-        float real = (float) mc.getWindow().getScaleFactor() * e.scaleValue() / ppu;
+        float real = (float) mc.getWindow().getGuiScale() * e.scaleValue() / ppu;
         Txt.beginHud(ppu * real);
         e.update(mc, true);
         Txt.endHud();
@@ -1315,11 +1316,10 @@ final class VisualsScreen {
         }
         float px = center ? ax - ew * k / 2f : ax;
         float py = center ? ay - eh * k / 2f : ay - eh * k;
-        MatrixStack m = g.ctx().getMatrices();
         g.flush();
-        m.push();
-        m.translate(g.snap(px), g.snap(py), 0f);
-        m.scale(k, k, 1f);
+        GuiPose.push(g.ctx());
+        GuiPose.translate(g.ctx(), g.snap(px), g.snap(py));
+        GuiPose.scale(g.ctx(), k, k);
         g.setPxPerUnit(ppu * k);
         Txt.beginHud(ppu * k);
         g.pushAlpha(module != null && !module.isActive() ? 0.6f : 1f);
@@ -1327,7 +1327,7 @@ final class VisualsScreen {
         g.popAlpha();
         Txt.endHud();
         g.flush();
-        m.pop();
+        GuiPose.pop(g.ctx());
         g.setPxPerUnit(ppu);
         return true;
     }
@@ -1373,7 +1373,7 @@ final class VisualsScreen {
                 g.moonPhase(cx, cy, r, 0.62f, false, accent, Colors.withAlpha(accent, 0.16f));
             }
             case HUD_STYLE -> {
-                MinecraftClient mc = MinecraftClient.getInstance();
+                Minecraft mc = Minecraft.getInstance();
                 Module fps = modules().find(ModuleIds.FPS).orElse(null);
                 Module ping = modules().find(ModuleIds.PING).orElse(null);
                 if (fps != null && !fps.hudElements().isEmpty()) {
@@ -1390,7 +1390,7 @@ final class VisualsScreen {
                         Colors.BONE, Weight.SEMIBOLD, false);
             }
             case LANGUAGE -> {
-                String v = LauncherSync.RU.equals(LanguageSync.currentSyncLanguage(MinecraftClient.getInstance())) ? "Русский" : "English";
+                String v = LauncherSync.RU.equals(LanguageSync.currentSyncLanguage(Minecraft.getInstance())) ? "Русский" : "English";
                 float tw = Txt.width(g, Family.DISPLAY, v, 1.6f, Weight.SEMIBOLD);
                 Txt.draw(g, Family.DISPLAY, v, cx - tw / 2f, cy - Txt.height(g, 1.6f, Family.DISPLAY) / 2f, 1.6f, Colors.BONE,
                         Weight.SEMIBOLD, false);
@@ -1538,7 +1538,7 @@ final class VisualsScreen {
                 }
             }
             case LANGUAGE -> {
-                LanguageSync.choose(MinecraftClient.getInstance(), index == 0 ? LauncherSync.RU : LauncherSync.EN);
+                LanguageSync.choose(Minecraft.getInstance(), index == 0 ? LauncherSync.RU : LauncherSync.EN);
             }
             default -> {
             }
@@ -1590,7 +1590,7 @@ final class VisualsScreen {
         return switch (r.kind) {
             case SETTING, SCALE, KEY -> isDefault(r.setting);
             case ACTION_KEY -> {
-                KeyBinding b = ((ActionKeyModule) r.module).key();
+                KeyMapping b = ((ActionKeyModule) r.module).key();
                 yield b.isDefault();
             }
             case HUD_PLATE -> {
@@ -1632,9 +1632,9 @@ final class VisualsScreen {
                 r.setting.reset();
             }
             case ACTION_KEY -> {
-                KeyBinding b = ((ActionKeyModule) r.module).key();
-                String before = b.getBoundKeyTranslationKey();
-                host.undo().push(undoLabel(r), () -> bind(b, InputUtil.fromTranslationKey(before)));
+                KeyMapping b = ((ActionKeyModule) r.module).key();
+                String before = b.saveString();
+                host.undo().push(undoLabel(r), () -> bind(b, InputConstants.getKey(before)));
                 bind(b, b.getDefaultKey());
             }
             case HUD_PLATE, HUD_OPACITY, HUD_COLOR -> {
@@ -1656,10 +1656,10 @@ final class VisualsScreen {
         }
     }
 
-    private static void bind(KeyBinding binding, InputUtil.Key key) {
-        binding.setBoundKey(key);
-        KeyBinding.updateKeysByCode();
-        MinecraftClient.getInstance().options.write();
+    private static void bind(KeyMapping binding, InputConstants.Key key) {
+        binding.setKey(key);
+        KeyMapping.resetMapping();
+        Minecraft.getInstance().options.save();
     }
 
     // ---- keyboard --------------------------------------------------------------------------------
@@ -1686,10 +1686,10 @@ final class VisualsScreen {
         }
         boolean clear = keyCode == GLFW.GLFW_KEY_BACKSPACE || keyCode == GLFW.GLFW_KEY_DELETE;
         if (r.kind == Kind.ACTION_KEY) {
-            KeyBinding b = ((ActionKeyModule) r.module).key();
-            String before = b.getBoundKeyTranslationKey();
-            host.undo().push(undoLabel(r), () -> bind(b, InputUtil.fromTranslationKey(before)));
-            bind(b, clear ? InputUtil.UNKNOWN_KEY : InputUtil.fromKeyCode(keyCode, scanCode));
+            KeyMapping b = ((ActionKeyModule) r.module).key();
+            String before = b.saveString();
+            host.undo().push(undoLabel(r), () -> bind(b, InputConstants.getKey(before)));
+            bind(b, clear ? InputConstants.UNKNOWN : Keys.pressed(keyCode, scanCode));
         } else if (r.setting instanceof KeySetting k) {
             host.undo().setting(undoLabel(r), k);
             k.set(clear ? KeySetting.NONE : keyCode);

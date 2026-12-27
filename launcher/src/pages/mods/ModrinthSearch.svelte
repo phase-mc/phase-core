@@ -1,6 +1,6 @@
 <script lang="ts">
   // Поиск на Modrinth внутри раздела «Моды»: моды, шейдеры, ресурспаки — в выбранный профиль,
-  // модпаки — новым профилем. Обложки из галерей Modrinth, только совместимое с Fabric 1.21.1.
+  // модпаки — новым профилем. Обложки из галерей Modrinth, только совместимое с версией профиля.
   // Раздел живёт между переходами: результаты сохраняются, поиск запускается, только когда вид открыт.
   import { ArrowUpRight, Check, ChevronDown, Download, Image, Layers, Package, RefreshCw, Search, Sparkles } from "@lucide/svelte";
   import { untrack } from "svelte";
@@ -107,7 +107,7 @@
     installing = { ...installing, [hit.projectId]: true };
     try {
       if (k === "modpack") {
-        const res = await api.catalogInstallModpack(hit.projectId, null);
+        const res = await api.catalogInstallModpack(hit.projectId, null, profile.mcVersion);
         app.profiles = res.profiles;
         app.profilesSelected = res.profileId;
         app.toast("ok", t("catalog.packToast", { name: hit.title }));

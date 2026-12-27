@@ -1,7 +1,8 @@
 package dev.phasecore.ui.screen;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import dev.phasecore.PhaseCoreClient;
+import dev.phasecore.compat.GameScreen;
+import dev.phasecore.compat.GuiPose;
 import dev.phasecore.ui.Ui;
 import dev.phasecore.ui.UiScale;
 import dev.phasecore.ui.core.Anim;
@@ -11,19 +12,16 @@ import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Txt;
 import dev.phasecore.ui.sky.SkyRenderer;
 import dev.phasecore.ui.sky.SkyTheme;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
-import org.lwjgl.opengl.GL11;
 
 /**
  * Base of every Phase screen: integer UI scale, the shared backdrop (sky theme, or the blurred world
  * in game), immediate-mode input, one popover at a time and a toast line.
  */
-public abstract class PhaseScreen extends Screen {
+public abstract class PhaseScreen extends GameScreen {
     protected final Screen parent;
     protected final Ui ui = new Ui();
     protected UiScale scale;
@@ -44,7 +42,7 @@ public abstract class PhaseScreen extends Screen {
         void render(Gfx g, Ui ui, float x, float y, float w, float h);
     }
 
-    protected PhaseScreen(Text title, Screen parent) {
+    protected PhaseScreen(Component title, Screen parent) {
         super(title);
         this.parent = parent;
     }
@@ -71,7 +69,7 @@ public abstract class PhaseScreen extends Screen {
     }
 
     protected boolean inWorld() {
-        return client != null && client.world != null;
+        return minecraft != null && minecraft.level != null;
     }
 
     protected SkyTheme theme() {
@@ -79,10 +77,10 @@ public abstract class PhaseScreen extends Screen {
     }
 
     /** Background below the UI. Default: blurred world in game, sky theme in menus. */
-    protected void renderBackdrop(DrawContext context, Gfx g, float delta) {
+    protected void renderBackdrop(GuiGraphics context, Gfx g, float delta) {
         if (inWorld()) {
             if (!Motion.instant()) {
-                applyBlur(delta);
+                blurBehind(context, delta);
             }
             g.rect(0, 0, uw, uh, Colors.withAlpha(Colors.NIGHT, 0.6f));
             return;
@@ -90,17 +88,17 @@ public abstract class PhaseScreen extends Screen {
         renderSky(context, g, delta, 1f);
     }
 
-    protected void renderSky(DrawContext context, Gfx g, float delta, float legibility) {
+    protected void renderSky(GuiGraphics context, Gfx g, float delta, float legibility) {
         SkyTheme theme = theme();
         if (theme.usesPanorama()) {
             g.flush();
-            context.getMatrices().push();
-            context.getMatrices().scale(1f / scale.toGuiX, 1f / scale.toGuiY, 1f);
-            renderPanoramaBackground(context, delta);
+            GuiPose.push(context);
+            GuiPose.scale(context, 1f / scale.toGuiX, 1f / scale.toGuiY);
+            renderPanorama(context, delta);
             if (!Motion.instant()) {
-                applyBlur(delta);
+                blurBehind(context, delta);
             }
-            context.getMatrices().pop();
+            GuiPose.pop(context);
             g.rect(0, 0, uw, uh, Colors.withAlpha(Colors.NIGHT, 0.55f));
         } else {
             SkyRenderer.render(g, theme, uw, uh, ui.mx, ui.my);
@@ -114,12 +112,12 @@ public abstract class PhaseScreen extends Screen {
     protected abstract void renderUi(Gfx g, float mouseX, float mouseY, float delta);
 
     @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {
         // drawn in render()
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
         if (scale == null || !scale.matchesCurrent()) {
             scale = UiScale.current();
             uw = scale.width;
@@ -132,27 +130,26 @@ public abstract class PhaseScreen extends Screen {
         float mx = scale.toUnitsX(mouseX);
         float my = scale.toUnitsY(mouseY);
         ui.beginFrame(mx, my);
-        MatrixStack m = context.getMatrices();
-        m.push();
-        m.scale(scale.toGuiX, scale.toGuiY, 1f);
+        GuiPose.push(context);
+        GuiPose.scale(context, scale.toGuiX, scale.toGuiY);
         Gfx g = Gfx.begin(context, scale.pixels);
         renderBackdrop(context, g, delta);
 
         float open = opening.get();
         g.pushAlpha(open);
         g.flush();
-        m.push();
-        m.translate(0f, g.snap((1f - open) * 6f), 0f);
+        GuiPose.push(context);
+        GuiPose.translate(context, 0f, g.snap((1f - open) * 6f));
         ui.layer(0);
         renderUi(g, mx, my, delta);
         g.flush();
-        m.pop();
+        GuiPose.pop(context);
         g.popAlpha();
 
         renderPopover(g);
         renderToast(g);
         g.flush();
-        m.pop();
+        GuiPose.pop(context);
     }
 
     private void renderPopover(Gfx g) {
@@ -165,26 +162,24 @@ public abstract class PhaseScreen extends Screen {
         // everything below goes out first: text still waiting in the batch (a live HUD preview) would otherwise land on
         // top of the popover, and its depth would cut holes into the popover's surface
         g.flush();
-        g.ctx().draw();
-        RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, MinecraftClient.IS_SYSTEM_MAC);
+        GuiPose.cut(g.ctx());
         float t = popoverAnim.get();
         float[] b = popover.bounds(uw, uh);
         float x = Math.max(6, Math.min(uw - b[2] - 6, b[0]));
         float y = Math.max(6, Math.min(uh - b[3] - 6, b[1]));
-        MatrixStack m = g.ctx().getMatrices();
         g.flush();
-        m.push();
+        GuiPose.push(g.ctx());
         float s = 0.985f + 0.015f * t;
-        m.translate(x + b[2] / 2f, y + b[3] / 2f - 3f * (1f - t), 0f);
-        m.scale(s, s, 1f);
-        m.translate(-(x + b[2] / 2f), -(y + b[3] / 2f), 0f);
+        GuiPose.translate(g.ctx(), x + b[2] / 2f, y + b[3] / 2f - 3f * (1f - t));
+        GuiPose.scale(g.ctx(), s, s);
+        GuiPose.translate(g.ctx(), -(x + b[2] / 2f), -(y + b[3] / 2f));
         g.pushAlpha(t);
         ui.layer(1);
         ui.block("popover", x, y, b[2], b[3]);
         popover.render(g, ui, x, y, b[2], b[3]);
         g.popAlpha();
         g.flush();
-        m.pop();
+        GuiPose.pop(g.ctx());
         ui.layer(0);
     }
 
@@ -236,7 +231,7 @@ public abstract class PhaseScreen extends Screen {
     // ---- input ----------------------------------------------------------------------------------
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    protected boolean press(double mouseX, double mouseY, int button) {
         float x = scale.toUnitsX(mouseX);
         float y = scale.toUnitsY(mouseY);
         if (popover != null && !ui.overLayer(x, y, 1)) {
@@ -251,7 +246,7 @@ public abstract class PhaseScreen extends Screen {
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    protected boolean release(double mouseX, double mouseY, int button) {
         float x = scale.toUnitsX(mouseX);
         float y = scale.toUnitsY(mouseY);
         boolean handled = ui.mouseUp(x, y, button);
@@ -259,7 +254,7 @@ public abstract class PhaseScreen extends Screen {
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+    protected boolean drag(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
         float x = scale.toUnitsX(mouseX);
         float y = scale.toUnitsY(mouseY);
         if (ui.mouseDrag(x, y)) {
@@ -279,7 +274,7 @@ public abstract class PhaseScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    protected boolean key(int keyCode, int scanCode, int modifiers) {
         if (keyCode == GLFW.GLFW_KEY_ESCAPE && popover != null) {
             closePopover();
             return true;
@@ -287,12 +282,12 @@ public abstract class PhaseScreen extends Screen {
         if (onKey(keyCode, scanCode, modifiers)) {
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.key(keyCode, scanCode, modifiers);
     }
 
     @Override
-    public boolean charTyped(char chr, int modifiers) {
-        return onChar(chr) || super.charTyped(chr, modifiers);
+    protected boolean typed(char chr) {
+        return onChar(chr);
     }
 
     protected boolean onMouseDown(float x, float y, int button) {
@@ -320,9 +315,9 @@ public abstract class PhaseScreen extends Screen {
     }
 
     @Override
-    public void close() {
-        if (client != null) {
-            client.setScreen(parent);
+    public void onClose() {
+        if (minecraft != null) {
+            minecraft.setScreen(parent);
         }
     }
 

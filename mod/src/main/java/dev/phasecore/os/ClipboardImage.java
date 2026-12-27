@@ -1,11 +1,12 @@
 package dev.phasecore.os;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.sun.jna.platform.win32.BaseTSD;
 import com.sun.jna.win32.StdCallLibrary;
+import dev.phasecore.compat.GameCompat;
 import dev.phasecore.lan.LanStatus;
-import net.minecraft.client.texture.NativeImage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -69,7 +70,7 @@ public final class ClipboardImage {
             return false;
         }
         try (InputStream in = Files.newInputStream(png); NativeImage image = NativeImage.read(in)) {
-            return put(dib(image.getWidth(), image.getHeight(), image::getColor), window);
+            return put(dib(image.getWidth(), image.getHeight(), (x, y) -> GameCompat.pixelAbgr(image, x, y)), window);
         } catch (IOException | RuntimeException | LinkageError e) {
             LOGGER.warn("Phase Core: the screenshot was not copied: {}", e.toString());
             return false;

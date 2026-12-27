@@ -1,5 +1,6 @@
 package dev.phasecore.ui;
 
+import dev.phasecore.compat.GuiPose;
 import dev.phasecore.module.setting.ColorSetting;
 import dev.phasecore.module.setting.FloatSetting;
 import dev.phasecore.ui.core.Anim;
@@ -12,7 +13,6 @@ import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Icons;
 import dev.phasecore.ui.render.Icons.Icon;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.util.math.MatrixStack;
 
 import java.util.function.IntConsumer;
 
@@ -30,17 +30,16 @@ public final class W {
     }
 
     private static void scaleAround(Gfx g, float cx, float cy, float s) {
-        MatrixStack m = g.ctx().getMatrices();
         g.flush();
-        m.push();
-        m.translate(cx, cy, 0);
-        m.scale(s, s, 1);
-        m.translate(-cx, -cy, 0);
+        GuiPose.push(g.ctx());
+        GuiPose.translate(g.ctx(), cx, cy);
+        GuiPose.scale(g.ctx(), s, s);
+        GuiPose.translate(g.ctx(), -cx, -cy);
     }
 
     private static void unscale(Gfx g) {
         g.flush();
-        g.ctx().getMatrices().pop();
+        GuiPose.pop(g.ctx());
     }
 
     // ---- buttons --------------------------------------------------------------------------------

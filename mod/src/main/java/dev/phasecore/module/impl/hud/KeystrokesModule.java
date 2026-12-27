@@ -14,9 +14,9 @@ import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.render.FontTiers.Weight;
 import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
 
 /** WASD, jump and mouse buttons; a press lights up at once and fades out softly. */
 public final class KeystrokesModule extends HudModule {
@@ -63,21 +63,21 @@ public final class KeystrokesModule extends HudModule {
             }
         }
 
-        private KeyBinding binding(GameOptions o, int i) {
+        private KeyMapping binding(Options o, int i) {
             return switch (i) {
-                case 0 -> o.forwardKey;
-                case 1 -> o.leftKey;
-                case 2 -> o.backKey;
-                case 3 -> o.rightKey;
-                case 4 -> o.attackKey;
-                case 5 -> o.useKey;
-                default -> o.jumpKey;
+                case 0 -> o.keyUp;
+                case 1 -> o.keyLeft;
+                case 2 -> o.keyDown;
+                case 3 -> o.keyRight;
+                case 4 -> o.keyAttack;
+                case 5 -> o.keyUse;
+                default -> o.keyJump;
             };
         }
 
         @Override
-        public void update(MinecraftClient client, boolean preview) {
-            GameOptions o = client.options;
+        public void update(Minecraft client, boolean preview) {
+            Options o = client.options;
             long now = System.currentTimeMillis();
             if (now - labelsAt > 1000 || labels[0].isEmpty()) {
                 labelsAt = now;
@@ -89,7 +89,7 @@ public final class KeystrokesModule extends HudModule {
                 labels[6] = "";
             }
             for (int i = 0; i < 7; i++) {
-                boolean pressed = !preview && binding(o, i).isPressed();
+                boolean pressed = !preview && binding(o, i).isDown();
                 if (pressed && !down[i]) {
                     fade[i].snap(1f);
                 } else if (!pressed && down[i]) {
@@ -143,7 +143,7 @@ public final class KeystrokesModule extends HudModule {
         }
 
         @Override
-        public void render(Gfx g, MinecraftClient client, boolean preview) {
+        public void render(Gfx g, Minecraft client, boolean preview) {
             float y = 0;
             key(g, 0, KEY + GAP, y, KEY, KEY, labels[0], 1f);
             y += KEY + GAP;

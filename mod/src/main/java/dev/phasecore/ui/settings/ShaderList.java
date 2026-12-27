@@ -10,8 +10,8 @@ import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Icons;
 import dev.phasecore.ui.render.Icons.Icon;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -48,8 +48,8 @@ final class ShaderList implements Form.Block {
 
     private void syncIfNeeded() {
         long now = System.currentTimeMillis();
-        MinecraftClient mc = MinecraftClient.getInstance();
-        Path gameDir = mc != null ? mc.runDirectory.toPath() : null;
+        Minecraft mc = Minecraft.getInstance();
+        Path gameDir = mc != null ? mc.gameDirectory.toPath() : null;
         if (!initialized) {
             appliedEnabled = ShaderEngine.areShadersEnabled();
             appliedPack = ShaderEngine.currentPackName();
@@ -96,9 +96,9 @@ final class ShaderList implements Form.Block {
     }
 
     private void openFolder() {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        Path dir = ShaderEngine.ensureShaderpacksDir(mc != null ? mc.runDirectory.toPath() : null);
-        Util.getOperatingSystem().open(dir.toFile());
+        Minecraft mc = Minecraft.getInstance();
+        Path dir = ShaderEngine.ensureShaderpacksDir(mc != null ? mc.gameDirectory.toPath() : null);
+        Util.getPlatform().openFile(dir.toFile());
     }
 
     private List<String> filtered() {

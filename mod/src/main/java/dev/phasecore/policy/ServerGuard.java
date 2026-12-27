@@ -8,9 +8,9 @@ import dev.phasecore.module.setting.BoolSetting;
 import dev.phasecore.module.setting.Setting;
 import dev.phasecore.ui.render.Txt;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.client.network.ServerInfo;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.ServerData;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -70,13 +70,13 @@ public final class ServerGuard {
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> join(handler, client));
     }
 
-    private void join(ClientPlayNetworkHandler handler, MinecraftClient client) {
-        ServerInfo info = handler.getServerInfo();
-        boolean own = client.isIntegratedServerRunning();
+    private void join(ClientPacketListener handler, Minecraft client) {
+        ServerData info = handler.getServerData();
+        boolean own = client.hasSingleplayerServer();
         boolean fresh = SESSION.joined(handler.getConnection(), !own && (info == null || !info.isRealm()));
-        InetAddress remote = handler.getConnection().getAddress() instanceof InetSocketAddress a ? a.getAddress() : null;
-        apply(own ? Where.OWN_WORLD : new Where(false, info != null && info.isLocal(), SESSION.host(),
-                info == null ? null : info.address, remote));
+        InetAddress remote = handler.getConnection().getRemoteAddress() instanceof InetSocketAddress a ? a.getAddress() : null;
+        apply(own ? Where.OWN_WORLD : new Where(false, info != null && info.isLan(), SESSION.host(),
+                info == null ? null : info.ip, remote));
         noticeDue |= fresh && !blocked.isEmpty();
     }
 
@@ -122,8 +122,8 @@ public final class ServerGuard {
         return blocked.contains(feature);
     }
 
-    public void tick(MinecraftClient client) {
-        if (client.world == null) {
+    public void tick(Minecraft client) {
+        if (client.level == null) {
             // between worlds nothing is blocked; joining decides again
             if (!blocked.isEmpty()) {
                 apply(Where.OWN_WORLD);
@@ -134,8 +134,8 @@ public final class ServerGuard {
         if (client.player == null) {
             return;
         }
-        setHiddenInfo(client.player.hasReducedDebugInfo());
-        if (noticeDue && client.currentScreen == null) {
+        setHiddenInfo(client.player.isReducedDebugInfo());
+        if (noticeDue && client.screen == null) {
             noticeDue = false;
             notice();
         }

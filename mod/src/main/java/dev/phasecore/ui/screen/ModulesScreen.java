@@ -1,9 +1,10 @@
 package dev.phasecore.ui.screen;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import dev.phasecore.Features;
 import dev.phasecore.PhaseCoreClient;
 import dev.phasecore.PhaseKeys;
+import dev.phasecore.compat.GuiPose;
+import dev.phasecore.compat.Keys;
 import dev.phasecore.hud.HudLook;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.ModuleCategory;
@@ -24,14 +25,10 @@ import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Icons;
 import dev.phasecore.ui.render.Icons.Icon;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
-import org.lwjgl.opengl.GL11;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -113,11 +110,11 @@ public final class ModulesScreen extends PhaseScreen implements ModuleList.Host,
         showCategory(ModuleCategory.SYSTEM, null);
         selectPage(SystemPage.SCALE);
     };
-    private final Runnable openHands = () -> client.setScreen(Features.viewModel.editor(this));
-    private final Runnable openHud = () -> client.setScreen(new HudEditorScreen(this));
+    private final Runnable openHands = () -> minecraft.setScreen(Features.viewModel.editor(this));
+    private final Runnable openHud = () -> minecraft.setScreen(new HudEditorScreen(this));
 
     public ModulesScreen(Screen parent) {
-        super(Text.translatable("phase-core.clickgui.title"), parent);
+        super(Component.translatable("phase-core.clickgui.title"), parent);
         skipOpening();
         all = PhaseCoreClient.get().modules().all();
         for (ModuleCategory c : ModuleCategory.values()) {
@@ -147,7 +144,7 @@ public final class ModulesScreen extends PhaseScreen implements ModuleList.Host,
     }
 
     @Override
-    public boolean shouldPause() {
+    public boolean isPauseScreen() {
         return false;
     }
 
@@ -251,7 +248,7 @@ public final class ModulesScreen extends PhaseScreen implements ModuleList.Host,
             case ACCENT -> ThemeAccent.active().ordinal();
             case HUD_STYLE -> VisualsScreen.plateState() == 1 ? -1 : HudLook.active().ordinal();
             case SCALE -> Float.floatToIntBits(PhaseCoreClient.get().config().data().uiScale);
-            case LANGUAGE -> LauncherSync.RU.equals(LanguageSync.currentSyncLanguage(client)) ? 0 : 1;
+            case LANGUAGE -> LauncherSync.RU.equals(LanguageSync.currentSyncLanguage(minecraft)) ? 0 : 1;
             case SERVER -> inWorld() ? SpaceSwitch.restricted(all) : -1;
         };
         if (code != pageCodes[i] || pageValues[i] == null) {
@@ -281,7 +278,7 @@ public final class ModulesScreen extends PhaseScreen implements ModuleList.Host,
 
     @Override
     public void go(Screen screen) {
-        client.setScreen(screen);
+        minecraft.setScreen(screen);
     }
 
     @Override
@@ -310,7 +307,7 @@ public final class ModulesScreen extends PhaseScreen implements ModuleList.Host,
     // ---- drawing ---------------------------------------------------------------------------------
 
     @Override
-    protected void renderBackdrop(DrawContext context, Gfx g, float delta) {
+    protected void renderBackdrop(GuiGraphics context, Gfx g, float delta) {
         peek.set(peeking());
         float p = peek.get();
         float o = open.get();
@@ -319,28 +316,25 @@ public final class ModulesScreen extends PhaseScreen implements ModuleList.Host,
         // Holding Alt drops both, so the world shows as it is.
         float veil = 0.7f;
         if (inWorld()) {
-            boolean blurs = !Motion.instant() && client.options.getMenuBackgroundBlurrinessValue() >= 1f;
+            boolean blurs = !Motion.instant() && minecraft.options.getMenuBackgroundBlurriness() >= 1f;
             veil = blurs ? WORLD_VEIL_BLURRED : WORLD_VEIL;
             // the HUD may still be waiting in the batch: it goes into the framebuffer first, so it blurs and dims with the
             // world, and its depth must not keep the window from covering it
             g.flush();
-            context.draw();
-            RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, MinecraftClient.IS_SYSTEM_MAC);
+            GuiPose.cut(context);
             if (blurs && p < 0.5f) {
-                applyBlur(delta);
+                blurBehind(context, delta);
             }
         } else {
             if (parent instanceof LobbyScreen lobby) {
                 // the Pult lies over the lobby, which keeps living underneath
-                MatrixStack m = context.getMatrices();
                 g.flush();
-                m.push();
-                m.scale(1f / scale.toGuiX, 1f / scale.toGuiY, 1f);
+                GuiPose.push(context);
+                GuiPose.scale(context, 1f / scale.toGuiX, 1f / scale.toGuiY);
                 lobby.render(context, -1, -1, delta);
-                m.pop();
+                GuiPose.pop(context);
                 // the lobby's text and icons wrote depth: without this they would show through the window
-                context.draw();
-                RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, MinecraftClient.IS_SYSTEM_MAC);
+                GuiPose.cut(context);
                 Gfx.begin(context, scale.pixels);
             } else {
                 renderSky(context, g, delta, 0f);
@@ -350,11 +344,10 @@ public final class ModulesScreen extends PhaseScreen implements ModuleList.Host,
     }
 
     private boolean peeking() {
-        if (inspector.capturing() || client == null) {
+        if (inspector.capturing() || minecraft == null) {
             return false;
         }
-        long handle = client.getWindow().getHandle();
-        return InputUtil.isKeyPressed(handle, GLFW.GLFW_KEY_LEFT_ALT) || InputUtil.isKeyPressed(handle, GLFW.GLFW_KEY_RIGHT_ALT);
+        return Keys.down(GLFW.GLFW_KEY_LEFT_ALT) || Keys.down(GLFW.GLFW_KEY_RIGHT_ALT);
     }
 
     private void strings() {
@@ -390,10 +383,9 @@ public final class ModulesScreen extends PhaseScreen implements ModuleList.Host,
         float x = g.snap((uw - w) / 2f);
         float y = g.snap((uh - h) / 2f);
         shiftY = Motion.reduced() ? 0f : g.snap((1f - o) * 6f);
-        MatrixStack m = g.ctx().getMatrices();
         g.flush();
-        m.push();
-        m.translate(0f, shiftY, 0f);
+        GuiPose.push(g.ctx());
+        GuiPose.translate(g.ctx(), 0f, shiftY);
         g.pushAlpha(o * (1f - (1f - PEEK) * p));
 
         float r = 11f;
@@ -434,7 +426,7 @@ public final class ModulesScreen extends PhaseScreen implements ModuleList.Host,
         footer(g, x, y + h - fh, w, fh);
         g.popAlpha();
         g.flush();
-        m.pop();
+        GuiPose.pop(g.ctx());
 
         if (p > 0.01f) {
             g.pushAlpha(p);
@@ -461,7 +453,7 @@ public final class ModulesScreen extends PhaseScreen implements ModuleList.Host,
         float rx = x + w - 11f;
         float bs = 20f;
         rx -= bs;
-        W.close(ui, g, "pult#close", rx, cy - bs / 2f, bs, Icon.CLOSE, this::close);
+        W.close(ui, g, "pult#close", rx, cy - bs / 2f, bs, Icon.CLOSE, this::onClose);
         rx -= bs + 3f;
         boolean canUndo = !UNDO.isEmpty();
         g.pushAlpha(canUndo ? 1f : 0.4f);
@@ -634,22 +626,22 @@ public final class ModulesScreen extends PhaseScreen implements ModuleList.Host,
     // ---- input -----------------------------------------------------------------------------------
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    protected boolean press(double mouseX, double mouseY, int button) {
         if (peek.get() > 0.5f) {
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.press(mouseX, mouseY, button);
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    protected boolean key(int keyCode, int scanCode, int modifiers) {
         if (inspector.captureKey(keyCode, scanCode)) {
             return true;
         }
         if (popoverOpen(configs) && keyCode != GLFW.GLFW_KEY_ESCAPE && configs.key(keyCode, modifiers)) {
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.key(keyCode, scanCode, modifiers);
     }
 
     @Override
@@ -664,7 +656,7 @@ public final class ModulesScreen extends PhaseScreen implements ModuleList.Host,
             if (!query.isEmpty()) {
                 search("");
             } else {
-                close();
+                onClose();
             }
             return true;
         }
@@ -675,8 +667,8 @@ public final class ModulesScreen extends PhaseScreen implements ModuleList.Host,
             return true;
         }
         // while a search is typed the key is just a shift key
-        if (query.isEmpty() && PhaseKeys.modules.matchesKey(keyCode, scanCode)) {
-            close();
+        if (query.isEmpty() && Keys.matches(PhaseKeys.modules, keyCode, scanCode)) {
+            onClose();
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_TAB) {

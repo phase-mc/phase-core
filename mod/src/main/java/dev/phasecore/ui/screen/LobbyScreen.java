@@ -2,6 +2,8 @@ package dev.phasecore.ui.screen;
 
 import dev.phasecore.PhaseCoreClient;
 import dev.phasecore.PhaseKeys;
+import dev.phasecore.compat.GameCompat;
+import dev.phasecore.compat.Keys;
 import dev.phasecore.config.PhaseConfig;
 import dev.phasecore.lan.LanStatus;
 import dev.phasecore.skin.LocalSkin;
@@ -20,15 +22,13 @@ import dev.phasecore.ui.render.Icons;
 import dev.phasecore.ui.render.Icons.Icon;
 import dev.phasecore.ui.render.MoonPhase;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.SharedConstants;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
-import net.minecraft.client.gui.screen.option.OptionsScreen;
-import net.minecraft.client.gui.screen.world.SelectWorldScreen;
-import net.minecraft.client.network.ServerInfo;
-import net.minecraft.client.session.Session;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
+import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.storage.LevelSummary;
 import org.lwjgl.glfw.GLFW;
 
@@ -59,18 +59,18 @@ public final class LobbyScreen extends PhaseScreen {
     private final float[] arcX = new float[ARC + 1];
     private final float[] arcY = new float[ARC + 1];
     private final float[] arcUp = new float[ARC + 1];
-    private final Runnable openSingle = () -> client.setScreen(new SelectWorldScreen(this));
-    private final Runnable openMulti = () -> client.setScreen(new MultiplayerScreen(this));
-    private final Runnable openLan = () -> client.setScreen(new NetworkScreen(this));
-    private final Runnable openPult = () -> client.setScreen(new ModulesScreen(this));
-    private final Runnable openSettings = () -> client.setScreen(new OptionsScreen(this, client.options));
-    private final Runnable openWardrobe = () -> client.setScreen(new WardrobeScreen(this));
-    private final Runnable switchLanguage = () -> LanguageSync.choose(client, ru() ? LauncherSync.EN : LauncherSync.RU);
-    private final Runnable quit = () -> client.scheduleStop();
+    private final Runnable openSingle = () -> minecraft.setScreen(new SelectWorldScreen(this));
+    private final Runnable openMulti = () -> minecraft.setScreen(new JoinMultiplayerScreen(this));
+    private final Runnable openLan = () -> minecraft.setScreen(new NetworkScreen(this));
+    private final Runnable openPult = () -> minecraft.setScreen(new ModulesScreen(this));
+    private final Runnable openSettings = () -> minecraft.setScreen(new OptionsScreen(this, minecraft.options));
+    private final Runnable openWardrobe = () -> minecraft.setScreen(new WardrobeScreen(this));
+    private final Runnable switchLanguage = () -> LanguageSync.choose(minecraft, ru() ? LauncherSync.EN : LauncherSync.RU);
+    private final Runnable quit = () -> minecraft.stop();
     private final Runnable continueNow = this::continueNow;
 
     public LobbyScreen() {
-        super(Text.translatable("phase-core.name"), null);
+        super(Component.translatable("phase-core.name"), null);
     }
 
     @Override
@@ -104,7 +104,7 @@ public final class LobbyScreen extends PhaseScreen {
     }
 
     private boolean ru() {
-        return LauncherSync.RU.equals(LanguageSync.currentSyncLanguage(client));
+        return LauncherSync.RU.equals(LanguageSync.currentSyncLanguage(minecraft));
     }
 
     // ---- backdrop -------------------------------------------------------------------------------
@@ -114,7 +114,7 @@ public final class LobbyScreen extends PhaseScreen {
     }
 
     @Override
-    protected void renderBackdrop(DrawContext context, Gfx g, float delta) {
+    protected void renderBackdrop(GuiGraphics context, Gfx g, float delta) {
         renderSky(context, g, delta, 0f);
         // night veil, as on the mockup: lighter in the middle, deep under the content and the horizon
         float a = uh * 0.4f;
@@ -223,7 +223,7 @@ public final class LobbyScreen extends PhaseScreen {
 
     private void continueNow() {
         LevelSummary world = quick.world();
-        ServerInfo server = quick.server();
+        ServerData server = quick.server();
         if (world != null) {
             quick.play(this, world);
         } else if (server != null) {
@@ -233,7 +233,7 @@ public final class LobbyScreen extends PhaseScreen {
 
     private void continueCard(Gfx g, float x, float y) {
         LevelSummary world = quick.world();
-        ServerInfo server = quick.server();
+        ServerData server = quick.server();
         String id = "lobby#continue";
         float hv = ui.hover(id);
         int accent = ThemeAccent.current();
@@ -248,7 +248,7 @@ public final class LobbyScreen extends PhaseScreen {
         float inset = (CARD_H - THUMB) / 2f;
         float ix = g.snap(x + inset);
         float iy = g.snap(y + inset);
-        Identifier icon = world != null ? quick.worldIcon() : quick.serverIcon();
+        ResourceLocation icon = world != null ? quick.worldIcon() : quick.serverIcon();
         if (icon != null) {
             int side = world != null ? quick.worldIconSide() : 64;
             g.texture(icon, ix, iy, THUMB, THUMB, 0, 0, side, side, side, side);
@@ -270,7 +270,7 @@ public final class LobbyScreen extends PhaseScreen {
         float cy = g.snap(y + (CARD_H - content) / 2f);
         Txt.caps(g, Txt.tr("phase-core.lobby.continue"), tx, cy, labelSize, Colors.ASH);
         cy += labelH + 7f;
-        String name = world != null ? world.getDisplayName() : server.name;
+        String name = world != null ? world.getLevelName() : server.name;
         Txt.draw(g, Family.DISPLAY, Txt.fit(g, Family.DISPLAY, name, nameSize, tw, Weight.SEMIBOLD), tx, cy, nameSize,
                 Colors.BONE, Weight.SEMIBOLD, false);
         cy += nameH + 9f;
@@ -314,8 +314,8 @@ public final class LobbyScreen extends PhaseScreen {
     private record ServerLine(String text, int dot) {
     }
 
-    private static ServerLine serverLine(ServerInfo info) {
-        return switch (info.getStatus()) {
+    private static ServerLine serverLine(ServerData info) {
+        return switch (info.state()) {
             case SUCCESSFUL -> new ServerLine(Txt.tr("phase-core.qp.server_online",
                     info.players != null ? info.players.online() : 0, info.ping), Colors.OK);
             case INCOMPATIBLE -> new ServerLine(Txt.tr("phase-core.qp.server_incompatible", info.version.getString()), Colors.CORAL);
@@ -424,8 +424,8 @@ public final class LobbyScreen extends PhaseScreen {
     private void footer(Gfx g) {
         float side = Math.max(16f, Math.min(32f, uw * 0.04f));
         float cy = g.snap(uh - Math.max(14f, uh * 0.044f) - 6f);
-        String nick = client.getSession().getUsername();
-        boolean offline = client.getSession().getAccountType() != Session.AccountType.MSA;
+        String nick = minecraft.getUser().getName();
+        boolean offline = GameCompat.offline(minecraft);
         String note = offline ? Txt.tr("phase-core.lobby.offline") : "";
         float head = 12f;
         float nw = Txt.width(g, nick, Txt.SMALL, Weight.SEMIBOLD);
@@ -435,7 +435,7 @@ public final class LobbyScreen extends PhaseScreen {
         String id = "lobby#me";
         float hv = ui.hover(id);
         g.round(x, cy - 9f, w, 18f, 5f, Colors.withAlpha(Colors.BONE, 0.07f * hv));
-        Identifier skin = LocalSkin.get().skinTexture();
+        ResourceLocation skin = LocalSkin.get().skinTexture();
         float hx = x + 4f;
         float hy = g.snap(cy - head / 2f);
         g.texture(skin, hx, hy, head, head, 8, 8, 8, 8, 64, 64);
@@ -448,7 +448,7 @@ public final class LobbyScreen extends PhaseScreen {
         }
         ui.click(id, x, cy - 9f, w, 18f, openWardrobe);
 
-        String version = "Phase Core " + PhaseCoreClient.version() + " · Minecraft " + SharedConstants.getGameVersion().getName();
+        String version = "Phase Core " + PhaseCoreClient.version() + " · Minecraft " + GameCompat.version();
         float vs = 0.82f;
         Txt.mono(g, version, uw - side - Txt.monoWidth(g, version, vs), cy - Txt.height(g, vs, Family.MONO) / 2f, vs, Colors.ASH);
     }
@@ -456,7 +456,7 @@ public final class LobbyScreen extends PhaseScreen {
     @Override
     protected boolean onKey(int keyCode, int scanCode, int modifiers) {
         // key bindings do not fire while a screen is open, so the Pult key is handled here
-        if (PhaseKeys.modules.matchesKey(keyCode, scanCode)) {
+        if (Keys.matches(PhaseKeys.modules, keyCode, scanCode)) {
             openPult.run();
             return true;
         }

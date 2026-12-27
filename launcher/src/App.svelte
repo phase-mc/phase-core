@@ -5,6 +5,8 @@
   import Header from "./components/Header.svelte";
   import Logo from "./components/Logo.svelte";
   import LogsModal from "./components/LogsModal.svelte";
+  import ChangeVersionDialog from "./components/ChangeVersionDialog.svelte";
+  import ExportDialog from "./components/ExportDialog.svelte";
   import NewProfileDialog from "./components/NewProfileDialog.svelte";
   import Onboarding from "./components/Onboarding.svelte";
   import Palette from "./components/Palette.svelte";
@@ -125,6 +127,8 @@
 <Dialogs />
 <LogsModal />
 <NewProfileDialog />
+<ExportDialog />
+<ChangeVersionDialog />
 <TextMenu bind:this={textMenu} />
 
 <style>

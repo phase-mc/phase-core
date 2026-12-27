@@ -4,7 +4,7 @@ import dev.phasecore.module.Module;
 import dev.phasecore.module.ModuleCategory;
 import dev.phasecore.module.ModuleIds;
 import dev.phasecore.module.setting.FloatSetting;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -40,8 +40,8 @@ public final class SoundsModule extends Module {
     }
 
     /** Share of the game's own volume for a sound, never above 1. */
-    public float factor(Identifier sound) {
-        if (!sound.getNamespace().equals(Identifier.DEFAULT_NAMESPACE)) {
+    public float factor(ResourceLocation sound) {
+        if (!sound.getNamespace().equals(ResourceLocation.DEFAULT_NAMESPACE)) {
             return 1f;
         }
         String path = sound.getPath();

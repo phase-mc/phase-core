@@ -18,6 +18,16 @@ pub enum ErrorCode {
     GameRunning,
     Java,
     Launch,
+    /// Вход Microsoft: отменён, устарел или не удался — и причины, понятные игроку.
+    AuthCancelled,
+    AuthExpired,
+    AuthFailed,
+    AuthNoGame,
+    AuthNoXbox,
+    AuthAge,
+    AuthRegion,
+    /// Обновление лаунчера не подписано нашим ключом.
+    UpdateRejected,
     Unknown,
 }
 

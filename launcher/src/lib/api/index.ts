@@ -12,15 +12,22 @@ import type {
   ContinueItem,
   CoreModStatus,
   CrashInfo,
+  CulpritSearch,
   EventMap,
   FolderTarget,
   FpsPreset,
   FriendList,
   GameState,
+  GameVersion,
   InstalledItem,
   LanStatus,
+  LauncherUpdate,
+  PackExportResult,
+  VersionChange,
+  VersionChangeResult,
   Mascot,
   PackImportResult,
+  PlayResult,
   ProfileBase,
   ProfileLog,
   ProfileOverview,
@@ -35,6 +42,7 @@ import type {
   SoundKind,
   SystemInfo,
   UpdateItem,
+  WorldBackup,
   WorldInfo,
 } from "./types";
 
@@ -84,15 +92,33 @@ export function toApiError(e: unknown): ApiError {
 }
 
 export const api = {
+  culpritState: (profileId: string) => call<CulpritSearch | null>("culprit_state", { profileId }),
+  culpritStart: (profileId: string) => call<CulpritSearch>("culprit_start", { profileId }),
+  /** `broken` — проблема осталась с тем, что включено сейчас. */
+  culpritAnswer: (profileId: string, broken: boolean) => call<CulpritSearch>("culprit_answer", { profileId, broken }),
+  culpritFinish: (profileId: string, keepOff: boolean) => call<void>("culprit_finish", { profileId, keepOff }),
+  profileVersionCheck: (id: string, mcVersion: string) => call<VersionChange>("profile_version_check", { id, mcVersion }),
+  profileSetVersion: (id: string, mcVersion: string) => call<VersionChangeResult>("profile_set_version", { id, mcVersion }),
+  profileExportMrpack: (profileId: string, path: string, name: string, version: string, configs: boolean) =>
+    call<PackExportResult>("profile_export_mrpack", { profileId, path, name, version, configs }),
+  launcherUpdateCheck: () => call<LauncherUpdate | null>("launcher_update_check"),
+  /** Скачать, проверить подпись, установить; лаунчер закроется и откроется снова. */
+  launcherUpdateInstall: (version: string) => call<void>("launcher_update_install", { version }),
+  launcherUpdatePage: (version: string) => call<void>("launcher_update_page", { version }),
   bootstrap: () => call<Bootstrap>("app_bootstrap"),
 
   settingsUpdate: (patch: SettingsPatch) => call<Settings>("settings_update", { patch }),
   accountAdd: (nick: string) => call<Settings>("account_add", { nick }),
   accountRemove: (nick: string) => call<Settings>("account_remove", { nick }),
+  /** Отвечает, когда игрок закончил вход в браузере; отмена — ошибка `auth_cancelled`. */
+  accountMsLogin: () => call<Settings>("account_ms_login"),
+  accountMsCancel: () => call<void>("account_ms_cancel"),
   accountSetActive: (nick: string) => call<Settings>("account_set_active", { nick }),
 
   profilesList: () => call<ProfilesState>("profiles_list"),
-  profileCreate: (name: string, base: ProfileBase) => call<ProfilesState>("profile_create", { name, base }),
+  listGameVersions: () => call<GameVersion[]>("list_game_versions"),
+  profileCreate: (name: string, base: ProfileBase, mcVersion: string | null = null) =>
+    call<ProfilesState>("profile_create", { name, base, mcVersion }),
   profileImportMrpack: (path: string, name: string | null) =>
     call<PackImportResult>("profile_import_mrpack", { path, name }),
   profileRename: (id: string, name: string) => call<ProfilesState>("profile_rename", { id, name }),
@@ -108,6 +134,12 @@ export const api = {
   profileLatestLog: (id: string) => call<ProfileLog>("profile_latest_log", { id }),
   openFolder: (target: FolderTarget, profileId: string | null) => call<void>("open_folder", { target, profileId }),
   profileWorlds: (profileId: string) => call<WorldInfo[]>("profile_worlds", { profileId }),
+  worldBackups: (profileId: string) => call<WorldBackup[]>("world_backups", { profileId }),
+  worldBackupCreate: (profileId: string, world: string) => call<WorldBackup[]>("world_backup_create", { profileId, world }),
+  worldBackupRestore: (profileId: string, world: string, id: string) =>
+    call<WorldBackup[]>("world_backup_restore", { profileId, world, id }),
+  worldBackupDelete: (profileId: string, world: string, id: string) =>
+    call<WorldBackup[]>("world_backup_delete", { profileId, world, id }),
   profileServers: (profileId: string) => call<ServerInfo[]>("profile_servers", { profileId }),
   continueList: (profileId: string) => call<ContinueItem[]>("continue_list", { profileId }),
   profileScreenshots: (profileId: string, limit: number) =>
@@ -124,11 +156,12 @@ export const api = {
     call<InstalledItem[]>("content_delete", { profileId, kind, fileName }),
   contentUpdates: (profileId: string) => call<UpdateItem[]>("content_updates", { profileId }),
   contentUpdate: (profileId: string, file: string) => call<InstalledItem[]>("content_update", { profileId, file }),
-  catalogSearch: (query: CatalogQuery, profileId: string) => call<CatalogPage>("catalog_search", { query, profileId }),
+  catalogSearch: (query: CatalogQuery, profileId: string | null, mcVersion: string | null = null) =>
+    call<CatalogPage>("catalog_search", { query, profileId, mcVersion }),
   catalogInstall: (profileId: string, projectId: string, kind: ContentKind) =>
     call<InstalledItem[]>("catalog_install", { profileId, projectId, kind }),
-  catalogInstallModpack: (projectId: string, name: string | null) =>
-    call<PackImportResult>("catalog_install_modpack", { projectId, name }),
+  catalogInstallModpack: (projectId: string, name: string | null, mcVersion: string | null = null) =>
+    call<PackImportResult>("catalog_install_modpack", { projectId, name, mcVersion }),
   coreStatus: (profileId: string) => call<CoreModStatus[]>("core_status", { profileId }),
 
   profileConfigs: (profileId: string) => call<ConfigInfo[]>("profile_configs", { profileId }),
@@ -167,7 +200,7 @@ export const api = {
   cacheInfo: () => call<CacheInfo>("cache_info"),
   cacheClear: () => call<CacheInfo>("cache_clear"),
 
-  gamePlay: (profileId: string, quick: QuickPlay | null = null) => call<void>("game_play", { profileId, quick }),
+  gamePlay: (profileId: string, quick: QuickPlay | null = null) => call<PlayResult>("game_play", { profileId, quick }),
   gameStop: () => call<void>("game_stop"),
   gameState: () => call<GameState>("game_state"),
   gameLogs: () => call<string[]>("game_logs"),
@@ -199,6 +232,13 @@ export async function pickMrpack(title: string): Promise<string | null> {
   const { open } = await import("@tauri-apps/plugin-dialog");
   const picked = await open({ title, multiple: false, directory: false, filters: [{ name: "Modrinth", extensions: ["mrpack"] }] });
   return typeof picked === "string" ? picked : null;
+}
+
+/** Куда сохранить .mrpack. В предпросмотре в браузере — условный путь. */
+export async function saveMrpack(title: string, fileName: string): Promise<string | null> {
+  if (!isTauri) return `C:\\${fileName}`;
+  const { save } = await import("@tauri-apps/plugin-dialog");
+  return save({ title, defaultPath: fileName, filters: [{ name: "Modrinth", extensions: ["mrpack"] }] });
 }
 
 /** Файлы, перетащенные на окно (Tauri): пути и фаза перетаскивания. В браузере — без событий. */

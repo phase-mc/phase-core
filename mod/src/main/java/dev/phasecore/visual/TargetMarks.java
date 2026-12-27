@@ -1,9 +1,8 @@
 package dev.phasecore.visual;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.phasecore.ui.core.Colors;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.MathHelper;
 
 /**
  * Shapes of the target marks in the entity's own frame, light coming from the side like the moon's terminator: a
@@ -27,7 +26,7 @@ final class TargetMarks {
      *
      * @param lead segment index where the lit arc ends (it moves with time)
      */
-    static void orbit(VertexConsumer v, MatrixStack.Entry e, float r, float thick, int lead, float alpha, int accent) {
+    static void orbit(VertexConsumer v, PoseStack.Pose e, float r, float thick, int lead, float alpha, int accent) {
         int base = Colors.withAlpha(accent, 0.32f * alpha);
         int n = WorldLayers.SEGMENTS;
         for (int s = 0; s < n; s++) {
@@ -36,10 +35,10 @@ final class TargetMarks {
                 continue;
             }
             float t0 = thick * 0.55f;
-            v.vertex(e, WorldLayers.COS[s] * (r - t0), WorldLayers.SIN[s] * (r - t0), 0f).color(base);
-            v.vertex(e, WorldLayers.COS[s] * r, WorldLayers.SIN[s] * r, 0f).color(base);
-            v.vertex(e, WorldLayers.COS[s + 1] * r, WorldLayers.SIN[s + 1] * r, 0f).color(base);
-            v.vertex(e, WorldLayers.COS[s + 1] * (r - t0), WorldLayers.SIN[s + 1] * (r - t0), 0f).color(base);
+            v.addVertex(e, WorldLayers.COS[s] * (r - t0), WorldLayers.SIN[s] * (r - t0), 0f).setColor(base);
+            v.addVertex(e, WorldLayers.COS[s] * r, WorldLayers.SIN[s] * r, 0f).setColor(base);
+            v.addVertex(e, WorldLayers.COS[s + 1] * r, WorldLayers.SIN[s + 1] * r, 0f).setColor(base);
+            v.addVertex(e, WorldLayers.COS[s + 1] * (r - t0), WorldLayers.SIN[s + 1] * (r - t0), 0f).setColor(base);
         }
         for (int k = 0; k < ARC; k++) {
             int s = Math.floorMod(lead - ARC + 1 + k, n);
@@ -49,10 +48,10 @@ final class TargetMarks {
             float w1 = thick * (0.55f + 0.75f * u1 * u1);
             int c0 = Colors.withAlpha(edge(accent, 0.35f * u0 * u0), alpha * (0.2f + 0.8f * u0 * u0));
             int c1 = Colors.withAlpha(edge(accent, 0.35f * u1 * u1), alpha * (0.2f + 0.8f * u1 * u1));
-            v.vertex(e, WorldLayers.COS[s] * (r - w0), WorldLayers.SIN[s] * (r - w0), 0f).color(c0);
-            v.vertex(e, WorldLayers.COS[s] * r, WorldLayers.SIN[s] * r, 0f).color(c0);
-            v.vertex(e, WorldLayers.COS[s + 1] * r, WorldLayers.SIN[s + 1] * r, 0f).color(c1);
-            v.vertex(e, WorldLayers.COS[s + 1] * (r - w1), WorldLayers.SIN[s + 1] * (r - w1), 0f).color(c1);
+            v.addVertex(e, WorldLayers.COS[s] * (r - w0), WorldLayers.SIN[s] * (r - w0), 0f).setColor(c0);
+            v.addVertex(e, WorldLayers.COS[s] * r, WorldLayers.SIN[s] * r, 0f).setColor(c0);
+            v.addVertex(e, WorldLayers.COS[s + 1] * r, WorldLayers.SIN[s + 1] * r, 0f).setColor(c1);
+            v.addVertex(e, WorldLayers.COS[s + 1] * (r - w1), WorldLayers.SIN[s + 1] * (r - w1), 0f).setColor(c1);
         }
         // the terminator itself: a short bright stroke across the ring at the head of the arc
         int s = Math.floorMod(lead + 1, n);
@@ -71,7 +70,7 @@ final class TargetMarks {
      * «Серп»: a thin crescent standing around the body, facing the camera, widest on its lit side with a warm edge
      * along the outside of that side.
      */
-    static void crescent(VertexConsumer v, MatrixStack.Entry e, float r, float thick, float alpha, int accent) {
+    static void crescent(VertexConsumer v, PoseStack.Pose e, float r, float thick, float alpha, int accent) {
         WorldLayers.ring(v, e, r, thick, true, Colors.withAlpha(accent, 0.75f * alpha));
         int rim = Colors.withAlpha(edge(accent, 0.55f), alpha);
         float w = thick * 0.28f;
@@ -83,10 +82,10 @@ final class TargetMarks {
             }
             float r0 = r + w * Math.max(0f, c0);
             float r1 = r + w * Math.max(0f, c1);
-            v.vertex(e, c0 * r, WorldLayers.SIN[s] * r, 0f).color(rim);
-            v.vertex(e, c0 * r0, WorldLayers.SIN[s] * r0, 0f).color(rim);
-            v.vertex(e, c1 * r1, WorldLayers.SIN[s + 1] * r1, 0f).color(rim);
-            v.vertex(e, c1 * r, WorldLayers.SIN[s + 1] * r, 0f).color(rim);
+            v.addVertex(e, c0 * r, WorldLayers.SIN[s] * r, 0f).setColor(rim);
+            v.addVertex(e, c0 * r0, WorldLayers.SIN[s] * r0, 0f).setColor(rim);
+            v.addVertex(e, c1 * r1, WorldLayers.SIN[s + 1] * r1, 0f).setColor(rim);
+            v.addVertex(e, c1 * r, WorldLayers.SIN[s + 1] * r, 0f).setColor(rim);
         }
     }
 
@@ -94,7 +93,7 @@ final class TargetMarks {
      * «Метка»: a small diamond facing the camera, split by a bent terminator into a dim night half and a lit half with a
      * warm edge.
      */
-    static void diamond(VertexConsumer v, MatrixStack.Entry e, float s, float alpha, int accent) {
+    static void diamond(VertexConsumer v, PoseStack.Pose e, float s, float alpha, int accent) {
         float h = s * 1.4f;
         float bend = -s * 0.28f;
         int night = Colors.withAlpha(Colors.lerp(accent, Colors.NIGHT, 0.55f), 0.55f * alpha);
@@ -108,13 +107,16 @@ final class TargetMarks {
     }
 
     /** The friend's mark: a small crescent moon facing the camera, in the friend's colour. */
-    static void moon(VertexConsumer v, MatrixStack.Entry e, float r, float alpha, int color) {
+    static void moon(VertexConsumer v, PoseStack.Pose e, float r, float alpha, int color) {
         WorldLayers.ring(v, e, r, r * 0.34f, true, Colors.withAlpha(color, 0.9f * alpha));
     }
 
-    /** «Скобки»: three short strokes at every corner of the box, as lines. */
-    static void brackets(VertexConsumer v, MatrixStack.Entry e, float x0, float y0, float z0, float x1, float y1, float z1,
-                         float len, int color) {
+    /**
+     * «Скобки»: three short strokes at every corner of the box. Thin bars and not lines: shader packs draw lines one
+     * pixel wide, whatever width is asked for, and the mark would be gone.
+     */
+    static void brackets(VertexConsumer v, PoseStack.Pose e, float x0, float y0, float z0, float x1, float y1, float z1,
+                         float len, float w, int color) {
         float lx = Math.min(len, (x1 - x0) * 0.4f);
         float ly = Math.min(len, (y1 - y0) * 0.4f);
         float lz = Math.min(len, (z1 - z0) * 0.4f);
@@ -125,22 +127,10 @@ final class TargetMarks {
             float sx = (i & 1) == 0 ? 1f : -1f;
             float sy = (i & 2) == 0 ? 1f : -1f;
             float sz = (i & 4) == 0 ? 1f : -1f;
-            line(v, e, x, y, z, x + sx * lx, y, z, color);
-            line(v, e, x, y, z, x, y + sy * ly, z, color);
-            line(v, e, x, y, z, x, y, z + sz * lz, color);
+            // The first bar owns the corner itself, the other two start beside it: translucent bars must not overlap.
+            WorldLayers.box(v, e, x - sx * w, y - w, z - w, x + sx * lx, y + w, z + w, color);
+            WorldLayers.box(v, e, x - w, y + sy * w, z - w, x + w, y + sy * ly, z + w, color);
+            WorldLayers.box(v, e, x - w, y - w, z + sz * w, x + w, y + w, z + sz * lz, color);
         }
-    }
-
-    private static void line(VertexConsumer v, MatrixStack.Entry e, float x0, float y0, float z0, float x1, float y1, float z1,
-                             int color) {
-        float dx = x1 - x0;
-        float dy = y1 - y0;
-        float dz = z1 - z0;
-        float len = MathHelper.sqrt(dx * dx + dy * dy + dz * dz);
-        if (len < 1e-5f) {
-            return;
-        }
-        v.vertex(e, x0, y0, z0).color(color).normal(e, dx / len, dy / len, dz / len);
-        v.vertex(e, x1, y1, z1).color(color).normal(e, dx / len, dy / len, dz / len);
     }
 }

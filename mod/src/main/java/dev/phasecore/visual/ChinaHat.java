@@ -1,7 +1,11 @@
 package dev.phasecore.visual;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.phasecore.Features;
 import dev.phasecore.combat.ShadowPass;
+import dev.phasecore.compat.GameCompat;
+import dev.phasecore.compat.WorldDraw;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.ModuleCategory;
 import dev.phasecore.module.ModuleIds;
@@ -9,17 +13,12 @@ import dev.phasecore.module.setting.BoolSetting;
 import dev.phasecore.module.setting.ColorSetting;
 import dev.phasecore.module.setting.FloatSetting;
 import dev.phasecore.ui.core.Colors;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -62,7 +61,7 @@ public final class ChinaHat extends Module {
     }
 
     public static void register() {
-        WorldRenderEvents.AFTER_ENTITIES.register(context -> {
+        WorldDraw.afterEntities(context -> {
             if (Features.on(Features.chinaHat) && !ShadowPass.active()) {
                 Features.chinaHat.world(context);
             }
@@ -81,74 +80,71 @@ public final class ChinaHat extends Module {
         return size.value();
     }
 
-    private void world(WorldRenderContext context) {
-        if (!(context.consumers() instanceof VertexConsumerProvider.Immediate consumers) || context.matrixStack() == null) {
+    private void world(WorldDraw.Frame context) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null || client.player == null || hideHud.on() && client.options.hideGui) {
             return;
         }
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.world == null || client.player == null || hideHud.on() && client.options.hudHidden) {
-            return;
-        }
-        hats(context, consumers, client, WorldLayers.QUADS);
+        hats(context, client, WorldLayers.QUADS);
         if (ShadowPass.shaderPackInUse()) {
             // after all the colour, so the far side of the cone still shows through the near one
-            hats(context, consumers, client, WorldLayers.QUADS_DEPTH);
+            hats(context, client, WorldLayers.QUADS_DEPTH);
         }
     }
 
-    private void hats(WorldRenderContext context, VertexConsumerProvider.Immediate consumers, MinecraftClient client,
-                      RenderLayer layer) {
+    private void hats(WorldDraw.Frame context, Minecraft client,
+                      RenderType layer) {
         Camera camera = context.camera();
-        float delta = context.tickCounter().getTickDelta(false);
+        float delta = context.delta();
         boolean friendsToo = friends.on() && Features.on(Features.friends);
-        List<AbstractClientPlayerEntity> players = client.world.getPlayers();
+        List<AbstractClientPlayer> players = client.level.players();
         VertexConsumer v = null;
         for (int i = 0; i < players.size(); i++) {
-            AbstractClientPlayerEntity p = players.get(i);
+            AbstractClientPlayer p = players.get(i);
             boolean self = p == client.player;
             if (!self && !(friendsToo && Features.friends.isFriend(p)) || !shows(client, camera, p, self)) {
                 continue;
             }
             if (v == null) {
-                v = consumers.getBuffer(layer);
+                v = context.consumers().getBuffer(layer);
             }
-            draw(v, context.matrixStack(), camera.getPos(), p, delta);
+            draw(v, context.matrices(), GameCompat.position(camera), p, delta);
         }
         if (v != null) {
-            consumers.draw(layer);
+            context.consumers().endBatch(layer);
         }
     }
 
-    private boolean shows(MinecraftClient client, Camera camera, AbstractClientPlayerEntity p, boolean self) {
+    private boolean shows(Minecraft client, Camera camera, AbstractClientPlayer p, boolean self) {
         if (self ? p.isInvisible() : p.isInvisibleTo(client.player)) {
             return false;
         }
         // lying, swimming, gliding or asleep the head is not upright; a hat would float beside it
-        if (p.isSpectator() || p.isInSwimmingPose() || p.isFallFlying() || p.isSleeping()) {
+        if (p.isSpectator() || p.isVisuallySwimming() || p.isFallFlying() || p.isSleeping()) {
             return false;
         }
-        return firstPerson.on() || camera.isThirdPerson() || camera.getFocusedEntity() != p;
+        return firstPerson.on() || camera.isDetached() || GameCompat.entity(camera) != p;
     }
 
-    private void draw(VertexConsumer v, MatrixStack m, Vec3d cam, AbstractClientPlayerEntity p, float delta) {
+    private void draw(VertexConsumer v, PoseStack m, Vec3 cam, AbstractClientPlayer p, float delta) {
         float scale = p.getScale();
-        double x = MathHelper.lerp(delta, p.lastRenderX, p.getX());
-        double y = MathHelper.lerp(delta, p.lastRenderY, p.getY());
-        double z = MathHelper.lerp(delta, p.lastRenderZ, p.getZ());
-        float yaw = MathHelper.lerpAngleDegrees(delta, p.prevHeadYaw, p.headYaw);
-        float pitch = p.getPitch(delta);
-        float neck = (p.isInSneakingPose() ? NECK_SNEAK : NECK) * scale;
-        turn.rotationY(-yaw * MathHelper.RADIANS_PER_DEGREE).rotateX(pitch * MathHelper.RADIANS_PER_DEGREE);
-        m.push();
+        double x = Mth.lerp(delta, p.xOld, p.getX());
+        double y = Mth.lerp(delta, p.yOld, p.getY());
+        double z = Mth.lerp(delta, p.zOld, p.getZ());
+        float yaw = Mth.rotLerp(delta, p.yHeadRotO, p.yHeadRot);
+        float pitch = p.getViewXRot(delta);
+        float neck = (p.isCrouching() ? NECK_SNEAK : NECK) * scale;
+        turn.rotationY(-yaw * Mth.DEG_TO_RAD).rotateX(pitch * Mth.DEG_TO_RAD);
+        m.pushPose();
         m.translate(x - cam.x, y + neck - cam.y, z - cam.z);
-        m.multiply(turn);
+        m.mulPose(turn);
         m.translate(0f, HEAD * scale, 0f);
-        cone(v, m.peek(), size.value() * scale);
-        m.pop();
+        cone(v, m.last(), size.value() * scale);
+        m.popPose();
     }
 
     /** The cone in the head's frame: the brim at the top of the head, the tip above it. */
-    private void cone(VertexConsumer v, MatrixStack.Entry e, float k) {
+    private void cone(VertexConsumer v, PoseStack.Pose e, float k) {
         int accent = color.argb();
         float a = opacity.value();
         if (ShadowPass.shaderPackInUse()) {
@@ -173,10 +169,10 @@ public final class ChinaHat extends Module {
             float z0 = WorldLayers.SIN[s] * r;
             float x1 = WorldLayers.COS[s + 1] * r;
             float z1 = WorldLayers.SIN[s + 1] * r;
-            v.vertex(e, 0f, ty, 0f).color(tip);
-            v.vertex(e, x0, y0, z0).color(fill[s]);
-            v.vertex(e, x1, y0, z1).color(fill[s + 1]);
-            v.vertex(e, 0f, ty, 0f).color(tip);
+            v.addVertex(e, 0f, ty, 0f).setColor(tip);
+            v.addVertex(e, x0, y0, z0).setColor(fill[s]);
+            v.addVertex(e, x1, y0, z1).setColor(fill[s + 1]);
+            v.addVertex(e, 0f, ty, 0f).setColor(tip);
         }
         // the brim: a thin flat band just outside the cone, sloping on with it
         float ro = r + RIM * k;
@@ -186,10 +182,10 @@ public final class ChinaHat extends Module {
             float s0 = WorldLayers.SIN[s];
             float c1 = WorldLayers.COS[s + 1];
             float s1 = WorldLayers.SIN[s + 1];
-            v.vertex(e, c0 * r, y0, s0 * r).color(rim[s]);
-            v.vertex(e, c0 * ro, yo, s0 * ro).color(rim[s]);
-            v.vertex(e, c1 * ro, yo, s1 * ro).color(rim[s + 1]);
-            v.vertex(e, c1 * r, y0, s1 * r).color(rim[s + 1]);
+            v.addVertex(e, c0 * r, y0, s0 * r).setColor(rim[s]);
+            v.addVertex(e, c0 * ro, yo, s0 * ro).setColor(rim[s]);
+            v.addVertex(e, c1 * ro, yo, s1 * ro).setColor(rim[s + 1]);
+            v.addVertex(e, c1 * r, y0, s1 * r).setColor(rim[s + 1]);
         }
     }
 }

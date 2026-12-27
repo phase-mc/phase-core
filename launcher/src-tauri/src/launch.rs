@@ -11,10 +11,13 @@ use std::path::{Path, PathBuf};
 pub const LAUNCHER_NAME: &str = "phase-core";
 pub const LAUNCHER_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-#[derive(Clone, Debug)]
+// Без Debug: внутри бывает токен игры.
+#[derive(Clone)]
 pub struct LaunchContext {
     pub nick: String,
     pub uuid: String,
+    /// Токен игры лицензионного аккаунта; `None` — оффлайн.
+    pub access_token: Option<String>,
     /// `-Xmx`, GC и пользовательские аргументы (см. `jvm::jvm_args`).
     pub jvm_args: Vec<String>,
     /// Размер окна игры; включает фичу `has_custom_resolution`.
@@ -91,7 +94,8 @@ pub fn quick_play_args(quick: &QuickPlay, game_dir: &Path) -> ApiResult<Vec<Stri
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+// Без Debug: внутри бывает токен игры.
+#[derive(Clone, PartialEq)]
 pub struct LaunchArgs {
     pub jvm: Vec<String>,
     pub main_class: String,
@@ -151,6 +155,19 @@ fn drop_empty_options(args: Vec<String>) -> Vec<String> {
     out
 }
 
+/// 1.16.5 с оффлайн-ником: authlib получает отказ сервиса Mojang на пустой токен и гасит в меню
+/// «Сетевую игру». Адрес-заглушка (`.invalid` не существует) превращает отказ в «нет связи»,
+/// и сетевая игра остаётся доступной. Только для оффлайн-ников: вход на серверы с проверкой
+/// с этими адресами не работает.
+pub fn offline_api_args(mc: &str) -> Vec<String> {
+    if mc != "1.16.5" {
+        return Vec::new();
+    }
+    ["auth", "account", "session", "services"]
+        .map(|host| format!("-Dminecraft.api.{host}.host=https://offline.invalid"))
+        .into()
+}
+
 pub fn build_args(v: &VersionJson, ctx: &LaunchContext, os: &OsInfo) -> LaunchArgs {
     let sep = os.classpath_separator();
     let classpath = ctx
@@ -163,10 +180,10 @@ pub fn build_args(v: &VersionJson, ctx: &LaunchContext, os: &OsInfo) -> LaunchAr
     let vars: HashMap<&str, String> = HashMap::from([
         ("auth_player_name", ctx.nick.clone()),
         ("auth_uuid", ctx.uuid.clone()),
-        ("auth_access_token", "0".to_string()),
+        ("auth_access_token", ctx.access_token.clone().unwrap_or_else(|| "0".to_string())),
         ("auth_xuid", String::new()),
         ("clientid", String::new()),
-        ("user_type", "legacy".to_string()),
+        ("user_type", if ctx.access_token.is_some() { "msa" } else { "legacy" }.to_string()),
         ("user_properties", "{}".to_string()),
         ("version_name", v.id.clone()),
         ("version_type", v.kind.clone().unwrap_or_else(|| "release".into())),
@@ -241,7 +258,8 @@ mod tests {
         LaunchContext {
             nick: "Tester".into(),
             uuid: offline_uuid("Tester"),
-            jvm_args: jvm::jvm_args(4096, GcMode::G1, "-Dcustom=1"),
+            access_token: None,
+            jvm_args: jvm::jvm_args(21, 4096, GcMode::G1, "-Dcustom=1"),
             resolution: None,
             game_dir: PathBuf::from("/data/game"),
             assets_root: PathBuf::from("/data/assets"),
@@ -289,6 +307,8 @@ mod tests {
         assert_eq!(val("--username"), "Tester");
         assert_eq!(val("--uuid"), offline_uuid("Tester"));
         assert_eq!(val("--accessToken"), "0");
+        assert_eq!(offline_api_args("1.16.5").len(), 4);
+        assert!(offline_api_args("1.17.1").is_empty() && offline_api_args("1.21.1").is_empty());
         assert_eq!(val("--userType"), "legacy");
         assert_eq!(val("--version"), "fabric-loader-0.16.5-1.21.1");
         assert_eq!(val("--gameDir"), "/data/game");

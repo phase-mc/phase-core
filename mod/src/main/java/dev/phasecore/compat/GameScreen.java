@@ -1,0 +1,107 @@
+package dev.phasecore.compat;
+
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+//? if >=1.21.11 {
+/*import dev.phasecore.ui.core.Motion;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+*///?}
+
+/** A screen of the game with input as plain numbers: buttons and keys by their GLFW codes, the cursor in GUI pixels. */
+public abstract class GameScreen extends Screen {
+    //? if >=1.21.11
+    /*private static double blurredAt = -1;*/
+
+    protected GameScreen(Component title) {
+        super(title);
+    }
+
+    protected abstract boolean press(double mouseX, double mouseY, int button);
+
+    protected abstract boolean release(double mouseX, double mouseY, int button);
+
+    protected abstract boolean drag(double mouseX, double mouseY, int button, double deltaX, double deltaY);
+
+    /** The game's own answer to a key: Esc closes, Tab and the arrows move the focus. */
+    protected boolean key(int keyCode, int scanCode, int modifiers) {
+        //? if >=1.21.11 {
+        /*return super.keyPressed(new KeyEvent(keyCode, scanCode, modifiers));
+        *///?} else {
+        return super.keyPressed(keyCode, scanCode, modifiers);
+        //?}
+    }
+
+    protected boolean typed(char chr) {
+        return false;
+    }
+
+    /** The game's blur of everything drawn so far, as strong as its menu blur option. */
+    protected final void blurBehind(GuiGraphics context, float delta) {
+        //? if >=1.21.11 {
+        /*// the game allows one blur in a frame
+        double now = Motion.millis();
+        if (blurredAt != now) {
+            blurredAt = now;
+            context.nextStratum();
+            renderBlurredBackground(context);
+        }
+        *///?} else {
+        renderBlurredBackground(delta);
+        //?}
+    }
+
+    //? if >=1.21.11 {
+    /*@Override
+    public final boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
+        return press(event.x(), event.y(), event.button());
+    }
+
+    @Override
+    public final boolean mouseReleased(MouseButtonEvent event) {
+        return release(event.x(), event.y(), event.button());
+    }
+
+    @Override
+    public final boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+        return drag(event.x(), event.y(), event.button(), deltaX, deltaY);
+    }
+
+    @Override
+    public final boolean keyPressed(KeyEvent event) {
+        return key(event.key(), event.scancode(), event.modifiers());
+    }
+
+    @Override
+    public final boolean charTyped(CharacterEvent event) {
+        return Character.isBmpCodePoint(event.codepoint()) && typed((char) event.codepoint()) || super.charTyped(event);
+    }
+    *///?} else {
+    @Override
+    public final boolean mouseClicked(double mouseX, double mouseY, int button) {
+        return press(mouseX, mouseY, button);
+    }
+
+    @Override
+    public final boolean mouseReleased(double mouseX, double mouseY, int button) {
+        return release(mouseX, mouseY, button);
+    }
+
+    @Override
+    public final boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+        return drag(mouseX, mouseY, button, deltaX, deltaY);
+    }
+
+    @Override
+    public final boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        return key(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public final boolean charTyped(char chr, int modifiers) {
+        return typed(chr) || super.charTyped(chr, modifiers);
+    }
+    //?}
+}

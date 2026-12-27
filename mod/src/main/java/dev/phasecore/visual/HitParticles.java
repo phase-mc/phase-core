@@ -1,5 +1,6 @@
 package dev.phasecore.visual;
 
+import dev.phasecore.compat.GameCompat;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.ModuleCategory;
 import dev.phasecore.module.ModuleIds;
@@ -9,9 +10,9 @@ import dev.phasecore.module.setting.ColorSetting;
 import dev.phasecore.module.setting.FloatSetting;
 import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.core.Motion;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.SplittableRandom;
 
@@ -57,7 +58,7 @@ public final class HitParticles extends Module {
     }
 
     /** A confirmed hit of the player at this point. */
-    public void hit(Vec3d at, boolean critical) {
+    public void hit(Vec3 at, boolean critical) {
         boolean boost = critical && crit.on();
         int n = Math.round(amount.value() * (boost ? 1.6f : 1f));
         int kind = switch (shape.get()) {
@@ -70,7 +71,7 @@ public final class HitParticles extends Module {
         double now = Motion.millis();
         float base = size.value() * (boost ? 1.25f : 1f);
         // the burst leans toward the one who hit, so it isn't swallowed by the target's body
-        Vec3d eye = MinecraftClient.getInstance().gameRenderer.getCamera().getPos();
+        Vec3 eye = GameCompat.position(Minecraft.getInstance().gameRenderer.getMainCamera());
         double dx = eye.x - at.x;
         double dy = eye.y - at.y;
         double dz = eye.z - at.z;
@@ -84,12 +85,12 @@ public final class HitParticles extends Module {
         for (int i = 0; i < n; i++) {
             // a direction on the sphere, a little more up than down
             float u = (float) random.nextDouble(-0.6, 1.0);
-            float a = (float) random.nextDouble(0, MathHelper.TAU);
-            float side = MathHelper.sqrt(1f - u * u);
+            float a = (float) random.nextDouble(0, Mth.TWO_PI);
+            float side = Mth.sqrt(1f - u * u);
             float speed = (float) random.nextDouble(1.1, 2.6) * (kind == MoonParticles.BUBBLE ? 0.45f : 1f);
-            float vx = (side * MathHelper.cos(a) + ox * 0.9f) * speed;
+            float vx = (side * Mth.cos(a) + ox * 0.9f) * speed;
             float vy = (u + oy * 0.9f) * speed;
-            float vz = (side * MathHelper.sin(a) + oz * 0.9f) * speed;
+            float vz = (side * Mth.sin(a) + oz * 0.9f) * speed;
             float gravity = switch (kind) {
                 case MoonParticles.SPARK -> 7f;
                 case MoonParticles.BUBBLE -> -1.4f;

@@ -1,5 +1,6 @@
 package dev.phasecore.module.impl.hud;
 
+import dev.phasecore.compat.GameCompat;
 import dev.phasecore.config.HudPosition;
 import dev.phasecore.hud.HudElement;
 import dev.phasecore.hud.HudModule;
@@ -10,16 +11,15 @@ import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.render.FontTiers.Weight;
 import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.GlobalPos;
-import net.minecraft.world.biome.Biome;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.biome.Biome;
 
 import java.util.Objects;
 
@@ -70,9 +70,9 @@ public final class CoordinatesModule extends HudModule {
 
         private int bx = Integer.MIN_VALUE, by, bz;
         private Direction facing;
-        private Identifier biome;
-        private RegistryEntry<Biome> biomeEntry;
-        private Identifier biomeId;
+        private ResourceLocation biome;
+        private Holder<Biome> biomeEntry;
+        private ResourceLocation biomeId;
         private int biomeAge = Integer.MIN_VALUE;
         private String xs = "", ys = "", zs = "";
         private float xw, yw, zw, labelW;
@@ -81,7 +81,7 @@ public final class CoordinatesModule extends HudModule {
         private float dirW, biomeW;
         private int epoch = -1;
         private boolean hidden;
-        private ClientPlayNetworkHandler session;
+        private ClientPacketListener session;
         private GlobalPos lastDeath;
         private GlobalPos death;
         private boolean died;
@@ -98,29 +98,29 @@ public final class CoordinatesModule extends HudModule {
         }
 
         @Override
-        public void update(MinecraftClient client, boolean preview) {
-            ClientPlayerEntity player = client.player;
+        public void update(Minecraft client, boolean preview) {
+            LocalPlayer player = client.player;
             int x, y, z;
             Direction f;
-            Identifier b;
-            if (player == null || preview && client.world == null) {
+            ResourceLocation b;
+            if (player == null || preview && client.level == null) {
                 x = 128;
                 y = 64;
                 z = -256;
                 f = Direction.NORTH;
-                b = Identifier.ofVanilla("plains");
+                b = ResourceLocation.withDefaultNamespace("plains");
             } else {
-                BlockPos pos = player.getBlockPos();
+                BlockPos pos = player.blockPosition();
                 x = pos.getX();
                 y = pos.getY();
                 z = pos.getZ();
-                f = Direction.fromRotation(player.getYaw());
-                if (x != bx || y != by || z != bz || Math.abs(player.age - biomeAge) >= 20) {
-                    biomeAge = player.age;
-                    RegistryEntry<Biome> entry = client.world.getBiome(pos);
+                f = Direction.fromYRot(player.getYRot());
+                if (x != bx || y != by || z != bz || Math.abs(player.tickCount - biomeAge) >= 20) {
+                    biomeAge = player.tickCount;
+                    Holder<Biome> entry = client.level.getBiome(pos);
                     if (entry != biomeEntry) {
                         biomeEntry = entry;
-                        biomeId = entry.getKey().map(RegistryKey::getValue).orElse(null);
+                        biomeId = entry.unwrapKey().map(GameCompat::id).orElse(null);
                     }
                 }
                 b = biomeId;
@@ -149,7 +149,7 @@ public final class CoordinatesModule extends HudModule {
                     case EAST -> "+X";
                     default -> "−X";
                 };
-                dir = Txt.tr("phase-core.dir." + f.asString()) + "  " + axis;
+                dir = Txt.tr("phase-core.dir." + f.getSerializedName()) + "  " + axis;
                 dirW = Txt.measure(dir, SUB);
             }
             if (b == null ? biome != null : !b.equals(biome) || langChanged) {
@@ -161,15 +161,15 @@ public final class CoordinatesModule extends HudModule {
         }
 
         /** Only a death of this session counts: an old one would stay on the screen for good. */
-        private void updateDeath(MinecraftClient client, ClientPlayerEntity player, boolean langChanged) {
+        private void updateDeath(Minecraft client, LocalPlayer player, boolean langChanged) {
             if (player == null) {
                 death = null;
                 session = null;
                 return;
             }
-            GlobalPos last = player.getLastDeathPos().orElse(null);
-            if (session != client.getNetworkHandler()) {
-                session = client.getNetworkHandler();
+            GlobalPos last = player.getLastDeathLocation().orElse(null);
+            if (session != client.getConnection()) {
+                session = client.getConnection();
                 lastDeath = last;
                 death = null;
                 died = false;
@@ -185,7 +185,7 @@ public final class CoordinatesModule extends HudModule {
             if (death == null) {
                 return;
             }
-            boolean here = death.dimension() == client.world.getRegistryKey();
+            boolean here = death.dimension() == client.level.dimension();
             int away = here ? distance(bx, bz, death.pos().getX(), death.pos().getZ()) : -1;
             if (here && player.isAlive() && away <= REACHED && Math.abs(death.pos().getY() - by) <= REACHED) {
                 death = null;
@@ -246,7 +246,7 @@ public final class CoordinatesModule extends HudModule {
         }
 
         @Override
-        public void render(Gfx g, MinecraftClient client, boolean preview) {
+        public void render(Gfx g, Minecraft client, boolean preview) {
             style.card(g, width(), height());
             boolean sh = style.textShadow();
             float cx = 5;

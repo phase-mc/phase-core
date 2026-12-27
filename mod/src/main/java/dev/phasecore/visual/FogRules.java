@@ -3,7 +3,7 @@ package dev.phasecore.visual;
 /**
  * Which fogs «Туман и свет» may change. Fogs that protect or warn the player are never touched: blindness, darkness,
  * lava and powder snow; water only when the player allows it. The order of {@link #classify} is the game's own (see
- * BackgroundRenderer.applyFog): lava and powder snow first, then the status effects, then water, the thick fog of the
+ * FogRenderer.setupFog): lava and powder snow first, then the status effects, then water, the thick fog of the
  * dimension or a boss, the sky and at last the open air.
  */
 public final class FogRules {

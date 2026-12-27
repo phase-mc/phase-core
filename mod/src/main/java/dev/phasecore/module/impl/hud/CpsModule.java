@@ -11,7 +11,7 @@ import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.render.FontTiers.Weight;
 import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 /** Clicks per second for the left and (optionally) right mouse button. */
 public final class CpsModule extends HudModule {
@@ -40,7 +40,7 @@ public final class CpsModule extends HudModule {
         }
 
         @Override
-        public void update(MinecraftClient client, boolean preview) {
+        public void update(Minecraft client, boolean preview) {
             long now = System.currentTimeMillis();
             int l = hud.leftClicks().cps(now);
             int r = hud.rightClicks().cps(now);
@@ -65,7 +65,7 @@ public final class CpsModule extends HudModule {
         }
 
         @Override
-        public void render(Gfx g, MinecraftClient client, boolean preview) {
+        public void render(Gfx g, Minecraft client, boolean preview) {
             style.plate(g, width(), height());
             boolean sh = style.textShadow();
             Txt.mono(g, value, 5, 4.5f, 1f, Colors.BONE, Weight.SEMIBOLD, sh);

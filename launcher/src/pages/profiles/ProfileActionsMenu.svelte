@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { Check, Copy, FolderOpen, PanelsTopLeft, Pencil, Trash2 } from "@lucide/svelte";
+  import { Check, Copy, FileArchive, FolderOpen, PanelsTopLeft, Pencil, SearchCheck, Trash2 } from "@lucide/svelte";
   import type { Profile } from "../../lib/api";
   import { t } from "../../lib/i18n/index.svelte";
   import { app } from "../../lib/stores/app.svelte";
-  import { canDelete, deleteProfile, duplicateProfile, openProfileFolder, renameProfile } from "./actions";
+  import { canDelete, deleteProfile, duplicateProfile, openProfileFolder, renameProfile, startCulpritSearch } from "./actions";
 
   let { profile, close, showOpen = false }: { profile: Profile; close: () => void; showOpen?: boolean } = $props();
 
@@ -22,7 +22,9 @@
   {/if}
   <button class="menu-item" onclick={() => run(() => renameProfile(profile))}><Pencil size={16} />{t("common.rename")}</button>
   <button class="menu-item" onclick={() => run(() => duplicateProfile(profile))}><Copy size={16} />{t("common.duplicate")}</button>
+  <button class="menu-item" onclick={() => run(() => (app.exportProfile = profile.id))}><FileArchive size={16} />{t("profiles.export.menu")}</button>
   <button class="menu-item" onclick={() => run(() => openProfileFolder(profile.id))}><FolderOpen size={16} />{t("common.openFolder")}</button>
+  <button class="menu-item" disabled={app.busy && app.game.profileId === profile.id} onclick={() => run(() => startCulpritSearch(profile.id))}><SearchCheck size={16} />{t("culprit.start")}</button>
   <div class="menu-sep"></div>
   <button class="menu-item danger" disabled={!canDelete(profile)} onclick={() => run(() => deleteProfile(profile))}><Trash2 size={16} />{t("common.delete")}</button>
 </div>

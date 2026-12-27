@@ -11,11 +11,11 @@ import dev.phasecore.ui.core.Anim;
 import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.core.ThemeAccent;
 import dev.phasecore.ui.render.Gfx;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.option.AttackIndicator;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.world.GameMode;
+import net.minecraft.client.AttackIndicatorStatus;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.GameType;
 
 /**
  * Own crosshair in place of the vanilla one, drawn on whole physical pixels. The attack cooldown can grow
@@ -41,23 +41,23 @@ public final class Crosshair extends Module {
     }
 
     /** Whether the vanilla crosshair would be drawn now and may be replaced (not the F3 axes, not a spectator). */
-    public static boolean replaces(MinecraftClient client) {
-        return client.player != null && client.options.getPerspective().isFirstPerson()
-                && client.interactionManager != null && client.interactionManager.getCurrentGameMode() != GameMode.SPECTATOR
-                && !(client.getDebugHud().shouldShowDebugHud() && !client.player.hasReducedDebugInfo()
-                && !client.options.getReducedDebugInfo().getValue());
+    public static boolean replaces(Minecraft client) {
+        return client.player != null && client.options.getCameraType().isFirstPerson()
+                && client.gameMode != null && client.gameMode.getPlayerMode() != GameType.SPECTATOR
+                && !(client.getDebugOverlay().showDebugScreen() && !client.player.isReducedDebugInfo()
+                && !client.options.reducedDebugInfo().get());
     }
 
-    public void render(DrawContext context, MinecraftClient client) {
-        float gui = (float) client.getWindow().getScaleFactor();
+    public void render(GuiGraphics context, Minecraft client) {
+        float gui = (float) client.getWindow().getGuiScale();
         Gfx g = Gfx.begin(context, gui);
-        float cx = g.snap(context.getScaledWindowWidth() / 2f);
-        float cy = g.snap(context.getScaledWindowHeight() / 2f);
-        boolean aimed = tint.on() && client.targetedEntity instanceof LivingEntity e && e.isAlive()
+        float cx = g.snap(context.guiWidth() / 2f);
+        float cy = g.snap(context.guiHeight() / 2f);
+        boolean aimed = tint.on() && client.crosshairPickEntity instanceof LivingEntity e && e.isAlive()
                 && !e.isInvisibleTo(client.player);
         target.set(aimed);
-        float charge = client.player.getAttackCooldownProgress(0f);
-        boolean indicator = client.options.getAttackIndicator().getValue() == AttackIndicator.CROSSHAIR;
+        float charge = client.player.getAttackStrengthScale(0f);
+        boolean indicator = client.options.attackIndicator().get() == AttackIndicatorStatus.CROSSHAIR;
         draw(g, cx, cy, target.get(), indicator ? charge : 1f);
         g.flush();
     }

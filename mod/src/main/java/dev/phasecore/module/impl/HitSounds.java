@@ -8,18 +8,18 @@ import dev.phasecore.module.setting.ChoiceSetting;
 import dev.phasecore.module.setting.FloatSetting;
 import dev.phasecore.module.setting.Setting;
 import dev.phasecore.module.setting.TextSetting;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.sound.AbstractSoundInstance;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.client.sound.Sound;
-import net.minecraft.client.sound.SoundInstance;
-import net.minecraft.client.sound.SoundManager;
-import net.minecraft.client.sound.WeightedSoundSet;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.floatprovider.ConstantFloatProvider;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.AbstractSoundInstance;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.Sound;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.client.sounds.WeighedSoundEvents;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.valueproviders.ConstantFloat;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -53,8 +53,8 @@ public final class HitSounds extends Module {
     private final FloatSetting spread = add(new FloatSetting("hit_sound_pitch", 0.08f, 0f, 0.3f, 0.01f, FloatSetting.Format.PERCENT));
 
     private final SplittableRandom random = new SplittableRandom();
-    private final Map<Identifier, Path> files = new HashMap<>();
-    private final Map<Identifier, WeightedSoundSet> sets = new HashMap<>();
+    private final Map<ResourceLocation, Path> files = new HashMap<>();
+    private final Map<ResourceLocation, WeighedSoundEvents> sets = new HashMap<>();
     private List<String> hitList = List.of();
     private List<String> killList = List.of();
     private boolean listed;
@@ -118,7 +118,7 @@ public final class HitSounds extends Module {
     }
 
     /** The file of a sound path handed to the sound system, or null when it is not one of the player's files. */
-    public Path file(Identifier location) {
+    public Path file(ResourceLocation location) {
         return files.get(location);
     }
 
@@ -146,7 +146,7 @@ public final class HitSounds extends Module {
         if (option.equals("off")) {
             return;
         }
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (client == null || client.getSoundManager() == null) {
             return;
         }
@@ -160,19 +160,19 @@ public final class HitSounds extends Module {
         }
         Preset p = preset(option, forKill);
         float pitch = p.pitch * (1f + jitter) * (critical ? 1.08f : 1f);
-        client.getSoundManager().play(PositionedSoundInstance.master(p.event, pitch, p.volume * volume.value()));
+        client.getSoundManager().play(SimpleSoundInstance.forUI(p.event, pitch, p.volume * volume.value()));
     }
 
     /** The presets; a win sounds a little lower than a hit. */
     private static Preset preset(String option, boolean forKill) {
         float low = forKill ? 0.78f : 1f;
         return switch (option) {
-            case "crystal" -> new Preset(SoundEvents.BLOCK_AMETHYST_BLOCK_HIT, 1.2f * low, 1f);
-            case "click" -> new Preset(SoundEvents.BLOCK_COPPER_BULB_TURN_ON, 1.25f * low, 0.55f);
-            case "thud" -> new Preset(SoundEvents.BLOCK_NOTE_BLOCK_BASEDRUM.value(), 0.72f * low, 0.8f);
-            case "bell" -> new Preset(SoundEvents.BLOCK_NOTE_BLOCK_CHIME.value(), 1.2f * low, 0.8f);
-            case "toll" -> new Preset(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 0.84f * low, 0.75f);
-            default -> new Preset(SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, 1.55f * low, 1.4f);
+            case "crystal" -> new Preset(SoundEvents.AMETHYST_BLOCK_HIT, 1.2f * low, 1f);
+            case "click" -> new Preset(SoundEvents.COPPER_BULB_TURN_ON, 1.25f * low, 0.55f);
+            case "thud" -> new Preset(SoundEvents.NOTE_BLOCK_BASEDRUM.value(), 0.72f * low, 0.8f);
+            case "bell" -> new Preset(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.2f * low, 0.8f);
+            case "toll" -> new Preset(SoundEvents.NOTE_BLOCK_BELL.value(), 0.84f * low, 0.75f);
+            default -> new Preset(SoundEvents.AMETHYST_BLOCK_CHIME, 1.55f * low, 1.4f);
         };
     }
 
@@ -190,13 +190,13 @@ public final class HitSounds extends Module {
         } catch (IOException e) {
             return null;
         }
-        Identifier id = Identifier.of(NAMESPACE, SoundFiles.key(forKill ? "kill" : "hit", name, stamp));
-        Identifier location = Sound.FINDER.toResourcePath(id);
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(NAMESPACE, SoundFiles.key(forKill ? "kill" : "hit", name, stamp));
+        ResourceLocation location = Sound.SOUND_LISTER.idToFile(id);
         files.put(location, file);
-        WeightedSoundSet set = sets.computeIfAbsent(id, k -> {
-            WeightedSoundSet s = new WeightedSoundSet(k, null);
-            s.add(new Sound(k, ConstantFloatProvider.create(1f), ConstantFloatProvider.create(1f), 1,
-                    Sound.RegistrationType.FILE, false, false, 16));
+        WeighedSoundEvents set = sets.computeIfAbsent(id, k -> {
+            WeighedSoundEvents s = new WeighedSoundEvents(k, null);
+            s.addSound(new Sound(k, ConstantFloat.of(1f), ConstantFloat.of(1f), 1,
+                    Sound.Type.FILE, false, false, 16));
             return s;
         });
         return new Own(id, set, volume.value(), pitch);
@@ -204,19 +204,19 @@ public final class HitSounds extends Module {
 
     /** One play of a player's file: it brings its own sound set, since the game's sound list does not know it. */
     private static final class Own extends AbstractSoundInstance {
-        private final WeightedSoundSet set;
+        private final WeighedSoundEvents set;
 
-        Own(Identifier id, WeightedSoundSet set, float volume, float pitch) {
-            super(id, SoundCategory.MASTER, SoundInstance.createRandom());
+        Own(ResourceLocation id, WeighedSoundEvents set, float volume, float pitch) {
+            super(id, SoundSource.MASTER, SoundInstance.createUnseededRandom());
             this.set = set;
             this.volume = volume;
             this.pitch = pitch;
             this.relative = true;
-            this.attenuationType = SoundInstance.AttenuationType.NONE;
+            this.attenuation = SoundInstance.Attenuation.NONE;
         }
 
         @Override
-        public WeightedSoundSet getSoundSet(SoundManager soundManager) {
+        public WeighedSoundEvents resolve(SoundManager soundManager) {
             sound = set.getSound(random);
             return set;
         }

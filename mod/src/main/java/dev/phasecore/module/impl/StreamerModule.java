@@ -1,18 +1,17 @@
 package dev.phasecore.module.impl;
 
 import dev.phasecore.Features;
+import dev.phasecore.compat.GameCompat;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.ModuleCategory;
 import dev.phasecore.module.ModuleIds;
 import dev.phasecore.module.setting.BoolSetting;
 import dev.phasecore.ui.render.Txt;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import net.minecraft.client.gui.Element;
-import net.minecraft.client.gui.screen.multiplayer.AddServerScreen;
-import net.minecraft.client.gui.screen.multiplayer.DirectConnectScreen;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.Style;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.DirectJoinServerScreen;
+import net.minecraft.client.gui.screens.EditServerScreen;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -83,19 +82,18 @@ public final class StreamerModule extends Module {
     /** Server addresses turn into dots where they are typed; the text itself is untouched. */
     public static void register() {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-            if (!(screen instanceof DirectConnectScreen) && !(screen instanceof AddServerScreen)) {
+            if (!(screen instanceof DirectJoinServerScreen) && !(screen instanceof EditServerScreen)) {
                 return;
             }
-            TextFieldWidget field = null;
-            for (Element e : screen.children()) {
-                if (e instanceof TextFieldWidget t) {
+            EditBox field = null;
+            for (GuiEventListener e : screen.children()) {
+                if (e instanceof EditBox t) {
                     // the address is the last field of both screens
                     field = t;
                 }
             }
             if (field != null) {
-                field.setRenderTextProvider((text, first) -> OrderedText.styledForwardsVisitedString(
-                        Features.on(Features.streamer) && Features.streamer.address.on() ? "•".repeat(text.length()) : text, Style.EMPTY));
+                GameCompat.showAs(field, text -> Features.on(Features.streamer) && Features.streamer.address.on() ? "•".repeat(text.length()) : text);
             }
         });
     }

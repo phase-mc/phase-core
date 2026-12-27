@@ -1,8 +1,8 @@
 package dev.phasecore.engine;
 
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -145,7 +145,7 @@ public final class ShaderEngine {
         return b.apply(enabled, packName);
     }
 
-    public static boolean openPackSettings(MinecraftClient mc, Screen parent) {
+    public static boolean openPackSettings(Minecraft mc, Screen parent) {
         IrisBridge b = bridge();
         return b != null && mc != null && b.openPackSettings(mc, parent);
     }
@@ -330,7 +330,7 @@ public final class ShaderEngine {
             }
         }
 
-        boolean openPackSettings(MinecraftClient mc, Screen parent) {
+        boolean openPackSettings(Minecraft mc, Screen parent) {
             try {
                 Class<?> screenCls = Class.forName("net.irisshaders.iris.gui.screen.ShaderPackScreen");
                 Constructor<?> ctor = screenCls.getConstructor(Screen.class);

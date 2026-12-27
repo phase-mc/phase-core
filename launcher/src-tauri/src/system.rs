@@ -50,9 +50,13 @@ pub fn recommended_ram(total_mb: u64, max_ram: u32, shaders: bool) -> [u32; 2] {
     [lo, hi]
 }
 
-/// Версия установленной Java из файла `release`, иначе просто «21».
+/// Версия установленной Java (21, иначе самая новая) из файла `release`.
 pub fn java_version(paths: &Paths) -> Option<String> {
-    let dir = paths.java_dir();
+    [21, 25, 17, 16, 8].into_iter().find_map(|major| java_version_of(paths, major))
+}
+
+fn java_version_of(paths: &Paths, major: u32) -> Option<String> {
+    let dir = paths.java_dir(major);
     if !dir.join(".complete").is_file() {
         return None;
     }
@@ -70,7 +74,7 @@ pub fn java_version(paths: &Paths) -> Option<String> {
             .filter(|e| e.path().is_dir())
             .find_map(|e| find_release(&e.path(), depth - 1))
     }
-    Some(find_release(&dir, 2).unwrap_or_else(|| "21".to_string()))
+    Some(find_release(&dir, 2).unwrap_or_else(|| major.to_string()))
 }
 
 pub fn info(paths: &Paths, shaders: bool) -> SystemInfo {
@@ -165,9 +169,9 @@ mod tests {
         let v = serde_json::to_value(&i).unwrap();
         assert!(v["recommendedRamMb"].is_array());
         assert!(v["javaVersion"].is_null());
-        std::fs::create_dir_all(paths.java_dir().join("jdk-21")).unwrap();
-        std::fs::write(paths.java_dir().join("jdk-21/release"), "JAVA_VERSION=\"21.0.5\"\n").unwrap();
-        std::fs::write(paths.java_dir().join(".complete"), b"ok").unwrap();
+        std::fs::create_dir_all(paths.java_dir(21).join("jdk-21")).unwrap();
+        std::fs::write(paths.java_dir(21).join("jdk-21/release"), "JAVA_VERSION=\"21.0.5\"\n").unwrap();
+        std::fs::write(paths.java_dir(21).join(".complete"), b"ok").unwrap();
         assert_eq!(java_version(&paths).as_deref(), Some("21.0.5"));
     }
 }

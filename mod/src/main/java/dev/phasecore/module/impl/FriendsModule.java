@@ -1,6 +1,7 @@
 package dev.phasecore.module.impl;
 
 import dev.phasecore.combat.FriendList;
+import dev.phasecore.compat.GameCompat;
 import dev.phasecore.hud.Notices;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.ModuleCategory;
@@ -11,10 +12,10 @@ import dev.phasecore.module.setting.ColorSetting;
 import dev.phasecore.module.setting.FloatSetting;
 import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.EntityHitResult;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -54,8 +55,8 @@ public final class FriendsModule extends Module {
 
     /** Whether this entity is a player on the list. Allocates nothing. */
     public boolean isFriend(Entity entity) {
-        return isActive() && entity instanceof PlayerEntity p && list.size() > 0
-                && list.contains(p.getGameProfile().getName(), p.getUuid());
+        return isActive() && entity instanceof Player p && list.size() > 0
+                && list.contains(GameCompat.name(p.getGameProfile()), p.getUUID());
     }
 
     /** Friends left out of the target mark and the target card. */
@@ -74,18 +75,18 @@ public final class FriendsModule extends Module {
     }
 
     /** A mouse button in game: the player under the crosshair joins or leaves the list. Returns true when used. */
-    public boolean click(MinecraftClient client, int glfwButton) {
+    public boolean click(Minecraft client, int glfwButton) {
         if (!isActive() || glfwButton != mouseButton() || client.player == null
-                || !(client.crosshairTarget instanceof EntityHitResult hit) || !(hit.getEntity() instanceof PlayerEntity p)
+                || !(client.hitResult instanceof EntityHitResult hit) || !(hit.getEntity() instanceof Player p)
                 || p == client.player) {
             return false;
         }
-        String name = p.getGameProfile().getName();
+        String name = GameCompat.name(p.getGameProfile());
         if (!FriendList.validName(name)) {
             Notices.show(Notices.Kind.WARN, Txt.tr("phase-core.friends.bad_name"), 1800);
             return true;
         }
-        boolean friend = list.toggle(name, p.getUuid());
+        boolean friend = list.toggle(name, p.getUUID());
         Notices.show(friend ? Notices.Kind.ON : Notices.Kind.OFF,
                 Txt.tr(friend ? "phase-core.friends.added" : "phase-core.friends.removed", name), 1800);
         return true;

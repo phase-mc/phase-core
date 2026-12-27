@@ -5,8 +5,8 @@ import dev.phasecore.module.ModuleCategory;
 import dev.phasecore.module.ModuleIds;
 import dev.phasecore.module.setting.BoolSetting;
 import dev.phasecore.module.setting.FloatSetting;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 
 /** Hold the zoom key (C by default); the wheel changes the zoom while held. */
 public final class ZoomModule extends ActionKeyModule {
@@ -20,7 +20,7 @@ public final class ZoomModule extends ActionKeyModule {
     private float current = 1f;
     private long lastNanos;
 
-    public ZoomModule(KeyBinding key) {
+    public ZoomModule(KeyMapping key) {
         super(ModuleIds.ZOOM, ModuleCategory.UTILITIES, true, key);
     }
 
@@ -28,8 +28,8 @@ public final class ZoomModule extends ActionKeyModule {
         return isActive() && held;
     }
 
-    public void tick(MinecraftClient client) {
-        boolean now = isActive() && client.currentScreen == null && client.player != null && key().isPressed();
+    public void tick(Minecraft client) {
+        boolean now = isActive() && client.screen == null && client.player != null && key().isDown();
         if (now && !held) {
             target = factor.value();
         }

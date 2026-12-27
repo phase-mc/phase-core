@@ -2,7 +2,7 @@ package dev.phasecore.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import dev.phasecore.Features;
-import net.minecraft.client.render.LightmapTextureManager;
+import net.minecraft.client.renderer.LightTexture;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -11,14 +11,20 @@ import org.spongepowered.asm.mixin.injection.At;
  * Fullbright: the lightmap sees a very high gamma, so every light level maps to full brightness. «Туман и свет» lifts
  * the gamma a little instead. Only the value read is changed: the option itself stays the player's.
  */
-@Mixin(LightmapTextureManager.class)
+@Mixin(LightTexture.class)
 public abstract class LightmapTextureManagerMixin {
+    /** Which option read by the update is the gamma: it comes after the darkness effect. */
+    //? if >=1.21.11 {
+    /*private static final int GAMMA = 2;
+    *///?} else {
+    private static final int GAMMA = 1;
+    //?}
+
     @Unique
     private static final Double phasecore$FULL = 16.0;
 
-    /** The second option read by the update is the gamma, after the darkness effect. */
-    @ModifyExpressionValue(method = "update", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/option/SimpleOption;getValue()Ljava/lang/Object;", ordinal = 1))
+    @ModifyExpressionValue(method = "updateLightTexture", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/OptionInstance;get()Ljava/lang/Object;", ordinal = GAMMA))
     private Object phasecore$fullbright(Object gamma) {
         if (Features.on(Features.fullbright)) {
             return phasecore$FULL;

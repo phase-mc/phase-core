@@ -5,6 +5,7 @@
   import { api, type CrashInfo, type SuspectMod } from "../lib/api";
   import { t } from "../lib/i18n/index.svelte";
   import { app } from "../lib/stores/app.svelte";
+  import { startCulpritSearch } from "../pages/profiles/actions";
 
   let {
     profileId,
@@ -52,6 +53,11 @@
     }
   }
 
+  async function findCulprit() {
+    if (working || !(await startCulpritSearch(profileId))) return;
+    ondismiss?.();
+  }
+
   function openFolder() {
     api.openFolder(crash?.reportFile ? "game" : "logs", profileId).catch((e) => app.fail(e));
   }
@@ -87,6 +93,9 @@
       <button class="btn btn-secondary btn-sm" onclick={() => restore()} disabled={locked}>{t("crash.undo")}</button>
     {:else if suspect?.file && suspect.enabled}
       <button class="btn btn-secondary btn-sm" onclick={disable} disabled={working || locked} title={locked ? t("crash.locked") : undefined}>{t("crash.disable")}</button>
+    {/if}
+    {#if !suspect && !crash?.requirement}
+      <button class="btn btn-secondary btn-sm" onclick={findCulprit} disabled={working || locked} title={locked ? t("crash.locked") : undefined}>{t("culprit.start")}</button>
     {/if}
     {#if crash}
       <button class="btn btn-ghost btn-sm" onclick={openFolder}>{t("crash.folder")}</button>

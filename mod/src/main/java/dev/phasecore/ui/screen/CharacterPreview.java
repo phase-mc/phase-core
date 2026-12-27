@@ -11,7 +11,7 @@ import dev.phasecore.visual.CirclePool;
 import dev.phasecore.visual.JumpCircles;
 import dev.phasecore.visual.Mascot;
 import dev.phasecore.visual.MoonLight;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.Mth;
 
 /**
  * The live view of the Character modules on the model of the Pult: the hat on the head, the ribbon of the trail, the
@@ -104,7 +104,7 @@ final class CharacterPreview {
         for (int i = 1; i <= TRAIL_POINTS; i++) {
             float u = i / (float) TRAIL_POINTS;
             float x = x0 + u * len * 2.6f * unit;
-            float y = y0 - u * len * (fromFeet ? 0.25f : 0.5f) * unit + 0.12f * unit * MathHelper.sin(u * 5f - t * 2.2f) * u;
+            float y = y0 - u * len * (fromFeet ? 0.25f : 0.5f) * unit + 0.12f * unit * Mth.sin(u * 5f - t * 2.2f) * u;
             float hw = w * 0.5f * (1f - 0.75f * u);
             float fade = (float) Math.pow(1f - u, 1.3f);
             int base = Colors.lerp(accent, Colors.BONE, u * 0.85f);
@@ -159,7 +159,7 @@ final class CharacterPreview {
     /** The mascot by the shoulder: a small moon in its phase with two eyes, bobbing slowly. */
     private void mascot(Gfx g, float x, float y, float unit, Mascot.Look look) {
         float r = Mascot.RADIUS * Features.mascot.size() * unit;
-        float bob = Motion.reduced() ? 0f : 0.06f * unit * MathHelper.sin(Motion.seconds() * 1.7f);
+        float bob = Motion.reduced() ? 0f : 0.06f * unit * Mth.sin(Motion.seconds() * 1.7f);
         float cy = y + bob;
         g.glow(x, cy + r * 1.6f, r * 1.2f, r * 0.35f, Colors.withAlpha(Colors.NIGHT, 0.35f));
         g.moonPhase(x, cy, r, 0.58f, false, look.day(), look.night());

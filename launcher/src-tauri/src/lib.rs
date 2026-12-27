@@ -1,10 +1,12 @@
 mod accounts;
+mod backups;
 mod capes;
 mod commands;
 mod configs;
 mod content;
 mod core;
 mod crash;
+mod culprit;
 mod error;
 mod fabric_meta;
 mod friends;
@@ -14,9 +16,11 @@ mod jvm;
 mod lan;
 mod launch;
 mod mc;
+mod msauth;
 mod mrpack;
 mod nbt;
 mod net;
+mod pack_export;
 mod paths;
 mod presets;
 #[cfg(test)]
@@ -24,6 +28,7 @@ mod probe;
 mod profiles;
 mod progress;
 mod screenshots;
+mod selfupdate;
 mod settings;
 mod skins;
 mod sounds;
@@ -31,6 +36,8 @@ mod state;
 mod system;
 mod updates;
 mod util;
+mod version_change;
+mod versions;
 mod worlds;
 
 use commands::*;
@@ -51,11 +58,17 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             app_bootstrap,
+            launcher_update_check,
+            launcher_update_install,
+            launcher_update_page,
             settings_update,
             account_add,
+            account_ms_login,
+            account_ms_cancel,
             account_remove,
             account_set_active,
             profiles_list,
+            list_game_versions,
             profile_create,
             profile_rename,
             profile_duplicate,
@@ -66,14 +79,23 @@ pub fn run() {
             profile_set_core,
             profile_set_ram,
             profile_import_mrpack,
+            profile_export_mrpack,
             profile_latest_log,
             profile_worlds,
+            world_backups,
+            world_backup_create,
+            world_backup_restore,
+            world_backup_delete,
             profile_servers,
             profile_screenshots,
             backdrop_screenshots,
             screenshot_image,
             continue_list,
             profile_crash,
+            culprit_state,
+            culprit_start,
+            culprit_answer,
+            culprit_finish,
             profile_overview,
             open_folder,
             content_list,
@@ -81,6 +103,8 @@ pub fn run() {
             content_delete,
             content_updates,
             content_update,
+            profile_version_check,
+            profile_set_version,
             profile_configs,
             config_import_code,
             config_export_code,

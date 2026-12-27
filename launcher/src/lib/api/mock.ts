@@ -14,9 +14,11 @@ import type {
   ContinueItem,
   CoreModStatus,
   CrashInfo,
+  CulpritSearch,
   EventMap,
   FriendList,
   GameState,
+  GameVersion,
   InstalledItem,
   InstallStage,
   LanStatus,
@@ -31,12 +33,15 @@ import type {
   SkinLibrary,
   SoundKind,
   UpdateItem,
+  VersionChangeItem,
+  WorldBackup,
   WorldInfo,
 } from "./types";
 
 // Параметры предпросмотра: ?onboarding=1 — первый запуск без ников, ?crash=1 — прошлый запуск упал,
 // ?backdrop=moon — фон-луна, ?theme=light, ?accent=ice, ?noworlds=1 — профиль без миров,
 // ?noconfigs=1 — без конфигов, ?nofriends=1 — без друзей.
+let culprit: CulpritSearch | null = null;
 const params = new URLSearchParams(typeof location === "undefined" ? "" : location.search);
 
 const listeners = new Map<string, Set<(p: unknown) => void>>();
@@ -70,8 +75,8 @@ const settings: Settings = {
   accounts: params.has("onboarding")
     ? []
     : [
-        { nick: "Phase_Player", uuid: uuidFor("Phase_Player"), addedAt: now - 86_400_000 * 9 },
-        { nick: "MoonWalker", uuid: uuidFor("MoonWalker"), addedAt: now - 86_400_000 * 2 },
+        { nick: "Phase_Player", uuid: uuidFor("Phase_Player"), addedAt: now - 86_400_000 * 9, kind: "offline" },
+        { nick: "MoonWalker", uuid: uuidFor("MoonWalker"), addedAt: now - 86_400_000 * 2, kind: "offline" },
       ],
   activeAccount: params.has("onboarding") ? null : "Phase_Player",
   ramMb: 4096,
@@ -79,6 +84,7 @@ const settings: Settings = {
   extraJvmArgs: "",
   window: { width: 1280, height: 720, fullscreen: false },
   minimizeOnLaunch: true,
+  backupWorlds: true,
   ramReviewed: true,
   theme: params.get("theme") === "light" ? "light" : "dark",
   accent: (["sun", "ice", "mint", "coral", "bone"].find((a) => a === params.get("accent")) ?? "sun") as Settings["accent"],
@@ -153,6 +159,25 @@ const WORLDS: Record<string, WorldInfo[]> = {
       ],
   "pvp-1": [{ folder: "Arena", name: "Тренировочная арена", lastPlayed: now - 3 * D, gameMode: 2, hardcore: false, day: 4, version: "1.21.1", icon: null }],
 };
+let msCancel = () => {};
+const BACKUPS: Record<string, WorldBackup[]> = {
+  default: params.has("noworlds")
+    ? []
+    : [
+        { world: "Birch Grove", id: `${now - 3 * H}-manual`, createdAt: now - 3 * H, kind: "manual", sizeBytes: 48_200_000 },
+        { world: "Birch Grove", id: `${now - 4 * D}-auto`, createdAt: now - 4 * D, kind: "auto", sizeBytes: 46_900_000 },
+        { world: "Old Castle", id: `${now - 20 * D}-manual`, createdAt: now - 20 * D, kind: "manual", sizeBytes: 112_000_000 },
+      ],
+};
+const addBackup = async (profileId: string, world: string, kind: WorldBackup["kind"]) => {
+  for (let i = 1; i <= 10; i++) {
+    await new Promise((r) => setTimeout(r, 120));
+    emit("backup://progress", { profileId, world, current: i, total: 10 });
+  }
+  const at = Date.now();
+  BACKUPS[profileId] = [{ world, id: `${at}-${kind}`, createdAt: at, kind, sizeBytes: 48_300_000 }, ...(BACKUPS[profileId] ?? [])];
+  return BACKUPS[profileId];
+};
 const SERVERS: Record<string, { name: string; address: string; lastJoinedAt: number | null }[]> = {
   default: params.has("noworlds") ? [] : [{ name: "Сервер друга", address: "192.168.1.24:25565", lastJoinedAt: now - 3 * D }, { name: "Домашний", address: "home.lan", lastJoinedAt: null }],
 };
@@ -175,6 +200,7 @@ function continueOf(id: string): ContinueItem[] {
     day: w.day,
     version: w.version,
     address: null,
+    quickPlay: quickPlayIn(id),
   }));
   const servers = (SERVERS[id] ?? []).map<ContinueItem>((sv) => ({
     kind: "server",
@@ -188,6 +214,7 @@ function continueOf(id: string): ContinueItem[] {
     day: null,
     version: null,
     address: sv.address,
+    quickPlay: quickPlayIn(id),
   }));
   return [...worlds, ...servers].sort((a, b) => (b.lastPlayedAt ?? -1) - (a.lastPlayedAt ?? -1));
 }
@@ -299,7 +326,7 @@ function contentOf(pid: string) {
       }));
     if (pid === "default") {
       mods.push(
-        { fileName: "phase-core-0.5.2.jar", name: "Phase Core", version: "0.5.2", enabled: true, managed: true, projectId: null, iconUrl: null, sizeBytes: 412_000 },
+        { fileName: "phase-core-0.6.0.jar", name: "Phase Core", version: "0.6.0", enabled: true, managed: true, projectId: null, iconUrl: null, sizeBytes: 412_000 },
         { fileName: "appleskin-fabric-mc1.21-3.0.6.jar", name: "AppleSkin", version: "3.0.6", enabled: true, managed: false, projectId: "EsAfCjCV", iconUrl: null, sizeBytes: 96_000 },
         { fileName: "xaeros-minimap-25.2.jar.disabled", name: "Xaero's Minimap", version: "25.2", enabled: false, managed: false, projectId: "1bokaNcj", iconUrl: null, sizeBytes: 2_640_000 },
       );
@@ -427,6 +454,29 @@ const SOUNDS: Record<string, ProfileSounds> = {
 };
 const soundsOf = (pid: string) => (SOUNDS[pid] ??= { hit: [], kill: [] });
 
+/** Версии, под которые собран мод Phase Core. */
+const MOD_VERSIONS: string[] = ["1.21.1", "1.21.11"];
+
+/** Версии для предпросмотра. */
+const GAME_VERSIONS: GameVersion[] = (
+  [
+    ["26.4.1", "2026-12-17"],
+    ["26.1", "2026-03-24"],
+    ["1.21.11", "2025-12-09"],
+    ["1.21.1", "2024-08-08"],
+    ["1.20.1", "2023-06-12"],
+    ["1.19.4", "2023-03-14"],
+    ["1.18.2", "2022-02-28"],
+    ["1.16.5", "2021-01-14"],
+  ] as const
+).map(([id, date]) => ({ id, releaseTime: `${date}T12:00:00+00:00`, recommended: id === "1.21.1", phaseMod: MOD_VERSIONS.includes(id) }));
+
+/** Прямой вход в мир и на сервер есть с 1.20. */
+function quickPlayIn(profileId: string): boolean {
+  const [major, minor] = findProfile(profileId).mcVersion.split(".").map(Number);
+  return major > 1 || minor >= 20;
+}
+
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let gameTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -463,7 +513,7 @@ async function runGame(profileId: string) {
   emit("game://state", game);
   const lines = [
     "[main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.14",
-    "[main/INFO]: Loading 15 mods: phase-core 0.5.2, sodium 0.6.13, lithium 0.15.1, …",
+    "[main/INFO]: Loading 15 mods: phase-core 0.6.0, sodium 0.6.13, lithium 0.15.1, …",
     "[Render thread/INFO]: Setting user: Phase_Player",
     "[Render thread/INFO]: Backend library: LWJGL version 3.3.3",
     "[Render thread/WARN]: Missing sound for event: minecraft:item.goat_horn.play",
@@ -490,15 +540,17 @@ function stopGame(code: number | null, crashed: boolean) {
   emit("game://exit", { profileId, code, crashed });
 }
 
-async function modrinthSearch(q: CatalogQuery, profileId: string): Promise<CatalogPage> {
+async function modrinthSearch(q: CatalogQuery, profileId: string | null, mcVersion: string | null): Promise<CatalogPage> {
+  const pid = profileId ?? profiles.activeId;
+  const versions = `versions:${mcVersion ?? findProfile(pid).mcVersion}`;
   const facets: string[][] =
     q.kind === "mod"
-      ? [["project_type:mod"], ["categories:fabric"], ["versions:1.21.1"]]
+      ? [["project_type:mod"], ["categories:fabric"], [versions]]
       : q.kind === "resourcepack"
-        ? [["project_type:resourcepack"], ["versions:1.21.1"]]
+        ? [["project_type:resourcepack"], [versions]]
         : q.kind === "modpack"
-          ? [["project_type:modpack"], ["categories:fabric"], ["versions:1.21.1"]]
-          : [["project_type:shader"], ["versions:1.21.1"], ["categories:iris", "categories:optifine"]];
+          ? [["project_type:modpack"], ["categories:fabric"], [versions]]
+          : [["project_type:shader"], [versions], ["categories:iris", "categories:optifine"]];
   if (q.category) facets.push([`categories:${q.category}`]);
   const params = new URLSearchParams({
     query: q.query,
@@ -514,7 +566,7 @@ async function modrinthSearch(q: CatalogQuery, profileId: string): Promise<Catal
     const installed = new Set(
       q.kind === "modpack"
         ? profiles.profiles.map((p) => p.pack?.projectId).filter(Boolean)
-        : contentOf(profileId)[q.kind].map((i) => i.projectId).filter(Boolean),
+        : contentOf(pid)[q.kind].map((i) => i.projectId).filter(Boolean),
     );
     const hits: CatalogHit[] = data.hits.map((h: Record<string, unknown>) => ({
       projectId: h.project_id,
@@ -542,6 +594,41 @@ const findProfile = (id: string) => profiles.profiles.find((p) => p.id === id) ?
 const clone = <T>(v: T): T => structuredClone(v);
 
 const handlers: Record<string, (a: never) => unknown> = {
+  culprit_state: () => culprit,
+  culprit_start: () => (culprit = { step: 1, stepsLeft: 3, on: ["AppleSkin", "Litematica", "Mod Menu"], off: ["MiniHUD", "Replay Mod", "Xaero's Minimap"], found: null, unread: [] }),
+  culprit_answer: ({ broken }: { broken: boolean }) => {
+    const left = broken ? culprit!.on : culprit!.off;
+    const half = Math.ceil(left.length / 2);
+    return (culprit = left.length < 2 ? { step: culprit!.step + 1, stepsLeft: 0, on: [], off: left, found: left, unread: [] } : { step: culprit!.step + 1, stepsLeft: 1, on: left.slice(0, half), off: left.slice(half), found: null, unread: [] });
+  },
+  culprit_finish: () => void (culprit = null),
+  profile_version_check: async ({ mcVersion }: { mcVersion: string }) => {
+    await new Promise((r) => setTimeout(r, 700));
+    if (params.has("offline")) fail("network");
+    const item = (name: string, result: VersionChangeItem["result"]): VersionChangeItem => ({ file: `${name}.jar`, name, iconUrl: null, result, newVersion: result === "update" ? `1.0+${mcVersion}` : null });
+    return { mods: [item("Litematica", "update"), item("MiniHUD", "update"), item("Mod Menu", "update"), item("AppleSkin", "keep"), item("Replay Mod", "disable"), item("Xaero's Minimap", "disable")] };
+  },
+  profile_set_version: async ({ id, mcVersion }: { id: string; mcVersion: string }) => {
+    for (let i = 0; i <= 3; i++) {
+      emit("version://progress", { profileId: id, current: i, total: 3 });
+      await new Promise((r) => setTimeout(r, 350));
+    }
+    profiles.profiles = profiles.profiles.map((p) => (p.id === id ? { ...p, mcVersion, loaderVersion: null } : p));
+    return { profiles, updated: 3, disabled: ["Replay Mod", "Xaero's Minimap"] };
+  },
+  profile_export_mrpack: async () => {
+    await new Promise((r) => setTimeout(r, 900));
+    return { linked: 23, inside: ["phase-core-0.6.0-mc1.21.1.jar", "my-own-mod.jar"], skipped: [] };
+  },
+  launcher_update_check: () => (params.has("update") ? { version: "0.7.0", canInstall: params.get("update") !== "page" } : null),
+  launcher_update_install: async () => {
+    for (let i = 0; i <= 100; i += 5) {
+      await new Promise((r) => setTimeout(r, 80));
+      emit("launcher-update://progress", i);
+    }
+    fail("update_rejected");
+  },
+  launcher_update_page: () => undefined,
   app_bootstrap: () =>
     ({
       settings,
@@ -549,7 +636,7 @@ const handlers: Record<string, (a: never) => unknown> = {
       skins,
       capes,
       system: {
-        appVersion: "0.5.3",
+        appVersion: "0.6.0",
         os: "windows",
         arch: "x86_64",
         totalMemoryMb: 16_384,
@@ -558,6 +645,7 @@ const handlers: Record<string, (a: never) => unknown> = {
         dataDir: "C:\\Users\\player\\AppData\\Roaming\\app.phasecore.launcher",
         javaVersion: "21.0.7+6",
       },
+      microsoftLogin: !params.has("noms"),
       game,
     }) satisfies Bootstrap,
   settings_update: ({ patch }) => {
@@ -567,10 +655,23 @@ const handlers: Record<string, (a: never) => unknown> = {
   account_add: ({ nick }: { nick: string }) => {
     if (!NICK.test(nick)) fail("invalid_nick");
     if (settings.accounts.some((a) => a.nick.toLowerCase() === nick.toLowerCase())) fail("invalid_input", "duplicate");
-    settings.accounts.push({ nick, uuid: uuidFor(nick), addedAt: Date.now() });
+    settings.accounts.push({ nick, uuid: uuidFor(nick), addedAt: Date.now(), kind: "offline" });
     settings.activeAccount ??= nick;
     return settings;
   },
+  account_ms_login: async () => {
+    const ok = await new Promise<boolean>((done) => {
+      msCancel = () => done(false);
+      setTimeout(() => done(true), 2500);
+    });
+    if (!ok) fail("auth_cancelled");
+    if (params.has("nogame")) fail("auth_no_game");
+    const nick = "Moon_Rider";
+    settings.accounts = [...settings.accounts.filter((a) => a.nick !== nick), { nick, uuid: uuidFor(nick), addedAt: Date.now(), kind: "microsoft" }];
+    settings.activeAccount = nick;
+    return settings;
+  },
+  account_ms_cancel: () => msCancel(),
   account_remove: ({ nick }: { nick: string }) => {
     settings.accounts = settings.accounts.filter((a) => a.nick !== nick);
     if (settings.activeAccount === nick) settings.activeAccount = settings.accounts[0]?.nick ?? null;
@@ -581,10 +682,13 @@ const handlers: Record<string, (a: never) => unknown> = {
     return settings;
   },
   profiles_list: () => profiles,
-  profile_create: ({ name, base }: { name: string; base?: "phase" | "fabric" }) => {
+  list_game_versions: () => GAME_VERSIONS,
+  profile_create: ({ name, base, mcVersion }: { name: string; base?: "phase" | "fabric"; mcVersion?: string | null }) => {
+    const version = mcVersion ?? "1.21.1";
+    if (!GAME_VERSIONS.some((v) => v.id === version)) fail("invalid_input", "version");
     const id = newId(name);
     profiles.profiles.push(
-      mkProfile(id, name, Math.floor(Math.random() * 360), { lastPlayedAt: null, playtimeSec: 0, createdAt: Date.now(), core: base !== "fabric" }),
+      mkProfile(id, name, Math.floor(Math.random() * 360), { mcVersion: version, lastPlayedAt: null, playtimeSec: 0, createdAt: Date.now(), core: base !== "fabric" }),
     );
     profiles.activeId = id;
     return profiles;
@@ -603,7 +707,7 @@ const handlers: Record<string, (a: never) => unknown> = {
     return {
       lines: [
         "[12:04:11] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.14",
-        "[12:04:12] [main/INFO]: Loading 15 mods: phase-core 0.5.2, sodium 0.6.13, lithium 0.15.1, …",
+        "[12:04:12] [main/INFO]: Loading 15 mods: phase-core 0.6.0, sodium 0.6.13, lithium 0.15.1, …",
         "[12:04:15] [Render thread/INFO]: Setting user: Phase_Player",
         "[12:04:16] [Render thread/WARN]: Missing sound for event: minecraft:item.goat_horn.play",
         "[12:04:18] [Render thread/INFO]: [Phase Core] skin.json: скин Phase, плащ Полумесяц",
@@ -645,7 +749,7 @@ const handlers: Record<string, (a: never) => unknown> = {
   profile_overview: ({ id }: { id: string }) => {
     const p = findProfile(id);
     const c = contentOf(id);
-    return { profileId: id, mods: c.mod.length, resourcepacks: c.resourcepack.length, shaders: c.shader.length, ramMb: p.ramMb ?? settings.ramMb, sizeBytes: 418_000_000, core: coreFor(p) };
+    return { profileId: id, mods: c.mod.length, resourcepacks: c.resourcepack.length, shaders: c.shader.length, ramMb: p.ramMb ?? settings.ramMb, sizeBytes: 418_000_000, core: coreFor(p), phaseMod: MOD_VERSIONS.includes(p.mcVersion), quickPlay: quickPlayIn(id) };
   },
   open_folder: () => undefined,
   profile_configs: ({ profileId }: { profileId: string }) => configInfos(profileId),
@@ -684,8 +788,13 @@ const handlers: Record<string, (a: never) => unknown> = {
     return s;
   },
   profile_worlds: ({ profileId }: { profileId: string }) => WORLDS[profileId] ?? [],
+  world_backups: ({ profileId }: { profileId: string }) => BACKUPS[profileId] ?? [],
+  world_backup_create: ({ profileId, world }: { profileId: string; world: string }) => addBackup(profileId, world, "manual"),
+  world_backup_restore: ({ profileId, world }: { profileId: string; world: string }) => addBackup(profileId, world, "restore"),
+  world_backup_delete: ({ profileId, world, id }: { profileId: string; world: string; id: string }) =>
+    (BACKUPS[profileId] = (BACKUPS[profileId] ?? []).filter((b) => b.world !== world || b.id !== id)),
   profile_servers: ({ profileId }: { profileId: string }) =>
-    (SERVERS[profileId] ?? []).map((sv) => ({ ...sv, icon: null, quickPlay: true })),
+    (SERVERS[profileId] ?? []).map((sv) => ({ ...sv, icon: null, quickPlay: quickPlayIn(profileId) })),
   continue_list: ({ profileId }: { profileId: string }) => continueOf(profileId),
   profile_screenshots: ({ profileId, limit }: { profileId: string; limit: number }) => (SHOTS[profileId] ?? []).slice(0, limit),
   // В предпросмотре число снимков можно ограничить: localStorage `phase.mock.shots` = 0, 1, 2…
@@ -784,7 +893,7 @@ const handlers: Record<string, (a: never) => unknown> = {
     if (game.phase !== "idle") fail("busy");
     if (quick?.kind === "world" && !(WORLDS[profileId] ?? []).some((w) => w.folder === quick.target)) fail("not_found");
     void runGame(profileId);
-    return undefined;
+    return { quickPlay: quick !== null && quickPlayIn(profileId) };
   },
   game_stop: () => {
     stopGame(0, false);
@@ -807,7 +916,7 @@ const handlers: Record<string, (a: never) => unknown> = {
 
 export async function mockInvoke<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
   await delay(cmd === "catalog_search" ? 0 : 90);
-  if (cmd === "catalog_search") return clone(await modrinthSearch(args.query as CatalogQuery, args.profileId as string)) as T;
+  if (cmd === "catalog_search") return clone(await modrinthSearch(args.query as CatalogQuery, args.profileId as string | null, args.mcVersion as string | null)) as T;
   if (cmd === "config_import_code") return clone(await importCode(args.profileId as string, args.code as string)) as T;
   if (cmd === "config_export_code") return (await exportCode(args.profileId as string, args.id as string)) as T;
   if (cmd === "content_updates") {
@@ -826,5 +935,5 @@ export async function mockInvoke<T>(cmd: string, args: Record<string, unknown> =
   }
   const h = handlers[cmd];
   if (!h) return fail("unknown", `mock: ${cmd}`);
-  return clone(h(args as never)) as T;
+  return clone(await h(args as never)) as T;
 }

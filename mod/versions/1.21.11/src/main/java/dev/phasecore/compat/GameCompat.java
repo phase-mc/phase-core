@@ -1,0 +1,200 @@
+package dev.phasecore.compat;
+
+import com.mojang.authlib.GameProfile;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.platform.Window;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
+import net.minecraft.SharedConstants;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.ServerStatusPinger;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.network.EventLoopGroupHolder;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.player.PlayerModelPart;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+
+import java.net.UnknownHostException;
+import java.nio.file.Path;
+import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
+
+/** Small things of the game that have another name or another shape in another Minecraft version. */
+public final class GameCompat {
+    private static final int SHORTEST_TOKEN = 64;
+
+    private GameCompat() {
+    }
+
+    // ---- the game and its window ----------------------------------------------------------------
+
+    /** The GLFW handle of the game window. */
+    public static long window(Window window) {
+        return window.handle();
+    }
+
+    /** The Minecraft version as the player knows it, for example 1.21.1. */
+    public static String version() {
+        return SharedConstants.getCurrentVersion().name();
+    }
+
+    public static int protocol() {
+        return SharedConstants.getCurrentVersion().protocolVersion();
+    }
+
+    /** Part of the current tick that has passed, 0..1. */
+    public static float partialTick(Minecraft client) {
+        return client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+    }
+
+    /** True for a session without a Microsoft account: such a session has a stand-in where the long token would be. */
+    public static boolean offline(Minecraft client) {
+        return client.getUser().getAccessToken().length() < SHORTEST_TOKEN;
+    }
+
+    /** Shows another text in a field than the one typed into it; the text itself stays. */
+    public static void showAs(EditBox field, UnaryOperator<String> shown) {
+        field.addFormatter((text, first) -> FormattedCharSequence.forward(shown.apply(text), Style.EMPTY));
+    }
+
+    public static void setModelPart(Options o, PlayerModelPart part, boolean on) {
+        o.setModelPart(part, on);
+    }
+
+    public static boolean shiftDown() {
+        return Minecraft.getInstance().hasShiftDown();
+    }
+
+    /** Leaves the world or the server; a local world is saved behind the game's own message. */
+    public static void leaveWorld(Minecraft client) {
+        boolean singleplayer = client.isLocalServer();
+        if (client.level != null) {
+            client.level.disconnect(ClientLevel.DEFAULT_QUIT_MESSAGE);
+        }
+        if (singleplayer) {
+            client.disconnectWithSavingScreen();
+        } else {
+            client.disconnectWithProgressScreen();
+        }
+    }
+
+    public static void ping(ServerStatusPinger pinger, ServerData server, Runnable save, Runnable done) throws UnknownHostException {
+        pinger.pingServer(server, save, done, EventLoopGroupHolder.remote(Minecraft.getInstance().options.useNativeTransport()));
+    }
+
+    // ---- camera ---------------------------------------------------------------------------------
+
+    public static Vec3 position(Camera camera) {
+        return camera.position();
+    }
+
+    public static Entity entity(Camera camera) {
+        return camera.entity();
+    }
+
+    public static float yRot(Camera camera) {
+        return camera.yRot();
+    }
+
+    // ---- world ----------------------------------------------------------------------------------
+
+    /** Phase of the moon in the sky of this world, 0 (full) to 7. */
+    public static int moonPhase(Level level) {
+        return moonPhase(level, level.getLevelData().getDayTime());
+    }
+
+    /** Phase of the moon at a time of the world, 0 (full) to 7. */
+    public static int moonPhase(Level level, long time) {
+        return (int) Math.floorMod(Math.floorDiv(time, 24000L), 8L);
+    }
+
+    public static boolean isClientSide(Level level) {
+        return level.isClientSide();
+    }
+
+    public static Identifier id(ResourceKey<?> key) {
+        return key.identifier();
+    }
+
+    public static Identifier id(SoundInstance sound) {
+        return sound.getIdentifier();
+    }
+
+    /** Day time of a saved world from the {@code Data} of its level.dat, or -1 when it has none. */
+    public static long dayTime(CompoundTag root) {
+        return root.getCompoundOrEmpty("Data").getLongOr("DayTime", -1L);
+    }
+
+    // ---- players --------------------------------------------------------------------------------
+
+    public static String name(GameProfile profile) {
+        return profile.name();
+    }
+
+    public static UUID uuid(GameProfile profile) {
+        return profile.id();
+    }
+
+    public static Identifier skin(AbstractClientPlayer player) {
+        return player.getSkin().body().texturePath();
+    }
+
+    public static int selectedSlot(Inventory inventory) {
+        return inventory.getSelectedSlot();
+    }
+
+    /** Share of the item's cooldown that is still left, 0..1. */
+    public static float cooldown(Player player, ItemStack stack, float delta) {
+        return player.getCooldowns().getCooldownPercent(stack, delta);
+    }
+
+    // ---- images ---------------------------------------------------------------------------------
+
+    /** A texture of an image; {@code smooth} blurs it when it is drawn larger or smaller. */
+    public static DynamicTexture texture(String name, NativeImage image, boolean smooth) {
+        return smooth ? new SmoothTexture(name, image) : new DynamicTexture(() -> name, image);
+    }
+
+    /** A pixel as 0xAABBGGRR. */
+    public static int pixelAbgr(NativeImage image, int x, int y) {
+        return ARGB.toABGR(image.getPixel(x, y));
+    }
+
+    /** Hands the picture of {@code target} to {@code ready}, which owns it from then on. */
+    public static void screenshot(RenderTarget target, Consumer<NativeImage> ready) {
+        Screenshot.takeScreenshot(target, ready);
+    }
+
+    /** The file a chat line opens on a click, or null. */
+    public static Path openedFile(ClickEvent click) {
+        return click instanceof ClickEvent.OpenFile open ? Path.of(open.path()) : null;
+    }
+
+    private static final class SmoothTexture extends DynamicTexture {
+        SmoothTexture(String name, NativeImage image) {
+            super(() -> name, image);
+            sampler = RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR);
+        }
+    }
+}

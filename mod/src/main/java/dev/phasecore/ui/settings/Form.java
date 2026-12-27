@@ -12,7 +12,7 @@ import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Icons;
 import dev.phasecore.ui.render.Icons.Icon;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.KeyMapping;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -202,7 +202,7 @@ public final class Form {
         return add(new Choice(key, label, options, get, set));
     }
 
-    public Row bind(String key, String label, KeyBinding binding) {
+    public Row bind(String key, String label, KeyMapping binding) {
         return add(new Bind(key, label, binding));
     }
 
@@ -478,9 +478,9 @@ public final class Form {
 
     /** A key binding: the key chip starts capture, the arrow puts back the default, right click unbinds. */
     static final class Bind extends Row {
-        final KeyBinding binding;
+        final KeyMapping binding;
 
-        Bind(String key, String label, KeyBinding binding) {
+        Bind(String key, String label, KeyMapping binding) {
             super(key, label);
             this.binding = binding;
         }
@@ -488,7 +488,7 @@ public final class Form {
         @Override
         void render(SettingsScreen s, Gfx g, Ui ui, float x, float y, float w) {
             float h = height();
-            String id = "bind#" + binding.getTranslationKey();
+            String id = "bind#" + binding.getName();
             boolean capturing = s.capturing(binding);
             boolean unbound = binding.isUnbound();
             boolean conflict = !unbound && s.conflict(binding);

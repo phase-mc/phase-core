@@ -1,9 +1,10 @@
 package dev.phasecore.ui.render;
 
+import dev.phasecore.compat.GameCompat;
 import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.render.FontTiers.Family;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.world.ClientWorld;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 
 /**
  * The Phase mark: a moon disc cut by the terminator. In a world it shows the real phase of the world's moon,
@@ -24,14 +25,14 @@ public final class Brand {
 
     /** Lit share of the mark: the world's moon, or {@link MoonPhase#MARK} outside a world. */
     public static float fullness() {
-        ClientWorld world = MinecraftClient.getInstance().world;
-        return world == null ? MoonPhase.MARK : MoonPhase.fullness(world.getMoonPhase());
+        ClientLevel world = Minecraft.getInstance().level;
+        return world == null ? MoonPhase.MARK : MoonPhase.fullness(GameCompat.moonPhase(world));
     }
 
     /** True while the world's moon wanes (lit from the left). */
     public static boolean waning() {
-        ClientWorld world = MinecraftClient.getInstance().world;
-        return world != null && MoonPhase.waning(world.getMoonPhase());
+        ClientLevel world = Minecraft.getInstance().level;
+        return world != null && MoonPhase.waning(GameCompat.moonPhase(world));
     }
 
     /** Mark plus the PHASE CORE word mark, vertically centred on {@code cy}; returns the total width. */

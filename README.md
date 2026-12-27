@@ -1,7 +1,7 @@
 # Phase Core
 
-Клиент Minecraft 1.21.1 на Fabric: лаунчер для Windows и внутриигровой мод. Бесплатно, без подписки и магазина,
-код открыт под GPL-3.0.
+Клиент Minecraft на Fabric: лаунчер для Windows запускает любую версию от 1.16.5, внутриигровой мод — для 1.21.1 и 1.21.11.
+Бесплатно, без подписки и магазина, код открыт под GPL-3.0.
 
 Сайт: https://core.phase.yeskendir.com · Скачать: [Releases](https://github.com/phase-mc/phase-core/releases)
 
@@ -15,11 +15,12 @@
 
 ## Что внутри
 
-- **Лаунчер** (`launcher/`, Tauri 2, Svelte 5, Rust) сам ставит Java 21, Minecraft, Fabric и FPS-ядро
-  совместимой связкой. Разделы: «Играть» (последний мир одной кнопкой), «Моды» (установленное и поиск на
-  Modrinth), «Профили» (сборки, разбор краша, обновления, импорт `.mrpack`), «Гардероб», «Сеть» (Phase LAN) и
+- **Лаунчер** (`launcher/`, Tauri 2, Svelte 5, Rust) сам ставит нужную Java, Minecraft от 1.16.5 до
+  последней версии, Fabric и моды ускорения совместимой связкой. Разделы: «Играть» (последний мир одной кнопкой), «Моды» (установленное и поиск на
+  Modrinth), «Профили» (сборки, смена версии, разбор краша и поиск виновного мода, копии миров,
+  импорт и экспорт `.mrpack`), «Гардероб», «Сеть» (Phase LAN) и
   «Настройки». Оффлайн-ник без аккаунта Microsoft.
-- **Мод** (`mod/`, Fabric 1.21.1, Java 21): лобби, Пульт по Right Shift, HUD в трёх стилях и Островок,
+- **Мод** (`mod/`, Fabric 1.21.1 и 1.21.11, Java 21): лобби, Пульт по Right Shift, HUD в трёх стилях и Островок,
   редакторы HUD и рук, визуалы боя и мира, облик из гардероба. Русский и английский.
 - **Сайт** (`site/`): статические страницы на GitHub Pages.
 
@@ -37,9 +38,11 @@
   `sessionserver.mojang.com`, `textures.minecraft.net`;
 - Fabric: `meta.fabricmc.net`, `maven.fabricmc.net`;
 - Modrinth: `api.modrinth.com`, `cdn.modrinth.com`;
-- Adoptium (Java 21): `api.adoptium.net`;
-- GitHub (файлы релизов Adoptium и Phase Companion): `github.com`, `objects.githubusercontent.com`,
-  `release-assets.githubusercontent.com`, `github-releases.githubusercontent.com`.
+- Adoptium (Java 8, 17, 21 и новее): `api.adoptium.net`;
+- GitHub (файлы релизов Adoptium, Phase Companion и самого лаунчера): `github.com`, `objects.githubusercontent.com`,
+  `release-assets.githubusercontent.com`, `github-releases.githubusercontent.com`;
+- вход Microsoft, только если игрок сам его выбрал: `login.microsoftonline.com`, `user.auth.xboxlive.com`,
+  `xsts.auth.xboxlive.com`, `api.minecraftservices.com`.
 
 Телеметрии нет, своих серверов и аккаунтов нет.
 
@@ -60,7 +63,7 @@ npm test
 npm run release
 ```
 
-`npm run release` берёт из `mod/build/libs/` jar той версии, что указана в `mod/gradle.properties`, и кладёт его в установщик рядом с лаунчером: установленный лаунчер ставит этот мод в каждый профиль. Без собранного мода команда остановится с подсказкой.
+`npm run release` берёт из `mod/build/libs/` файлы мода той версии, что указана в `mod/gradle.properties`, и кладёт их в установщик рядом с лаунчером: установленный лаунчер ставит мод в профили, для чьей версии Minecraft он собран. Без собранного мода команда остановится с подсказкой.
 
 `npm run tauri dev` запускает лаунчер в режиме разработки. Rust-тесты: `cargo test` в `launcher/src-tauri`.
 
@@ -86,8 +89,9 @@ Phase Core — неофициальный продукт для Minecraft, не 
 
 ![The Phase Core launcher, Play screen](site/assets/img/launcher-en-960.webp)
 
-Phase Core is a Minecraft 1.21.1 Fabric client: a Windows launcher (Tauri 2, Svelte 5, Rust) that installs
-Java 21, Minecraft, Fabric and a compatible FPS core, plus an in-game mod with a lobby, a control panel on Right
+Phase Core is a Minecraft client on Fabric: a Windows launcher (Tauri 2, Svelte 5, Rust) that installs the right
+Java, any Minecraft from 1.16.5 to the latest, Fabric and a compatible set of performance mods, backs up worlds
+and finds the mod that breaks the game, plus an in-game mod for 1.21.1 and 1.21.11 with a lobby, a control panel on Right
 Shift, HUD styles, combat and world visuals and a wardrobe. Free, no telemetry, code under GPL-3.0-only. The
 name, the moon mark and the mascots are not licensed for forks (see `NOTICE.md`). Build steps are above;
 official builds come from GitHub Actions with `SHA256SUMS.txt`. Not an official Minecraft product, not

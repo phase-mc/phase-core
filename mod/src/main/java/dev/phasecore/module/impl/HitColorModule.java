@@ -1,7 +1,6 @@
 package dev.phasecore.module.impl;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import dev.phasecore.mixin.OverlayTextureAccessor;
+import dev.phasecore.compat.HitOverlay;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.ModuleCategory;
 import dev.phasecore.module.ModuleIds;
@@ -9,11 +8,7 @@ import dev.phasecore.module.setting.ColorSetting;
 import dev.phasecore.module.setting.FloatSetting;
 import dev.phasecore.module.setting.Setting;
 import dev.phasecore.ui.core.Colors;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import org.lwjgl.opengl.GL13;
+import net.minecraft.client.Minecraft;
 
 /**
  * Colour of the damage flash on entities. Vanilla tints with red from the overlay texture; this
@@ -50,26 +45,11 @@ public final class HitColorModule extends Module {
     }
 
     /** Applies pending changes; must run on the render thread with a game renderer present. */
-    public void tick(MinecraftClient client) {
+    public void tick(Minecraft client) {
         if (!dirty || client.gameRenderer == null) {
             return;
         }
         dirty = false;
-        OverlayTexture overlay = client.gameRenderer.getOverlayTexture();
-        NativeImageBackedTexture texture = ((OverlayTextureAccessor) overlay).phasecore$texture();
-        NativeImage image = texture.getImage();
-        if (image == null) {
-            return;
-        }
-        int texel = isActive() ? Colors.overlayAbgr(color.argb(), strength.value()) : VANILLA_ABGR;
-        for (int y = 0; y < 8; y++) {
-            for (int x = 0; x < 16; x++) {
-                image.setColor(x, y, texel);
-            }
-        }
-        RenderSystem.activeTexture(GL13.GL_TEXTURE1);
-        texture.bindTexture();
-        image.upload(0, 0, 0, 0, 0, image.getWidth(), image.getHeight(), false, true, false, false);
-        RenderSystem.activeTexture(GL13.GL_TEXTURE0);
+        HitOverlay.paint(client, isActive() ? Colors.overlayAbgr(color.argb(), strength.value()) : VANILLA_ABGR);
     }
 }

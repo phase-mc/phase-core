@@ -5,7 +5,6 @@ use crate::error::{ApiError, ErrorCode};
 use crate::fabric_meta;
 use crate::net::{self, Hash};
 use crate::paths::{is_safe_file_name, Paths};
-use crate::profiles::MC_VERSION;
 use anyhow::{bail, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -38,7 +37,7 @@ struct MrProjectLite {
     icon_url: Option<String>,
 }
 
-fn mod_files(game_dir: &Path) -> Vec<(String, PathBuf)> {
+pub(crate) fn mod_files(game_dir: &Path) -> Vec<(String, PathBuf)> {
     let Ok(entries) = std::fs::read_dir(ContentKind::Mod.dir(game_dir)) else {
         return Vec::new();
     };
@@ -59,27 +58,27 @@ fn mod_files(game_dir: &Path) -> Vec<(String, PathBuf)> {
     out
 }
 
-fn sha1_of(path: &Path) -> Option<String> {
+pub(crate) fn sha1_of(path: &Path) -> Option<String> {
     Some(net::sha1_hex(&std::fs::read(path).ok()?))
 }
 
-fn query_body(hashes: &[String]) -> serde_json::Value {
+fn query_body(hashes: &[String], mc: &str) -> serde_json::Value {
     json!({
         "hashes": hashes,
         "algorithm": "sha1",
         "loaders": ["fabric"],
-        "game_versions": [MC_VERSION],
+        "game_versions": [mc],
     })
 }
 
 /// Основной (или первый подходящий) `.jar` версии.
-fn pick_jar(v: &MrVersion) -> Option<&MrFile> {
+pub(crate) fn pick_jar(v: &MrVersion) -> Option<&MrFile> {
     let ok = |f: &&MrFile| is_safe_file_name(&f.filename) && f.filename.to_lowercase().ends_with(".jar");
     v.files.iter().filter(ok).find(|f| f.primary).or_else(|| v.files.iter().find(ok))
 }
 
-fn fits_game(v: &MrVersion) -> bool {
-    v.game_versions.iter().any(|g| g == MC_VERSION) && v.loaders.iter().any(|l| l == "fabric")
+pub(crate) fn fits_game(v: &MrVersion, mc: &str) -> bool {
+    v.game_versions.iter().any(|g| g == mc) && v.loaders.iter().any(|l| l == "fabric")
 }
 
 /// Сводит локальные моды и ответы Modrinth в список обновлений.
@@ -89,12 +88,13 @@ pub fn build_updates(
     current: &HashMap<String, MrVersion>,
     index: &ContentIndex,
     projects: &HashMap<String, (String, Option<String>)>,
+    mc: &str,
 ) -> Vec<UpdateItem> {
     let mut out = Vec::new();
     let mut seen_projects: Vec<&str> = Vec::new();
     for (file, hash) in local {
         let Some(new) = latest.get(hash) else { continue };
-        if !fits_game(new) {
+        if !fits_game(new, mc) {
             continue;
         }
         let Some(new_file) = pick_jar(new) else { continue };
@@ -138,7 +138,28 @@ pub fn build_updates(
     out
 }
 
-pub async fn check(client: &reqwest::Client, game_dir: &Path) -> Result<Vec<UpdateItem>> {
+/// Названия и значки проектов по их id; сбой запроса — пустой список, это только оформление.
+pub(crate) async fn projects<'a>(
+    client: &reqwest::Client,
+    ids: impl Iterator<Item = &'a str>,
+) -> Result<HashMap<String, (String, Option<String>)>> {
+    let mut ids: Vec<&str> = ids.filter(|i| content::is_modrinth_id(i)).collect();
+    ids.sort();
+    ids.dedup();
+    if ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let url = reqwest::Url::parse_with_params(&format!("{API}/projects"), [("ids", serde_json::to_string(&ids)?)])?;
+    let list = net::get_json::<Vec<MrProjectLite>>(client, url.as_str()).await.unwrap_or_default();
+    Ok(list.into_iter().map(|p| (p.id, (p.title, p.icon_url))).collect())
+}
+
+/// Версии Modrinth, которым принадлежат файлы с этими sha1; незнакомых в ответе нет.
+pub(crate) async fn known_versions(client: &reqwest::Client, hashes: &[String]) -> Result<HashMap<String, MrVersion>> {
+    net::post_json(client, &format!("{API}/version_files"), &json!({ "hashes": hashes, "algorithm": "sha1" })).await
+}
+
+pub async fn check(client: &reqwest::Client, game_dir: &Path, mc: &str) -> Result<Vec<UpdateItem>> {
     let dir = game_dir.to_path_buf();
     let local: Vec<(String, String)> = tokio::task::spawn_blocking(move || {
         mod_files(&dir).into_iter().filter_map(|(n, p)| Some((n, sha1_of(&p)?))).collect()
@@ -149,30 +170,15 @@ pub async fn check(client: &reqwest::Client, game_dir: &Path) -> Result<Vec<Upda
     }
     let hashes: Vec<String> = local.iter().map(|(_, h)| h.clone()).collect();
     let latest: HashMap<String, MrVersion> =
-        net::post_json(client, &format!("{API}/version_files/update"), &query_body(&hashes)).await?;
+        net::post_json(client, &format!("{API}/version_files/update"), &query_body(&hashes, mc)).await?;
     if latest.is_empty() {
         return Ok(Vec::new());
     }
     let known: Vec<String> = hashes.into_iter().filter(|h| latest.contains_key(h)).collect();
-    let current: HashMap<String, MrVersion> = net::post_json(
-        client,
-        &format!("{API}/version_files"),
-        &json!({ "hashes": known, "algorithm": "sha1" }),
-    )
-    .await
-    .unwrap_or_default();
-    let mut ids: Vec<&str> = latest.values().map(|v| v.project_id.as_str()).filter(|i| content::is_modrinth_id(i)).collect();
-    ids.sort();
-    ids.dedup();
-    let mut projects = HashMap::new();
-    if !ids.is_empty() {
-        let url = reqwest::Url::parse_with_params(&format!("{API}/projects"), [("ids", serde_json::to_string(&ids)?)])?;
-        if let Ok(list) = net::get_json::<Vec<MrProjectLite>>(client, url.as_str()).await {
-            projects = list.into_iter().map(|p| (p.id, (p.title, p.icon_url))).collect();
-        }
-    }
+    let current = known_versions(client, &known).await.unwrap_or_default();
+    let projects = projects(client, latest.values().map(|v| v.project_id.as_str())).await?;
     let index = ContentIndex::load(game_dir);
-    Ok(build_updates(&local, &latest, &current, &index, &projects))
+    Ok(build_updates(&local, &latest, &current, &index, &projects, mc))
 }
 
 /// Почему новая версия мода не уживётся с включёнными модами папки; `None` — уживётся
@@ -213,7 +219,7 @@ pub fn swap_in(game_dir: &Path, old_file: &str, new_name: &str, downloaded: &Pat
     Ok(final_name)
 }
 
-pub async fn apply(client: &reqwest::Client, paths: &Paths, game_dir: &Path, file: &str) -> Result<()> {
+pub async fn apply(client: &reqwest::Client, paths: &Paths, game_dir: &Path, file: &str, mc: &str) -> Result<()> {
     if !is_safe_file_name(file) || !content::base_name(file).ends_with(".jar") {
         bail!(ApiError::invalid_input("Недопустимое имя файла"));
     }
@@ -224,12 +230,12 @@ pub async fn apply(client: &reqwest::Client, paths: &Paths, game_dir: &Path, fil
     }
     let hash = sha1_of(&old).ok_or_else(|| ApiError::new(ErrorCode::Io, "Не удалось прочитать мод"))?;
     let mut latest: HashMap<String, MrVersion> =
-        net::post_json(client, &format!("{API}/version_files/update"), &query_body(std::slice::from_ref(&hash))).await?;
+        net::post_json(client, &format!("{API}/version_files/update"), &query_body(std::slice::from_ref(&hash), mc)).await?;
     let Some(version) = latest.remove(&hash) else {
         bail!(ApiError::not_found("Для этого мода нет обновлений на Modrinth"));
     };
-    if !fits_game(&version) {
-        bail!(ApiError::not_found("Обновление не подходит для 1.21.1 Fabric"));
+    if !fits_game(&version, mc) {
+        bail!(ApiError::not_found(format!("Обновление не подходит для Minecraft {mc} и Fabric")));
     }
     let new_file = pick_jar(&version).ok_or_else(|| ApiError::not_found("В версии нет подходящего файла"))?;
     if new_file.hashes.sha1.as_deref().is_some_and(|h| h.eq_ignore_ascii_case(&hash)) {
@@ -300,7 +306,7 @@ mod tests {
             ("unknown.jar".to_string(), "zzzz".to_string()),
         ];
         let projects = HashMap::from([("AANobbMI".to_string(), ("Sodium".to_string(), Some("https://cdn.modrinth.com/i.png".to_string())))]);
-        let items = build_updates(&local, &latest, &current, &ContentIndex::default(), &projects);
+        let items = build_updates(&local, &latest, &current, &ContentIndex::default(), &projects, "1.21.1");
         assert_eq!(items.len(), 1);
         let u = &items[0];
         assert_eq!(u.file, "sodium-0.5.0.jar");
@@ -311,8 +317,8 @@ mod tests {
         let v = serde_json::to_value(u).unwrap();
         assert_eq!(v["versionId"], "NEWV");
         assert_eq!(v["currentVersion"], "0.5.0");
-        assert_eq!(query_body(&["h".into()])["game_versions"][0], "1.21.1");
-        assert_eq!(query_body(&["h".into()])["loaders"][0], "fabric");
+        assert_eq!(query_body(&["h".into()], "1.21.1")["game_versions"][0], "1.21.1");
+        assert_eq!(query_body(&["h".into()], "1.21.1")["loaders"][0], "fabric");
     }
 
     #[test]
@@ -322,7 +328,7 @@ mod tests {
         let mut idx = ContentIndex::default();
         idx.items.insert("mods/sodium-0.5.0.jar".into(), ContentRecord { core: true, ..Default::default() });
         let local = vec![("sodium-0.5.0.jar".to_string(), "aaaa1111".to_string())];
-        assert!(build_updates(&local, &latest, &current, &idx, &HashMap::new()).is_empty());
+        assert!(build_updates(&local, &latest, &current, &idx, &HashMap::new(), "1.21.1").is_empty());
     }
 
     #[test]

@@ -1,11 +1,15 @@
 package dev.phasecore.skin;
 
 import dev.phasecore.PhaseCoreClient;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.util.DefaultSkinHelper;
-import net.minecraft.client.util.SkinTextures;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.client.resources.PlayerSkin;
+//? if >=1.21.11
+/*import net.minecraft.core.ClientAsset;*/
+import net.minecraft.resources.ResourceLocation;
+//? if >=1.21.11
+/*import net.minecraft.world.entity.player.PlayerModelType;*/
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,8 +36,8 @@ public final class LocalSkin {
     private SkinSettings settings = new SkinSettings();
     private long modified = Long.MIN_VALUE;
     private int pollTicks;
-    private Identifier skin;
-    private Identifier cape;
+    private ResourceLocation skin;
+    private ResourceLocation cape;
     private boolean slim;
     private boolean loaded;
     private int version;
@@ -95,8 +99,8 @@ public final class LocalSkin {
         loaded = true;
         modified = lastModified();
         settings = SkinSettingsIO.read(file).orElseGet(SkinSettings::new);
-        Identifier oldSkin = skin;
-        Identifier oldCape = cape;
+        ResourceLocation oldSkin = skin;
+        ResourceLocation oldCape = cape;
         skin = settings.hasSkin()
                 ? policy.resolve(settings.cachedTexturePath, SkinPathPolicy.Kind.SKIN)
                 .flatMap(p -> TextureLoader.load(p, SkinPathPolicy.Kind.SKIN, "skin")).orElse(null)
@@ -187,45 +191,62 @@ public final class LocalSkin {
         return skin != null;
     }
 
-    public Identifier capeTexture() {
+    public ResourceLocation capeTexture() {
         return cape;
     }
 
     /** Skin texture and model for previews; falls back to the default skin of the session UUID. */
-    public Identifier skinTexture() {
+    public ResourceLocation skinTexture() {
+        //? if >=1.21.11 {
+        /*return skin != null ? skin : fallback().body().texturePath();
+        *///?} else {
         return skin != null ? skin : fallback().texture();
+        //?}
     }
 
     public boolean slim() {
-        return skin != null ? slim : fallback().model() == SkinTextures.Model.SLIM;
+        //? if >=1.21.11 {
+        /*return skin != null ? slim : fallback().model() == PlayerModelType.SLIM;
+        *///?} else {
+        return skin != null ? slim : fallback().model() == PlayerSkin.Model.SLIM;
+        //?}
     }
 
-    private SkinTextures fallback() {
-        UUID uuid = MinecraftClient.getInstance().getSession().getUuidOrNull();
-        return DefaultSkinHelper.getSkinTextures(uuid == null ? new UUID(0L, 0L) : uuid);
+    private PlayerSkin fallback() {
+        UUID uuid = Minecraft.getInstance().getUser().getProfileId();
+        return DefaultPlayerSkin.get(uuid == null ? new UUID(0L, 0L) : uuid);
     }
 
     /** Replacement textures for the local player, or null to keep vanilla. */
-    public SkinTextures override(AbstractClientPlayerEntity player, SkinTextures original) {
+    public PlayerSkin override(AbstractClientPlayer player, PlayerSkin original) {
         if (skin == null && cape == null || original == null) {
             return null;
         }
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         boolean local = player == client.player;
         if (!local) {
-            UUID session = client.getSession().getUuidOrNull();
-            local = session != null && session.equals(player.getUuid());
+            UUID session = client.getUser().getProfileId();
+            local = session != null && session.equals(player.getUUID());
         }
         if (!local) {
             return null;
         }
-        return new SkinTextures(
+        //? if >=1.21.11 {
+        /*return new PlayerSkin(
+                skin != null ? new ClientAsset.ResourceTexture(skin, skin) : original.body(),
+                cape != null ? new ClientAsset.ResourceTexture(cape, cape) : original.cape(),
+                cape != null ? null : original.elytra(),
+                skin != null ? (slim ? PlayerModelType.SLIM : PlayerModelType.WIDE) : original.model(),
+                original.secure());
+        *///?} else {
+        return new PlayerSkin(
                 skin != null ? skin : original.texture(),
                 original.textureUrl(),
                 cape != null ? cape : original.capeTexture(),
                 cape != null ? null : original.elytraTexture(),
-                skin != null ? (slim ? SkinTextures.Model.SLIM : SkinTextures.Model.WIDE) : original.model(),
+                skin != null ? (slim ? PlayerSkin.Model.SLIM : PlayerSkin.Model.WIDE) : original.model(),
                 original.secure());
+        //?}
     }
 
     public static String modId() {

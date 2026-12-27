@@ -26,7 +26,7 @@ public final class PauseInfo {
     }
 
     /**
-     * Moon phase of the overworld for a world time, as {@code World.getMoonPhase()} counts it: 0 full, 1–3
+     * Moon phase of the overworld for a world time, as {@code Level.getMoonPhase()} counts it: 0 full, 1–3
      * waning, 4 new, 5–7 waxing. Used where the dimension itself has no moon (fixed time).
      */
     public static int moonPhase(long timeOfDay) {

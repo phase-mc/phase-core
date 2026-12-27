@@ -8,8 +8,8 @@ import dev.phasecore.ui.player.PlayerPreview;
 import dev.phasecore.ui.player.PreviewDrag;
 import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.GameOptions;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
 
 /** The live player of the skin page: same light and smooth turning as the lobby, layers from the options. */
 final class SkinPreview implements Form.Block {
@@ -30,8 +30,8 @@ final class SkinPreview implements Form.Block {
         float ph = Math.min(h - 70f, w * 1.25f);
         g.glow(cx, y + h * 0.42f, w * 0.42f, h * 0.36f, Colors.withAlpha(ThemeAccent.current(), 0.10f));
         g.glow(cx, feet + 2f, w * 0.28f, 7f, Colors.withAlpha(Colors.BONE, 0.18f));
-        GameOptions o = MinecraftClient.getInstance().options;
-        preview.parts(o::isPlayerModelPartEnabled, o.getMainArm().getValue());
+        Options o = Minecraft.getInstance().options;
+        preview.parts(o::isModelPartEnabled, o.mainHand().get());
         LocalSkin skin = LocalSkin.get();
         preview.render(g, cx, feet, ph, ui.mx, ui.my, skin.skinTexture(), skin.slim(), skin.capeTexture());
         ui.drag("skin#doll", x, y, w, h - 24f, drag);

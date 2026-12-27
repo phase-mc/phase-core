@@ -32,7 +32,7 @@ public final class MoonPhase {
         return (1f - 2f * clamp01(f)) * s;
     }
 
-    /** Lit share of the disc for a world moon phase ({@code World.getMoonPhase()}: 0 full, 4 new). */
+    /** Lit share of the disc for a world moon phase ({@code Level.getMoonPhase()}: 0 full, 4 new). */
     public static float fullness(int worldPhase) {
         int p = Math.floorMod(worldPhase, 8);
         return Math.abs(p - 4) / 4f;

@@ -1,5 +1,6 @@
 package dev.phasecore.visual;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.phasecore.module.Editable;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.ModuleCategory;
@@ -8,13 +9,12 @@ import dev.phasecore.module.setting.BoolSetting;
 import dev.phasecore.module.setting.ColorSetting;
 import dev.phasecore.module.setting.FloatSetting;
 import dev.phasecore.ui.screen.HandEditorScreen;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.Arm;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.joml.Quaternionf;
 
 /**
@@ -22,7 +22,7 @@ import org.joml.Quaternionf;
  * and the swing itself are the game's. Offsets grow outwards, so a change of the main hand keeps the look mirrored.
  */
 public final class ViewModel extends Module implements Editable {
-    /** Place of an item before any offset, in the game's own units (see HeldItemRenderer). */
+    /** Place of an item before any offset, in the game's own units (see ItemInHandRenderer). */
     public static final float PIVOT_X = 0.56f;
     public static final float PIVOT_Y = -0.52f;
     public static final float PIVOT_Z = -0.72f;
@@ -109,7 +109,7 @@ public final class ViewModel extends Module implements Editable {
 
     @Override
     public boolean editorReady() {
-        return MinecraftClient.getInstance().player != null;
+        return Minecraft.getInstance().player != null;
     }
 
     @Override
@@ -122,12 +122,12 @@ public final class ViewModel extends Module implements Editable {
     }
 
     /** Moves the hand; called once per hand and frame, inside the hand's own matrix. Maps stay readable where they are. */
-    public void apply(MatrixStack m, Arm arm, boolean mainHand, ItemStack item) {
-        if (item.isOf(Items.FILLED_MAP)) {
+    public void apply(PoseStack m, HumanoidArm arm, boolean mainHand, ItemStack item) {
+        if (item.is(Items.FILLED_MAP)) {
             return;
         }
         Placement p = placement(mainHand);
-        float side = arm == Arm.RIGHT ? 1f : -1f;
+        float side = arm == HumanoidArm.RIGHT ? 1f : -1f;
         m.translate(side * p.x.value(), p.y.value(), p.z.value());
         float s = p.scale.value();
         boolean turned = p.yaw.value() != 0f || p.pitch.value() != 0f || p.roll.value() != 0f;
@@ -136,9 +136,9 @@ public final class ViewModel extends Module implements Editable {
         }
         m.translate(side * PIVOT_X, PIVOT_Y, PIVOT_Z);
         if (turned) {
-            m.multiply(TURN.rotationY(side * p.yaw.value() * MathHelper.RADIANS_PER_DEGREE));
-            m.multiply(TURN.rotationX(p.pitch.value() * MathHelper.RADIANS_PER_DEGREE));
-            m.multiply(TURN.rotationZ(side * p.roll.value() * MathHelper.RADIANS_PER_DEGREE));
+            m.mulPose(TURN.rotationY(side * p.yaw.value() * Mth.DEG_TO_RAD));
+            m.mulPose(TURN.rotationX(p.pitch.value() * Mth.DEG_TO_RAD));
+            m.mulPose(TURN.rotationZ(side * p.roll.value() * Mth.DEG_TO_RAD));
         }
         m.scale(s, s, s);
         m.translate(-side * PIVOT_X, -PIVOT_Y, -PIVOT_Z);
@@ -167,19 +167,19 @@ public final class ViewModel extends Module implements Editable {
         return steady.on();
     }
 
-    /** The game's swing (HeldItemRenderer.applySwingOffset) with every turn made smaller. */
-    public static void smallSwing(MatrixStack m, Arm arm, float progress, float size) {
-        float side = arm == Arm.RIGHT ? 1f : -1f;
-        float f = MathHelper.sin(progress * progress * MathHelper.PI) * size;
-        float root = MathHelper.sqrt(progress) * MathHelper.PI;
-        float g = MathHelper.sin(root) * size;
+    /** The game's swing (ItemInHandRenderer.applyItemArmAttackTransform) with every turn made smaller. */
+    public static void smallSwing(PoseStack m, HumanoidArm arm, float progress, float size) {
+        float side = arm == HumanoidArm.RIGHT ? 1f : -1f;
+        float f = Mth.sin(progress * progress * Mth.PI) * size;
+        float root = Mth.sqrt(progress) * Mth.PI;
+        float g = Mth.sin(root) * size;
         // the game has already pushed the item along the full swing; take the spare part back
         float spare = size - 1f;
-        m.translate(side * -0.4f * MathHelper.sin(root) * spare, 0.2f * MathHelper.sin(root * 2f) * spare,
-                -0.2f * MathHelper.sin(progress * MathHelper.PI) * spare);
-        m.multiply(TURN.rotationY(side * (45f - f * 20f) * MathHelper.RADIANS_PER_DEGREE));
-        m.multiply(TURN.rotationZ(side * g * -20f * MathHelper.RADIANS_PER_DEGREE));
-        m.multiply(TURN.rotationX(g * -80f * MathHelper.RADIANS_PER_DEGREE));
-        m.multiply(TURN.rotationY(side * -45f * MathHelper.RADIANS_PER_DEGREE));
+        m.translate(side * -0.4f * Mth.sin(root) * spare, 0.2f * Mth.sin(root * 2f) * spare,
+                -0.2f * Mth.sin(progress * Mth.PI) * spare);
+        m.mulPose(TURN.rotationY(side * (45f - f * 20f) * Mth.DEG_TO_RAD));
+        m.mulPose(TURN.rotationZ(side * g * -20f * Mth.DEG_TO_RAD));
+        m.mulPose(TURN.rotationX(g * -80f * Mth.DEG_TO_RAD));
+        m.mulPose(TURN.rotationY(side * -45f * Mth.DEG_TO_RAD));
     }
 }

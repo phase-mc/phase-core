@@ -2,11 +2,11 @@ package dev.phasecore.module.setting;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
+import dev.phasecore.compat.Keys;
 
-/** GLFW key code that toggles a module; {@link #NONE} means unbound. */
+/** The key that toggles a module, written to files by its name (see {@link Keys}); {@link #NONE} means unbound. */
 public final class KeySetting extends Setting<Integer> {
-    public static final int NONE = -1;
-    private static final int MAX_KEY = 348; // GLFW_KEY_LAST
+    public static final int NONE = Keys.NONE;
 
     public KeySetting(String id, int defaultValue) {
         super(id, defaultValue);
@@ -28,24 +28,25 @@ public final class KeySetting extends Setting<Integer> {
 
     @Override
     protected Integer sanitize(Integer raw) {
-        if (raw == null) {
-            return null;
-        }
-        return raw >= 32 && raw <= MAX_KEY ? raw : NONE;
+        return raw == null ? null : Integer.valueOf(Keys.valid(raw));
     }
 
     @Override
     public JsonElement toJson() {
-        return new JsonPrimitive(value);
+        return new JsonPrimitive(Keys.name(value));
     }
 
+    /** Up to 0.5 the file held the number of the key. */
     @Override
     public void fromJson(JsonElement element) {
-        if (element != null && element.isJsonPrimitive() && element.getAsJsonPrimitive().isNumber()) {
-            Integer clean = sanitize(element.getAsInt());
-            if (clean != null) {
-                value = clean;
-            }
+        if (element == null || !element.isJsonPrimitive()) {
+            return;
+        }
+        JsonPrimitive p = element.getAsJsonPrimitive();
+        if (p.isNumber()) {
+            value = Keys.valid(p.getAsInt());
+        } else if (p.isString()) {
+            value = Keys.code(p.getAsString());
         }
     }
 }

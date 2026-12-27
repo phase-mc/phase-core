@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Check, Copy, FolderOpen, Gauge, MemoryStick, Package, Puzzle, Scale, Sparkles, Trash2 } from "@lucide/svelte";
+  import { Check, Copy, FileArchive, FolderOpen, Gauge, MemoryStick, Package, Puzzle, Scale, Sparkles, Trash2 } from "@lucide/svelte";
   import RamSlider from "../../components/ui/RamSlider.svelte";
   import Segmented from "../../components/ui/Segmented.svelte";
   import Switch from "../../components/ui/Switch.svelte";
@@ -52,7 +52,6 @@
     <div class="card card-pad">
       <div class="ghead">
         <h2 class="section-title">{t("profiles.settings.general")}</h2>
-        <span class="chip mono compat">{t("profiles.settings.compat")}</span>
       </div>
       <div class="row">
         <div class="rtext">
@@ -75,6 +74,13 @@
         </div>
       </div>
       {#if nameErr}<div class="field-error">{nameErr}</div>{/if}
+      <div class="row">
+        <div class="rtext">
+          <div class="rtitle">{t("profiles.settings.version")}</div>
+          <div class="caption">{t("profiles.settings.compat", { v: profile.mcVersion })}</div>
+        </div>
+        <button class="btn btn-secondary btn-sm" disabled={app.busy} onclick={() => (app.versionProfile = profile.id)}>{t("profiles.change.open")}</button>
+      </div>
       {#if profile.pack}
         <div class="row">
           <span class="ricon"><Package size={17} /></span>
@@ -176,6 +182,10 @@
         <span class="ricon"><Copy size={17} /></span>
         <span class="rtext"><span class="rtitle">{t("profiles.settings.duplicate")}</span><span class="caption">{t("profiles.settings.duplicateD")}</span></span>
       </button>
+      <button class="mrow" onclick={() => (app.exportProfile = profile.id)}>
+        <span class="ricon"><FileArchive size={17} /></span>
+        <span class="rtext"><span class="rtitle">{t("profiles.export.menu")}</span><span class="caption">{t("profiles.export.menuD")}</span></span>
+      </button>
       <button class="mrow danger" disabled={!canDelete(profile)} onclick={() => deleteProfile(profile)}>
         <span class="ricon"><Trash2 size={17} /></span>
         <span class="rtext">
@@ -209,10 +219,6 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-  }
-  .compat {
-    height: 22px;
-    font-size: 11px;
   }
   .row {
     display: flex;

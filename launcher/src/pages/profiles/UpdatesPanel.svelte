@@ -61,6 +61,7 @@
   {:else if list.length === 0}
     <p class="caption fresh">{t("profiles.updates.none")}</p>
   {:else}
+    {#if app.backupProgress?.profileId === profile.id}<p class="caption">{t("profiles.updates.backup", { name: app.backupProgress.world })}</p>{/if}
     {#if locked}<p class="caption">{t("profiles.updates.locked")}</p>{/if}
     <ul class="rows">
       {#each list as u (u.file)}

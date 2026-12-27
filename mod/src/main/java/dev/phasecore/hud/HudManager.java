@@ -1,6 +1,7 @@
 package dev.phasecore.hud;
 
 import dev.phasecore.Features;
+import dev.phasecore.compat.GuiPose;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.ModuleManager;
 import dev.phasecore.ui.render.Gfx;
@@ -8,8 +9,8 @@ import dev.phasecore.ui.render.Txt;
 import dev.phasecore.ui.screen.HudEditorScreen;
 import dev.phasecore.visual.PhaseIsland;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -55,24 +56,24 @@ public final class HudManager {
         HudRenderCallback.EVENT.register((context, tickCounter) -> render(context));
     }
 
-    private void render(DrawContext context) {
+    private void render(GuiGraphics context) {
         long now = System.nanoTime();
         frames.frame(now);
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.options.hudHidden || client.player == null || client.currentScreen instanceof HudEditorScreen) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.options.hideGui || client.player == null || client.screen instanceof HudEditorScreen) {
             return;
         }
-        int sw = context.getScaledWindowWidth();
-        int sh = context.getScaledWindowHeight();
-        if (Features.on(Features.hitEffects) && client.options.getPerspective().isFirstPerson()) {
+        int sw = context.guiWidth();
+        int sh = context.guiHeight();
+        if (Features.on(Features.hitEffects) && client.options.getCameraType().isFirstPerson()) {
             Features.hitEffects.hud(context, client);
         }
-        boolean debug = client.inGameHud.getDebugHud().shouldShowDebugHud();
+        boolean debug = client.gui.getDebugOverlay().showDebugScreen();
         for (HudElement element : elements) {
             if (!element.owner().isActive() || debug && underDebug(element)) {
                 continue;
             }
-            Txt.beginHud((float) client.getWindow().getScaleFactor() * element.scaleValue());
+            Txt.beginHud((float) client.getWindow().getGuiScale() * element.scaleValue());
             element.update(client, false);
             Txt.endHud();
             if (!element.hasContent(client)) {
@@ -81,7 +82,7 @@ public final class HudManager {
             draw(context, element, client, element.x(sw), element.y(sh), false);
         }
         if (!PhaseIsland.on()) {
-            Gfx g = Gfx.begin(context, (float) client.getWindow().getScaleFactor());
+            Gfx g = Gfx.begin(context, (float) client.getWindow().getGuiScale());
             Txt.beginHud(g.pxPerUnit());
             HudToast.render(g, sw);
             Txt.endHud();
@@ -95,25 +96,25 @@ public final class HudManager {
     }
 
     /** Draws one element with its scale at a GUI position. */
-    public static void draw(DrawContext context, HudElement element, MinecraftClient client, float x, float y, boolean preview) {
-        Gfx g = Gfx.begin(context, (float) client.getWindow().getScaleFactor());
+    public static void draw(GuiGraphics context, HudElement element, Minecraft client, float x, float y, boolean preview) {
+        Gfx g = Gfx.begin(context, (float) client.getWindow().getGuiScale());
         draw(g, element, client, x, y, preview);
     }
 
     /** Same, reusing an active drawing pass; restores its pixel density afterwards. */
-    public static void draw(Gfx g, HudElement element, MinecraftClient client, float x, float y, boolean preview) {
+    public static void draw(Gfx g, HudElement element, Minecraft client, float x, float y, boolean preview) {
         float s = element.scaleValue();
         float before = g.pxPerUnit();
         g.flush();
-        g.ctx().getMatrices().push();
-        g.ctx().getMatrices().translate(x, y, 0f);
-        g.ctx().getMatrices().scale(s, s, 1f);
-        g.setPxPerUnit((float) client.getWindow().getScaleFactor() * s);
+        GuiPose.push(g.ctx());
+        GuiPose.translate(g.ctx(), x, y);
+        GuiPose.scale(g.ctx(), s, s);
+        g.setPxPerUnit((float) client.getWindow().getGuiScale() * s);
         Txt.beginHud(g.pxPerUnit());
         element.render(g, client, preview);
         Txt.endHud();
         g.flush();
-        g.ctx().getMatrices().pop();
+        GuiPose.pop(g.ctx());
         g.setPxPerUnit(before);
     }
 }

@@ -111,7 +111,7 @@
               {:else if status.companion.error}
                 <span class="dot dot-warn"></span><span class="truncate-1">{t("network.companionError", { error: status.companion.error })}</span>
               {:else}
-                <span class="dot"></span><span>{t("network.companionNone")}</span>
+                <span class="dot"></span><span>{t("network.companionNone", { v: profile.mcVersion })}</span>
               {/if}
             </div>
           {/if}
@@ -152,7 +152,7 @@
             {:else if status?.companion.error}
               <span class="dot dot-warn"></span>{t("network.factCompanionError")}
             {:else}
-              <span class="dot"></span>{status ? t("network.factCompanionNone") : "…"}
+              <span class="dot"></span>{status ? t("network.factCompanionNone", { v: app.activeProfile?.mcVersion ?? "" }) : "…"}
             {/if}
           </dd>
         </div>

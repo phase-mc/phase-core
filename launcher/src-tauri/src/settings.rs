@@ -62,6 +62,17 @@ pub struct Account {
     pub nick: String,
     pub uuid: String,
     pub added_at: i64,
+    #[serde(default)]
+    pub kind: AccountKind,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum AccountKind {
+    #[default]
+    Offline,
+    /// Лицензия Minecraft; токен — в диспетчере учётных данных Windows.
+    Microsoft,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
@@ -93,6 +104,8 @@ pub struct Settings {
     pub extra_jvm_args: String,
     pub window: WindowSettings,
     pub minimize_on_launch: bool,
+    /// Копировать миры перед обновлением модов.
+    pub backup_worlds: bool,
     /// Память уже приведена к безопасному значению по умолчанию или выбрана пользователем.
     pub ram_reviewed: bool,
     pub theme: Theme,
@@ -111,6 +124,7 @@ impl Default for Settings {
             extra_jvm_args: String::new(),
             window: WindowSettings::default(),
             minimize_on_launch: true,
+            backup_worlds: true,
             ram_reviewed: false,
             theme: Theme::Dark,
             accent: Accent::Sun,
@@ -128,6 +142,7 @@ pub struct SettingsPatch {
     pub extra_jvm_args: Option<String>,
     pub window: Option<WindowSettings>,
     pub minimize_on_launch: Option<bool>,
+    pub backup_worlds: Option<bool>,
     pub theme: Option<Theme>,
     pub accent: Option<Accent>,
     pub backdrop: Option<Backdrop>,
@@ -222,6 +237,9 @@ pub fn apply_patch(s: &mut Settings, patch: SettingsPatch, max_ram: u32) -> ApiR
     if let Some(v) = patch.minimize_on_launch {
         s.minimize_on_launch = v;
     }
+    if let Some(v) = patch.backup_worlds {
+        s.backup_worlds = v;
+    }
     if let Some(v) = patch.theme {
         s.theme = v;
     }
@@ -243,7 +261,7 @@ pub fn sanitize(s: &mut Settings, max_ram: u32) {
     if validate_window(&s.window).is_err() {
         s.window = WindowSettings::default();
     }
-    s.accounts.retain(|a| valid_nick(&a.nick));
+    s.accounts.retain(|a| a.kind == AccountKind::Microsoft || valid_nick(&a.nick));
     let active_ok = s
         .active_account
         .as_ref()
@@ -269,6 +287,7 @@ pub fn migrate_value(v: &Value, now_ms: i64) -> (Settings, Option<LegacySkin>) {
     if valid_nick(&nick) {
         s.accounts.push(Account {
             uuid: crate::accounts::offline_uuid(&nick),
+            kind: AccountKind::Offline,
             nick: nick.clone(),
             added_at: now_ms,
         });
@@ -429,6 +448,7 @@ mod tests {
             extra_jvm_args: Some("  -XX:+UseStringDeduplication ".into()),
             window: Some(WindowSettings { width: 1920, height: 1080, fullscreen: true }),
             minimize_on_launch: Some(false),
+            backup_worlds: Some(false),
             language: Some(Language::En),
             ..Default::default()
         };
@@ -436,7 +456,7 @@ mod tests {
         assert_eq!(s.ram_mb, 5120);
         assert_eq!(s.gc, GcMode::Zgc);
         assert_eq!(s.extra_jvm_args, "-XX:+UseStringDeduplication");
-        assert!(s.window.fullscreen && !s.minimize_on_launch && s.language == Language::En);
+        assert!(s.window.fullscreen && !s.minimize_on_launch && !s.backup_worlds && s.language == Language::En);
     }
 
     #[test]
@@ -477,7 +497,7 @@ mod tests {
         let dir = TempDir::new("settings");
         let file = dir.path().join("settings.json");
         let mut s = Settings::default();
-        s.accounts.push(Account { nick: "Notch".into(), uuid: "u".into(), added_at: 5 });
+        s.accounts.push(Account { nick: "Notch".into(), uuid: "u".into(), added_at: 5, kind: AccountKind::Offline });
         s.active_account = Some("Ghost".into());
         s.ram_mb = 99999;
         s.ram_reviewed = true;

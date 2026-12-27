@@ -1,5 +1,6 @@
 package dev.phasecore.module.impl.hud;
 
+import dev.phasecore.compat.GuiPose;
 import dev.phasecore.config.HudPosition;
 import dev.phasecore.hud.HudElement;
 import dev.phasecore.hud.HudModule;
@@ -13,12 +14,12 @@ import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.render.FontTiers.Weight;
 import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -134,15 +135,15 @@ public final class ItemCounterModule extends HudModule {
         }
 
         @Override
-        protected boolean hasContent(MinecraftClient client) {
+        protected boolean hasContent(Minecraft client) {
             return shown > 0;
         }
 
         @Override
-        public void update(MinecraftClient client, boolean preview) {
-            ClientPlayerEntity player = client.player;
-            PlayerInventory inventory = player == null ? null : player.getInventory();
-            ItemStack inHand = player == null || !hand.on() ? ItemStack.EMPTY : player.getMainHandStack();
+        public void update(Minecraft client, boolean preview) {
+            LocalPlayer player = client.player;
+            Inventory inventory = player == null ? null : player.getInventory();
+            ItemStack inHand = player == null || !hand.on() ? ItemStack.EMPTY : player.getMainHandItem();
             int same = 0;
             boolean counted = !inHand.isStackable();
             for (int r = 0; r < rows.size(); r++) {
@@ -150,7 +151,7 @@ public final class ItemCounterModule extends HudModule {
                 row.count = 0;
                 counted |= row.on.on() && row.counts(inHand.getItem());
             }
-            for (int s = 0; inventory != null && s < inventory.size(); s++) {
+            for (int s = 0; inventory != null && s < inventory.getContainerSize(); s++) {
                 ItemStack stack = Slots.at(inventory, s);
                 if (stack.isEmpty()) {
                     continue;
@@ -161,7 +162,7 @@ public final class ItemCounterModule extends HudModule {
                         row.count += stack.getCount();
                     }
                 }
-                if (!counted && stack.isOf(inHand.getItem())) {
+                if (!counted && stack.is(inHand.getItem())) {
                     same += stack.getCount();
                 }
             }
@@ -191,7 +192,7 @@ public final class ItemCounterModule extends HudModule {
             } else if (layout.is("horizontal")) {
                 columns = n;
             } else {
-                columns = ItemCounterModule.columns(n, cell(), room(client.getWindow().getScaledWidth(), position().scale));
+                columns = ItemCounterModule.columns(n, cell(), room(client.getWindow().getGuiScaledWidth(), position().scale));
             }
         }
 
@@ -225,16 +226,16 @@ public final class ItemCounterModule extends HudModule {
         }
 
         @Override
-        public void render(Gfx g, MinecraftClient client, boolean preview) {
+        public void render(Gfx g, Minecraft client, boolean preview) {
             style.plate(g, width(), height());
             for (int i = 0; i < shown; i++) {
                 float x = vertical() ? 4 : 4 + i % columns * (cell() + GAP);
                 float y = vertical() ? 3 + i * LINE : 2 + i / columns * LINE;
                 g.beforeOther();
-                g.ctx().getMatrices().push();
-                g.ctx().getMatrices().translate(x, y, 0f);
-                g.ctx().drawItem(icons[i], 0, 0);
-                g.ctx().getMatrices().pop();
+                GuiPose.push(g.ctx());
+                GuiPose.translate(g.ctx(), x, y);
+                g.ctx().renderItem(icons[i], 0, 0);
+                GuiPose.pop(g.ctx());
                 g.flush();
                 Txt.mono(g, texts[i], x + 19, y + 4.5f, 1f, few[i] ? Colors.WARN : Colors.BONE, Weight.MEDIUM, style.textShadow());
             }

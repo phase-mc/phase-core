@@ -79,7 +79,7 @@
   </div>
   <dl class="facts">
     <div><dt>{t("settings.files.version")}</dt><dd class="mono">{app.system.appVersion}</dd></div>
-    <div><dt>{t("settings.files.minecraft")}</dt><dd class="mono">{profile?.mcVersion ?? "1.21.1"}</dd></div>
+    <div><dt>{t("settings.files.minecraft")}</dt><dd class="mono">{profile?.mcVersion ?? "—"}</dd></div>
     <div><dt>{t("settings.files.loader")}</dt><dd class="mono">{profile?.loaderVersion ?? t("settings.files.notYet")}</dd></div>
     <div><dt>{t("settings.files.java")}</dt><dd class="mono">{app.system.javaVersion ?? t("settings.files.notYet")}</dd></div>
   </dl>

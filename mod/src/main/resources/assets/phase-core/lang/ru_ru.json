@@ -2,6 +2,7 @@
   "phase-core.name": "Phase Core",
   "phase-core.locale": "ru",
   "key.categories.phase-core": "Phase Core",
+  "key.category.phase-core.main": "Phase Core",
   "key.phase-core.overlay": "Пульт Phase Core",
   "key.phase-core.zoom": "Зум",
   "key.phase-core.freelook": "Свободный обзор",

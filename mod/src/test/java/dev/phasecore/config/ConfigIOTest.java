@@ -143,7 +143,7 @@ class ConfigIOTest {
         sample.flag.set(true);
         PhaseConfig out = ConfigBinder.capture(new PhaseConfig(), modules, List.of(spot));
         assertTrue(out.modules.get("sample").settings.get("flag").getAsBoolean());
-        assertEquals(71, out.modules.get("sample").settings.get("toggle_key").getAsInt());
+        assertEquals("key.keyboard.g", out.modules.get("sample").settings.get("toggle_key").getAsString());
         assertEquals(-2, out.hud.get("spot").ox);
     }
 

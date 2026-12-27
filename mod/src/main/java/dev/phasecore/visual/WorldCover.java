@@ -1,12 +1,12 @@
 package dev.phasecore.visual;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import dev.phasecore.combat.ShadowPass;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.util.ScreenshotRecorder;
-import net.minecraft.server.integrated.IntegratedServer;
-import net.minecraft.util.Util;
-import net.minecraft.util.WorldSavePath;
+import dev.phasecore.compat.GameCompat;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.world.level.storage.LevelResource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,33 +32,30 @@ public final class WorldCover {
     }
 
     /** Called after the world is rendered, on the render thread. */
-    public static void tick(MinecraftClient client) {
-        if (!client.isInSingleplayer() || ShadowPass.active()) {
+    public static void tick(Minecraft client) {
+        if (!client.isLocalServer() || ShadowPass.active()) {
             return;
         }
-        IntegratedServer server = client.getServer();
+        IntegratedServer server = client.getSingleplayerServer();
         if (server == null || server.isStopped() || done.get() == server) {
             return;
         }
-        long now = Util.getMeasuringTimeMs();
+        long now = Util.getMillis();
         if (now - lastTry < RETRY_MS) {
             return;
         }
         lastTry = now;
-        if (client.worldRenderer.getCompletedChunkCount() <= 10 || !client.worldRenderer.isTerrainRenderComplete()) {
+        if (client.levelRenderer.countRenderedSections() <= 10 || !client.levelRenderer.hasRenderedAllSections()) {
             return;
         }
-        Path target;
-        NativeImage frame;
         try {
-            target = server.getSavePath(WorldSavePath.ROOT).normalize().resolve(FILE);
-            frame = ScreenshotRecorder.takeScreenshot(client.getFramebuffer());
+            Path target = server.getWorldPath(LevelResource.ROOT).normalize().resolve(FILE);
+            GameCompat.screenshot(client.getMainRenderTarget(), frame -> Util.ioPool().execute(() -> write(frame, target)));
         } catch (RuntimeException e) {
             LOGGER.warn("Phase Core: could not capture the world cover", e);
             return;
         }
         done = new WeakReference<>(server);
-        Util.getIoWorkerExecutor().execute(() -> write(frame, target));
     }
 
     private static void write(NativeImage frame, Path target) {
@@ -76,7 +73,7 @@ public final class WorldCover {
                 return;
             }
             frame.resizeSubRectTo((w - cw) / 2, (h - ch) / 2, cw, ch, cover);
-            cover.writeTo(target);
+            cover.writeToFile(target);
         } catch (Exception e) {
             LOGGER.warn("Phase Core: could not save the world cover", e);
         }

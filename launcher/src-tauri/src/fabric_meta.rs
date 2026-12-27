@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Seek};
 use std::path::Path;
 
@@ -82,6 +82,58 @@ pub fn read_jar(path: &Path) -> Option<FabricMeta> {
     read_zip(std::fs::File::open(path).ok()?)
 }
 
+/// Мод и библиотеки, вложенные в его jar (`META-INF/jars/*.jar`, один уровень).
+pub fn read_jar_with_nested(path: &Path) -> Option<(FabricMeta, Vec<FabricMeta>)> {
+    const MAX_NESTED: u64 = 32 << 20;
+    let meta = read_jar(path)?;
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(path).ok()?).ok()?;
+    let mut nested = Vec::new();
+    for i in 0..zip.len() {
+        let Ok(entry) = zip.by_index(i) else { continue };
+        let inner = entry.name().is_ok_and(|n| n.starts_with("META-INF/jars/") && n.ends_with(".jar"));
+        if !inner || entry.size() > MAX_NESTED {
+            continue;
+        }
+        let mut bytes = Vec::new();
+        if entry.take(MAX_NESTED).read_to_end(&mut bytes).is_ok() {
+            nested.extend(read_jar_bytes(&bytes));
+        }
+    }
+    Some((meta, nested))
+}
+
+/// Связи мода: на какие id отвечает (свой, `provides`, вложенные библиотеки) и какие ему нужны.
+#[derive(Debug, Clone, Default)]
+pub struct Links {
+    pub id: String,
+    pub answers: BTreeSet<String>,
+    pub needs: BTreeSet<String>,
+}
+
+impl Links {
+    pub fn new(meta: &FabricMeta, nested: &[FabricMeta]) -> Self {
+        let answers = std::iter::once(meta).chain(nested).flat_map(|m| std::iter::once(&m.id).chain(&m.provides)).cloned();
+        Self { id: meta.id.clone(), answers: answers.collect(), needs: meta.depends.keys().cloned().collect() }
+    }
+}
+
+/// `off` вместе со всеми, кто без них не запустится. Зависимость, на которую не отвечает никто из `mods`, не в счёт.
+pub fn with_dependents(mods: &[&Links], off: &BTreeSet<String>) -> BTreeSet<String> {
+    let mut off = off.clone();
+    loop {
+        let answered = |id: &String, all: bool| mods.iter().any(|m| (all || !off.contains(&m.id)) && m.answers.contains(id));
+        let more: Vec<String> = mods
+            .iter()
+            .filter(|m| !off.contains(&m.id) && m.needs.iter().any(|n| answered(n, true) && !answered(n, false)))
+            .map(|m| m.id.clone())
+            .collect();
+        if more.is_empty() {
+            return off;
+        }
+        off.extend(more);
+    }
+}
+
 pub fn read_jar_bytes(bytes: &[u8]) -> Option<FabricMeta> {
     read_zip(std::io::Cursor::new(bytes))
 }
@@ -135,7 +187,8 @@ impl SemVer {
             Some((c, p)) => (c, Some(p.to_string())),
             None => (s, None),
         };
-        if core.is_empty() || pre.as_deref() == Some("") {
+        // Пустой пре-релиз (`1.21.11-`) — законная запись Fabric: раньше любой сборки этой версии.
+        if core.is_empty() {
             return None;
         }
         let mut parts = Vec::new();
@@ -185,6 +238,9 @@ impl SemVer {
 }
 
 fn cmp_pre(a: &str, b: &str) -> Ordering {
+    if a != b && (a.is_empty() || b.is_empty()) {
+        return if a.is_empty() { Ordering::Less } else { Ordering::Greater };
+    }
     let num = |s: &str| (!s.is_empty() && s.bytes().all(|c| c.is_ascii_digit())).then(|| s.parse::<u64>().ok()).flatten();
     let (mut ia, mut ib) = (a.split('.'), b.split('.'));
     loop {
@@ -208,6 +264,14 @@ fn cmp_pre(a: &str, b: &str) -> Ordering {
 /// Подходит ли версия хотя бы под один вариант.
 pub fn matches_any(version: &str, alts: &[String]) -> bool {
     alts.iter().any(|p| matches(version, p))
+}
+
+/// Порядок двух версий; несемантическая считается старее любой семантической.
+pub fn compare(a: &str, b: &str) -> Ordering {
+    match (SemVer::parse(a, false), SemVer::parse(b, false)) {
+        (Some(a), Some(b)) => a.cmp(&b),
+        (a, b) => a.is_some().cmp(&b.is_some()),
+    }
 }
 
 /// Подходит ли версия под предикат (термы через пробел — все сразу).
@@ -291,6 +355,16 @@ mod tests {
         assert!(!matches("2.1.0", ">=1.2 <2"));
         assert!(matches("anything", "*"));
         assert!(matches_any("1.21.1", &["1.21".into(), "1.21.1".into()]));
+    }
+
+    /// Так пишет Fabric API в `depends.minecraft`.
+    #[test]
+    fn trailing_dash_means_the_lowest_prerelease() {
+        assert!(matches("1.21.11", ">=1.21.11- <1.21.12-"));
+        assert!(matches("1.21.1", ">=1.21- <1.21.2-"));
+        assert!(!matches("1.21.2", ">=1.21- <1.21.2-"));
+        assert!(!matches("1.21.1", ">=1.21.11-"));
+        assert!(matches("1.21.11-pre.1", ">=1.21.11-") && matches("1.21.11-1", ">1.21.11-"));
     }
 
     #[test]

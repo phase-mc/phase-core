@@ -1,6 +1,7 @@
 package dev.phasecore.ui.screen;
 
 import dev.phasecore.PhaseCoreClient;
+import dev.phasecore.compat.GuiPose;
 import dev.phasecore.skin.LauncherLibrary;
 import dev.phasecore.skin.LocalSkin;
 import dev.phasecore.skin.SkinPathPolicy;
@@ -17,8 +18,7 @@ import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Icons;
 import dev.phasecore.ui.render.Icons.Icon;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -43,8 +43,8 @@ public final class WardrobePanel {
     private int category;
     private LauncherLibrary.Skins skins;
     private LauncherLibrary.Capes capes;
-    private final Map<String, Identifier> thumbs = new HashMap<>();
-    private final List<Identifier> owned = new ArrayList<>();
+    private final Map<String, ResourceLocation> thumbs = new HashMap<>();
+    private final List<ResourceLocation> owned = new ArrayList<>();
     private final Set<String> failed = new HashSet<>();
     private boolean loaded;
     private float scroll;
@@ -54,7 +54,7 @@ public final class WardrobePanel {
     private static final float SCROLLBAR_GUTTER = 7f;
     private static final float SCROLLBAR_W = 3f;
 
-    private record Item(String key, String name, Icon icon, boolean active, Runnable select, Identifier thumb, boolean cape,
+    private record Item(String key, String name, Icon icon, boolean active, Runnable select, ResourceLocation thumb, boolean cape,
                         boolean slim) {
     }
 
@@ -73,7 +73,7 @@ public final class WardrobePanel {
     }
 
     public void close() {
-        for (Identifier id : owned) {
+        for (ResourceLocation id : owned) {
             TextureLoader.release(id);
         }
         owned.clear();
@@ -86,8 +86,8 @@ public final class WardrobePanel {
         return LocalSkin.get().policy().launcherData().map(d -> d.resolve(folder).resolve(id + ".png"));
     }
 
-    private Identifier thumb(String key, SkinPathPolicy.Kind kind, Path file, int[] budget) {
-        Identifier id = thumbs.get(key);
+    private ResourceLocation thumb(String key, SkinPathPolicy.Kind kind, Path file, int[] budget) {
+        ResourceLocation id = thumbs.get(key);
         if (id != null || failed.contains(key) || file == null) {
             return id;
         }
@@ -95,7 +95,7 @@ public final class WardrobePanel {
             return null;
         }
         budget[0]--;
-        Optional<Identifier> loaded = LocalSkin.get().policy().resolve(file.toString(), kind)
+        Optional<ResourceLocation> loaded = LocalSkin.get().policy().resolve(file.toString(), kind)
                 .flatMap(p -> TextureLoader.load(p, kind, "thumb"));
         if (loaded.isPresent()) {
             thumbs.put(key, loaded.get());
@@ -134,7 +134,7 @@ public final class WardrobePanel {
         if (category == 0) {
             for (LauncherLibrary.SkinEntry e : skins.skins()) {
                 Path file = launcherFile("skins", e.id()).orElse(null);
-                Identifier t = thumb("skin:" + e.id(), SkinPathPolicy.Kind.SKIN, file, budget);
+                ResourceLocation t = thumb("skin:" + e.id(), SkinPathPolicy.Kind.SKIN, file, budget);
                 list.add(new Item("skin:" + e.id(), e.name(), Icon.SHIRT, samePath(current.cachedTexturePath, file),
                         () -> selectSkin(e, file), t, false, e.slim()));
             }
@@ -142,7 +142,7 @@ public final class WardrobePanel {
             list.add(new Item("cape:none", Txt.tr("phase-core.wardrobe.no_cape"), Icon.CLOSE, !current.hasCape(),
                     () -> selectCape(""), null, true, false));
             for (String id : LauncherLibrary.BUILTIN_CAPES) {
-                Identifier t = Identifier.of(PhaseCoreClient.MOD_ID, "textures/cape/" + id + ".png");
+                ResourceLocation t = ResourceLocation.fromNamespaceAndPath(PhaseCoreClient.MOD_ID, "textures/cape/" + id + ".png");
                 boolean active = current.hasCape() && fileNameIs(current.capePath, id + ".png");
                 list.add(new Item("cape:" + id, Txt.tr("phase-core.cape." + id), Icon.CAPE, active,
                         () -> LocalSkin.get().builtinCapePath(id).ifPresentOrElse(p -> selectCape(p.toString()),
@@ -150,7 +150,7 @@ public final class WardrobePanel {
             }
             for (LauncherLibrary.CapeEntry e : capes.custom()) {
                 Path file = launcherFile("capes", e.id()).orElse(null);
-                Identifier t = thumb("cape:" + e.id(), SkinPathPolicy.Kind.CAPE, file, budget);
+                ResourceLocation t = thumb("cape:" + e.id(), SkinPathPolicy.Kind.CAPE, file, budget);
                 list.add(new Item("cape:" + e.id(), e.name(), Icon.CAPE, samePath(current.capePath, file),
                         () -> selectCape(file == null ? "" : file.toString()), t, true, false));
             }
@@ -331,12 +331,11 @@ public final class WardrobePanel {
             float tcx = ix + cw / 2f;
             float tcy = iy + th / 2f + 2;
             if (it.thumb() != null) {
-                MatrixStack m = g.ctx().getMatrices();
                 g.flush();
-                m.push();
-                m.translate(tcx, tcy, 0);
-                m.scale(z, z, 1);
-                m.translate(-tcx, -tcy, 0);
+                GuiPose.push(g.ctx());
+                GuiPose.translate(g.ctx(), tcx, tcy);
+                GuiPose.scale(g.ctx(), z, z);
+                GuiPose.translate(g.ctx(), -tcx, -tcy);
                 if (it.cape()) {
                     float s = Math.min((cw - 16) / 10f, (th - 8) / 16f);
                     g.texture(it.thumb(), tcx - 5 * s, tcy - 8 * s, 10 * s, 16 * s, 1, 1, 10, 16, 64, 32);
@@ -344,7 +343,7 @@ public final class WardrobePanel {
                     doll(g, it.thumb(), it.slim(), ix + 6, iy + 6, cw - 12, th - 6);
                 }
                 g.flush();
-                m.pop();
+                GuiPose.pop(g.ctx());
             } else {
                 Icons.draw(g, it.icon(), tcx, tcy, 16f, it.active() ? Colors.BONE : Colors.ASH);
             }
@@ -367,7 +366,7 @@ public final class WardrobePanel {
     }
 
     /** Flat front view of a skin: head, body, arms and legs with their outer layers. */
-    public static void doll(Gfx g, Identifier tex, boolean slim, float x, float y, float w, float h) {
+    public static void doll(Gfx g, ResourceLocation tex, boolean slim, float x, float y, float w, float h) {
         float s = Math.min(w / 16f, h / 32f);
         float ox = x + (w - 16 * s) / 2f;
         float oy = y + (h - 32 * s) / 2f;
@@ -387,7 +386,7 @@ public final class WardrobePanel {
         part(g, tex, ox, oy, s, 4, 52, 4, 12, 8, 20);
     }
 
-    private static void part(Gfx g, Identifier tex, float ox, float oy, float s, int u, int v, int pw, int ph, int px, int py) {
+    private static void part(Gfx g, ResourceLocation tex, float ox, float oy, float s, int u, int v, int pw, int ph, int px, int py) {
         g.texture(tex, ox + px * s, oy + py * s, pw * s, ph * s, u, v, pw, ph, 64, 64);
     }
 }

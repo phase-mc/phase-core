@@ -3,8 +3,8 @@ package dev.phasecore.module.impl;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.ModuleCategory;
 import dev.phasecore.module.ModuleIds;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 
 /**
  * Sprint without holding the key: while the module is on, the sprint key flips a lock and the
@@ -25,34 +25,34 @@ public final class ToggleSprintModule extends Module {
     }
 
     /** Runs at the start of each client tick, before the player moves. */
-    public void tick(MinecraftClient client) {
-        KeyBinding sprint = client.options.sprintKey;
+    public void tick(Minecraft client) {
+        KeyMapping sprint = client.options.keySprint;
         // the vanilla "Sprint: Toggle" option already latches the key; forcing it would flip it every tick
-        if (!isActive() || client.player == null || client.options.getSprintToggled().getValue()) {
+        if (!isActive() || client.player == null || client.options.toggleSprint().get()) {
             release(client);
             return;
         }
-        while (sprint.wasPressed()) {
+        while (sprint.consumeClick()) {
             locked = !locked;
         }
-        if (locked && client.currentScreen == null) {
-            sprint.setPressed(true);
+        if (locked && client.screen == null) {
+            sprint.setDown(true);
             forcing = true;
         } else {
             release(client);
         }
     }
 
-    private void release(MinecraftClient client) {
+    private void release(Minecraft client) {
         if (forcing) {
             forcing = false;
-            KeyBinding.updatePressedStates();
+            KeyMapping.setAll();
         }
     }
 
     @Override
     protected void onDisable() {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (client != null && client.options != null) {
             release(client);
         }

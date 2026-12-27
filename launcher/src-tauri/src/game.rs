@@ -1,6 +1,7 @@
 //! Запуск игры: конвейер подготовки, процесс, логи, состояние, время игры.
 
 use crate::accounts;
+use crate::backups;
 use crate::core;
 use crate::configs;
 use crate::error::{ApiError, ApiResult, ErrorCode, WithCode};
@@ -10,14 +11,16 @@ use crate::jvm;
 use crate::lan;
 use crate::launch::{self, LaunchContext, QuickPlay};
 use crate::mc::{self, OsInfo};
+use crate::msauth;
 use crate::presets::{self, LauncherSync};
 use crate::profiles::{self, Profile};
 use crate::progress::{Reporter, TauriReporter};
-use crate::settings::{Accent, Language, Settings};
+use crate::settings::{Accent, Account, AccountKind, GcMode, Language, Settings};
 use crate::skins;
 use crate::sounds;
 use crate::state::{lock, AppState};
 use crate::util::now_ms;
+use crate::versions;
 use crate::worlds;
 use anyhow::Result;
 use serde::Serialize;
@@ -96,6 +99,14 @@ pub struct LogEntry {
 #[derive(Serialize, Clone, Debug)]
 pub struct LogBatch {
     pub entries: Vec<LogEntry>,
+}
+
+/// Ответ `game_play`: применён ли прямой вход. `false` при заданной цели — версия игры его не
+/// умеет, открылось главное меню.
+#[derive(Serialize, Clone, Copy, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayResult {
+    pub quick_play: bool,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -201,13 +212,14 @@ fn check_cancel(state: &AppState) -> Result<()> {
 }
 
 /// Команда `game_play`: возвращается после старта процесса игры.
-pub async fn play(app: AppHandle, profile_id: String, quick: Option<QuickPlay>) -> ApiResult<()> {
+pub async fn play(app: AppHandle, profile_id: String, quick: Option<QuickPlay>) -> ApiResult<PlayResult> {
     let state = app.state::<AppState>();
     let profile = state.profiles_snapshot().get(&profile_id)?.clone();
     let settings = state.settings_snapshot();
     if accounts::active(&settings).is_none() {
         return Err(ApiError::new(ErrorCode::InvalidNick, "Добавь аккаунт, чтобы играть"));
     }
+    crate::net::forget_failures();
     let quick_args = match &quick {
         Some(q) => {
             let dir = state
@@ -218,10 +230,24 @@ pub async fn play(app: AppHandle, profile_id: String, quick: Option<QuickPlay>) 
         }
         None => Vec::new(),
     };
+    // Цель проверена всегда, но до 1.20 у игры нет таких аргументов.
+    let supported = versions::has_quick_play(&profile.mc_version);
+    let asked_quick = quick.is_some();
+    let (quick, quick_args) = match supported {
+        true => (quick, quick_args),
+        false => (None, Vec::new()),
+    };
+    let result = PlayResult { quick_play: quick.is_some() };
     {
+        // Замок копий держим до смены фазы: после неё копирование само увидит запущенную игру.
+        let _op = backups::begin()?;
         let mut g = lock(&state.game);
         if g.state.phase != GamePhase::Idle {
             return Err(ApiError::busy("Игра уже запускается или запущена"));
+        }
+        // Моды от оборванной смены версии не должны попасть в игру прежней.
+        if let Some(dir) = state.paths.game_dir(&profile.id) {
+            crate::version_change::recover(&dir, &profile.mc_version);
         }
         g.cancel = false;
         g.stop_requested = false;
@@ -237,13 +263,13 @@ pub async fn play(app: AppHandle, profile_id: String, quick: Option<QuickPlay>) 
         };
         emit_state(&app, &g.state);
     }
-    match run_pipeline(&app, &state, &profile, &settings, quick_args, quick.as_ref()).await {
-        Ok(()) => Ok(()),
+    match run_pipeline(&app, &state, &profile, &settings, quick_args, quick.as_ref(), asked_quick).await {
+        Ok(()) => Ok(result),
         Err(e) => {
             let prev = lock(&state.game).state.clone();
             set_state(&app, &state, GameState::idle_after(&prev));
             if e.downcast_ref::<Cancelled>().is_some() {
-                Ok(())
+                Ok(PlayResult::default())
             } else {
                 Err(e.into())
             }
@@ -268,6 +294,39 @@ pub fn stop(app: &AppHandle) -> ApiResult<()> {
     Ok(())
 }
 
+/// Токен для лицензионного аккаунта. Без сети или с устаревшим входом игра всё равно
+/// запускается: одиночные миры доступны, об ограничении говорит предупреждение.
+async fn licensed_account(
+    state: &AppState,
+    app: &AppHandle,
+    account: Account,
+    warnings: &mut Vec<String>,
+) -> (Account, Option<String>) {
+    if account.kind != AccountKind::Microsoft {
+        return (account, None);
+    }
+    match msauth::session(&state.client, &account.uuid, now_ms()).await {
+        Ok(s) => {
+            let mut account = account;
+            if account.nick != s.nick {
+                let saved = state.update_settings(|x| {
+                    crate::accounts::rename_microsoft(x, &s.uuid, &s.nick);
+                    Ok(())
+                });
+                if let Ok(((), all)) = saved {
+                    let _ = app.emit(SETTINGS_EVENT, all);
+                }
+                account.nick = s.nick;
+            }
+            (account, Some(s.access_token))
+        }
+        Err(e) => {
+            warnings.push(format!("{e}. Серверы с проверкой лицензии сейчас не пустят"));
+            (account, None)
+        }
+    }
+}
+
 async fn run_pipeline(
     app: &AppHandle,
     state: &AppState,
@@ -275,6 +334,7 @@ async fn run_pipeline(
     settings: &Settings,
     quick_args: Vec<String>,
     quick: Option<&QuickPlay>,
+    asked_quick: bool,
 ) -> Result<()> {
     let paths = &state.paths;
     let client = &state.client;
@@ -291,12 +351,18 @@ async fn run_pipeline(
         .cloned()
         .ok_or_else(|| ApiError::new(ErrorCode::InvalidNick, "Добавь аккаунт, чтобы играть"))?;
 
+    // Профиль версии нужен раньше Java: он называет её основную версию.
+    let mc_version = profile.mc_version.as_str();
+    let vanilla = mc::load_vanilla(client, paths, mc_version).await.default_code(ErrorCode::Launch)?;
+
     // java
-    let java_bin = java::ensure_java(client, paths, &rep).await.default_code(ErrorCode::Java)?;
+    let (java_bin, java_major) = java::ensure_java(client, paths, vanilla.java_major(), &rep)
+        .await
+        .default_code(ErrorCode::Java)?;
     check_cancel(state)?;
 
     // version, libraries, assets, fabric
-    let prepared = mc::prepare(client, paths, profile.pinned_loader(), &rep).await.default_code(ErrorCode::Launch)?;
+    let prepared = mc::prepare(client, paths, vanilla, profile.pinned_loader(), &rep).await.default_code(ErrorCode::Launch)?;
     let _ = state.update_profiles(|p| {
         p.set_loader_version(&profile.id, &prepared.loader_version);
         Ok(())
@@ -306,18 +372,18 @@ async fn run_pipeline(
     // mods
     rep.report("mods", 0, 1, "");
     if profile.core {
-        warnings.extend(core::sync(client, &game_dir, &paths.cache_dir(), profile.fps_preset, &rep).await?);
+        warnings.extend(core::sync(client, &game_dir, &paths.cache_dir(), mc_version, profile.fps_preset, &rep).await?);
     } else {
         core::disable_core(&game_dir)?;
-        warnings.extend(core::sync_fabric_api(client, &game_dir, &rep).await?);
+        warnings.extend(core::sync_fabric_api(client, &game_dir, mc_version, &rep).await?);
     }
-    match core::sync_local_mod(&game_dir) {
+    match core::sync_local_mod(&game_dir, mc_version) {
         Ok(true) => {}
-        Ok(false) => warnings.push("Мод Phase Core не найден — игра запустится без него".into()),
+        Ok(false) => warnings.push(format!("Нет мода Phase Core для Minecraft {mc_version} — игра запустится без него")),
         Err(e) => warnings.push(format!("Мод Phase Core не подключён: {e:#}")),
     }
     if profile.companion {
-        let lookup = lan::companion_lookup(client, &state.lan_cache).await;
+        let lookup = lan::companion_lookup(client, &state.lan_cache, mc_version).await;
         if let Some(w) = lan::sync_companion(client, &game_dir, true, &lookup).await? {
             warnings.push(w);
         }
@@ -370,13 +436,29 @@ async fn run_pipeline(
 
     // launch
     rep.report("launch", 0, 1, "");
+    let (account, access_token) = licensed_account(state, app, account, &mut warnings).await;
     let mut classpath = prepared.classpath.clone();
     classpath.push(prepared.client_jar.clone());
     let ram = profiles::effective_ram(profile, settings.ram_mb, state.max_ram_mb);
+    let mut jvm_args = jvm::jvm_args(java_major, ram, settings.gc, &settings.extra_jvm_args);
+    // Защита от Log4Shell: после пользовательских аргументов, чтобы её не перекрыли.
+    jvm_args.push(prepared.logging_arg.clone());
+    jvm_args.push("-Dlog4j2.formatMsgNoLookups=true".into());
+    if access_token.is_none() {
+        jvm_args.extend(launch::offline_api_args(mc_version));
+    }
+    if settings.gc == GcMode::Zgc && !jvm::supports_zgc(java_major) {
+        warnings.push(format!("ZGC нет в Java {java_major} — запускаем с G1"));
+    }
+    if quick.is_none() && asked_quick {
+        warnings.push(format!("Прямой вход появился в Minecraft 1.20 — {mc_version} откроется в меню"));
+    }
+    let secret = access_token.clone();
     let ctx = LaunchContext {
         uuid: account.uuid.clone(),
         nick: account.nick.clone(),
-        jvm_args: jvm::jvm_args(ram, settings.gc, &settings.extra_jvm_args),
+        access_token,
+        jvm_args,
         resolution: Some((settings.window.width, settings.window.height)),
         game_dir: game_dir.clone(),
         assets_root: paths.assets_dir(),
@@ -431,6 +513,7 @@ async fn run_pipeline(
         child,
         minimized: settings.minimize_on_launch,
         written: (settings.language, settings.accent),
+        secret,
     };
     std::thread::Builder::new()
         .name("game-monitor".into())
@@ -448,6 +531,16 @@ struct Monitor {
     minimized: bool,
     /// Язык и акцент, записанные в `launcher-sync.json` перед запуском.
     written: (Language, Accent),
+    /// Токен игры: старые версии и отчёты Java могут напечатать его в журнал.
+    secret: Option<String>,
+}
+
+/// Убирает токен из строки журнала.
+fn redact(line: &str, secret: Option<&str>) -> String {
+    match secret {
+        Some(s) if !s.is_empty() => line.replace(s, "•••"),
+        _ => line.to_string(),
+    }
 }
 
 fn read_stream(
@@ -456,6 +549,7 @@ fn read_stream(
     source: impl std::io::Read + Send + 'static,
     pending: Arc<Mutex<Vec<LogEntry>>>,
     file: Arc<Mutex<Option<std::fs::File>>>,
+    secret: Option<String>,
 ) -> std::thread::JoinHandle<()> {
     std::thread::spawn(move || {
         let mut reader = BufReader::new(source);
@@ -467,6 +561,7 @@ fn read_stream(
                 Ok(_) => {}
             }
             let text = String::from_utf8_lossy(&buf);
+            let text = redact(&text, secret.as_deref());
             let line: String = text.trim_end_matches(['\r', '\n']).chars().take(MAX_LINE_CHARS).collect();
             if let Some(f) = lock(&file).as_mut() {
                 let _ = writeln!(f, "{line}");
@@ -495,10 +590,10 @@ impl Monitor {
 
         let mut readers = Vec::new();
         if let Some(s) = stdout {
-            readers.push(read_stream(self.app.clone(), "out", s, pending.clone(), file.clone()));
+            readers.push(read_stream(self.app.clone(), "out", s, pending.clone(), file.clone(), self.secret.clone()));
         }
         if let Some(s) = stderr {
-            readers.push(read_stream(self.app.clone(), "err", s, pending.clone(), file.clone()));
+            readers.push(read_stream(self.app.clone(), "err", s, pending.clone(), file.clone(), self.secret.clone()));
         }
 
         let flusher = {
@@ -629,6 +724,13 @@ mod tests {
             stream: "out",
             ts: n as i64,
         }
+    }
+
+    #[test]
+    fn the_game_token_never_reaches_the_log() {
+        assert_eq!(redact("Session ID is token:abc.def:1", Some("abc.def")), "Session ID is token:•••:1");
+        assert_eq!(redact("line", None), "line");
+        assert_eq!(redact("line", Some("")), "line");
     }
 
     #[test]

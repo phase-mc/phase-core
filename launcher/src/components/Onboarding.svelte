@@ -8,6 +8,7 @@
   import { t, tk } from "../lib/i18n/index.svelte";
   import { app, errorText } from "../lib/stores/app.svelte";
   import { motion } from "../lib/ticker";
+  import MicrosoftLogin from "./MicrosoftLogin.svelte";
   import { nickError } from "../lib/validate";
   import Moon from "./ui/Moon.svelte";
 
@@ -106,6 +107,7 @@
               />
             </div>
             {#if nickErr}<div class="field-error">{nickErr}</div>{/if}
+            <MicrosoftLogin wide onDone={() => (step = 2)} />
             <p class="caption">{t("settings.accounts.note")}</p>
             <div class="actions">
               <button class="btn btn-primary" type="submit" disabled={saving}>{t("onboarding.next")}</button>

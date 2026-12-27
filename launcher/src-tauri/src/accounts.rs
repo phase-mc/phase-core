@@ -1,7 +1,7 @@
-//! Оффлайн-аккаунты: ники и UUID.
+//! Аккаунты: оффлайн-ники с UUID и лицензии Microsoft.
 
 use crate::error::{ApiError, ApiResult, ErrorCode};
-use crate::settings::{valid_nick, Account, Settings};
+use crate::settings::{valid_nick, Account, AccountKind, Settings};
 
 /// Оффлайн-UUID как в Java `UUID.nameUUIDFromBytes("OfflinePlayer:" + nick)`.
 pub fn offline_uuid(nick: &str) -> String {
@@ -34,11 +34,42 @@ pub fn add(s: &mut Settings, nick: &str, now_ms: i64) -> ApiResult<()> {
         nick: nick.to_string(),
         uuid: offline_uuid(nick),
         added_at: now_ms,
+        kind: AccountKind::Offline,
     });
     if s.active_account.is_none() {
         s.active_account = Some(nick.to_string());
     }
     Ok(())
+}
+
+/// Лицензия после входа Microsoft: становится активной. Прежняя запись с тем же UUID или ником
+/// заменяется — двух одинаковых ников в списке быть не может.
+pub fn add_microsoft(s: &mut Settings, nick: &str, uuid: &str, now_ms: i64) {
+    let same = |a: &Account| a.uuid == uuid || a.nick.eq_ignore_ascii_case(nick);
+    let at = s.accounts.iter().position(same).unwrap_or(s.accounts.len());
+    s.accounts.retain(|a| !same(a));
+    let account = Account {
+        nick: nick.to_string(),
+        uuid: uuid.to_string(),
+        added_at: now_ms,
+        kind: AccountKind::Microsoft,
+    };
+    s.accounts.insert(at.min(s.accounts.len()), account);
+    s.active_account = Some(nick.to_string());
+}
+
+/// Игрок сменил ник на сайте Minecraft: обновляем запись, активность сохраняется.
+pub fn rename_microsoft(s: &mut Settings, uuid: &str, nick: &str) {
+    if s.accounts.iter().any(|a| a.uuid != uuid && a.nick.eq_ignore_ascii_case(nick)) {
+        return;
+    }
+    let Some(a) = s.accounts.iter_mut().find(|a| a.uuid == uuid && a.kind == AccountKind::Microsoft) else {
+        return;
+    };
+    let old = std::mem::replace(&mut a.nick, nick.to_string());
+    if s.active_account.as_deref() == Some(old.as_str()) {
+        s.active_account = Some(nick.to_string());
+    }
 }
 
 pub fn remove(s: &mut Settings, nick: &str) -> ApiResult<()> {
@@ -75,6 +106,24 @@ mod tests {
         let u = offline_uuid("Steve");
         assert_eq!(&u[14..15], "3");
         assert!(matches!(&u[19..20], "8" | "9" | "a" | "b"));
+    }
+
+    #[test]
+    fn microsoft_replaces_the_same_nick_and_follows_a_rename() {
+        let mut s = Settings::default();
+        add(&mut s, "Steve", 1).unwrap();
+        add(&mut s, "Notch", 1).unwrap();
+        add_microsoft(&mut s, "notch", "u1", 2);
+        assert_eq!(s.accounts.len(), 2);
+        assert_eq!((s.accounts[1].kind, s.accounts[1].uuid.as_str()), (AccountKind::Microsoft, "u1"));
+        assert_eq!(s.active_account.as_deref(), Some("notch"));
+        add_microsoft(&mut s, "notch", "u1", 3);
+        assert_eq!(s.accounts.len(), 2, "повторный вход не создаёт вторую запись");
+        rename_microsoft(&mut s, "u1", "Jeb_");
+        assert_eq!(s.active_account.as_deref(), Some("Jeb_"));
+        rename_microsoft(&mut s, "u1", "steve");
+        assert_eq!(s.accounts[1].nick, "Jeb_", "занятый ник не берём");
+        assert_eq!(add(&mut s, "jeb_", 4).unwrap_err().code, ErrorCode::InvalidInput);
     }
 
     #[test]

@@ -16,12 +16,13 @@
   import ProfileActionsMenu from "./ProfileActionsMenu.svelte";
   import ProfileLogs from "./ProfileLogs.svelte";
   import ProfileSettings from "./ProfileSettings.svelte";
+  import ProfileWorlds from "./ProfileWorlds.svelte";
 
   let { profile }: { profile: Profile } = $props();
 
   let menuPop: Popover;
 
-  const TABS: ProfileTab[] = ["overview", "mods", "resourcepacks", "shaders", "configs", "logs", "settings"];
+  const TABS: ProfileTab[] = ["overview", "mods", "resourcepacks", "shaders", "worlds", "configs", "logs", "settings"];
   const tabs = $derived(TABS.map((v) => ({ value: v, label: tk(`profiles.tabs.${v}`) })));
   const kindOf: Partial<Record<ProfileTab, ContentKind>> = { mods: "mod", resourcepacks: "resourcepack", shaders: "shader" };
   const isActive = $derived(profile.id === app.profiles.activeId);
@@ -77,6 +78,8 @@
       <div class="tab page-in">
         {#if app.profileTab === "overview"}
           <Overview {profile} />
+        {:else if app.profileTab === "worlds"}
+          <ProfileWorlds {profile} />
         {:else if app.profileTab === "configs"}
           <ProfileConfigs {profile} />
         {:else if app.profileTab === "logs"}

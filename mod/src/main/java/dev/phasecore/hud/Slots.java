@@ -1,17 +1,21 @@
 package dev.phasecore.hud;
 
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 
-/** Inventory slots for widgets that read all of them every frame: the game's own getter makes an iterator per call. */
+/** Inventory slots for widgets that read all of them every frame: the getter of 1.21.1 makes an iterator per call. */
 public final class Slots {
     private Slots() {
     }
 
-    public static ItemStack at(PlayerInventory inventory, int slot) {
-        return pick(inventory.main, inventory.armor, inventory.offHand, slot);
+    public static ItemStack at(Inventory inventory, int slot) {
+        //? if >=1.21.11 {
+        /*return inventory.getItem(slot);
+        *///?} else {
+        return pick(inventory.items, inventory.armor, inventory.offhand, slot);
+        //?}
     }
 
     /** The order of the game: the inventory with the hotbar, armor, second hand. */

@@ -2,6 +2,8 @@ package dev.phasecore;
 
 import dev.phasecore.combat.CombatEvents;
 import dev.phasecore.combat.FriendsSync;
+import dev.phasecore.compat.GameCompat;
+import dev.phasecore.compat.GameParts;
 import dev.phasecore.config.ConfigLibrary;
 import dev.phasecore.config.ConfigManager;
 import dev.phasecore.config.PresetMigration;
@@ -71,11 +73,11 @@ import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.world.InteractionResult;
 
 import java.nio.file.Path;
 
@@ -108,6 +110,7 @@ public final class PhaseCoreClient implements ClientModInitializer {
         Path gameDir = FabricLoader.getInstance().getGameDir();
         configDir = FabricLoader.getInstance().getConfigDir().resolve(MOD_ID);
         PhaseKeys.register();
+        GameParts.register();
 
         modules = new ModuleManager();
         hud = new HudManager(modules);
@@ -209,14 +212,14 @@ public final class PhaseCoreClient implements ClientModInitializer {
 
         LocalSkin.get().init(gameDir, configDir);
         hud.register();
-        ResourceManagerHelper.get(ResourceType.CLIENT_RESOURCES).registerReloadListener(new SimpleSynchronousResourceReloadListener() {
+        ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new SimpleSynchronousResourceReloadListener() {
             @Override
-            public Identifier getFabricId() {
-                return Identifier.of(MOD_ID, "text_cache");
+            public ResourceLocation getFabricId() {
+                return ResourceLocation.fromNamespaceAndPath(MOD_ID, "text_cache");
             }
 
             @Override
-            public void reload(ResourceManager manager) {
+            public void onResourceManagerReload(ResourceManager manager) {
                 Txt.clearCache();
             }
         });
@@ -235,14 +238,14 @@ public final class PhaseCoreClient implements ClientModInitializer {
         ContainerPreviewModule.register();
         StreamerModule.register();
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
-            MinecraftClient client = MinecraftClient.getInstance();
-            if (world.isClient && player == client.player) {
+            Minecraft client = Minecraft.getInstance();
+            if (GameCompat.isClientSide(world) && player == client.player) {
                 CombatEvents.attacked(client, entity);
                 Features.hitEffects.attacked(client, entity);
                 Features.targetHud.attacked(entity);
                 Features.island.attacked(entity);
             }
-            return ActionResult.PASS;
+            return InteractionResult.PASS;
         });
 
         // the lobby's «Continue» tells the server joined last from the newest world
@@ -265,8 +268,8 @@ public final class PhaseCoreClient implements ClientModInitializer {
             Features.jumpCircles.tick(client);
             Features.mascot.tick(client);
             LanguageSync.tick(client);
-            while (PhaseKeys.modules.wasPressed()) {
-                if (client.currentScreen == null) {
+            while (PhaseKeys.modules.consumeClick()) {
+                if (client.screen == null) {
                     client.setScreen(ModulesScreen.open(null));
                 }
             }

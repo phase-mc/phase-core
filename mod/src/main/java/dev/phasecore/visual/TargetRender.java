@@ -1,10 +1,13 @@
 package dev.phasecore.visual;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.phasecore.Features;
 import dev.phasecore.combat.CombatEvents;
 import dev.phasecore.combat.FriendHits;
 import dev.phasecore.combat.ShadowPass;
 import dev.phasecore.combat.TargetRules;
+import dev.phasecore.compat.GameCompat;
+import dev.phasecore.compat.WorldDraw;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.ModuleCategory;
 import dev.phasecore.module.ModuleIds;
@@ -15,18 +18,15 @@ import dev.phasecore.module.setting.FloatSetting;
 import dev.phasecore.ui.core.Anim;
 import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.core.Motion;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
 /**
@@ -58,7 +58,7 @@ public final class TargetRender extends Module {
     }
 
     public static void register() {
-        WorldRenderEvents.AFTER_ENTITIES.register(context -> {
+        WorldDraw.afterEntities(context -> {
             if (Features.targetRender != null && !ShadowPass.active()) {
                 Features.targetRender.world(context);
             }
@@ -93,18 +93,18 @@ public final class TargetRender extends Module {
         return isActive() ? target : null;
     }
 
-    public void tick(MinecraftClient client) {
-        ClientPlayerEntity player = client.player;
+    public void tick(Minecraft client) {
+        LocalPlayer player = client.player;
         if (!isActive() || player == null) {
             target = null;
             drawn = null;
             shown.snap(0f);
             return;
         }
-        LivingEntity aimed = client.targetedEntity instanceof LivingEntity l && eligible(player, l)
-                && player.squaredDistanceTo(l) <= TargetRules.AIM_REACH_SQ ? l : null;
+        LivingEntity aimed = client.crosshairPickEntity instanceof LivingEntity l && eligible(player, l)
+                && player.distanceToSqr(l) <= TargetRules.AIM_REACH_SQ ? l : null;
         LivingEntity hit = CombatEvents.lastHit();
-        if (hit != null && (!eligible(player, hit) || player.squaredDistanceTo(hit) > TargetRules.HIT_REACH_SQ)) {
+        if (hit != null && (!eligible(player, hit) || player.distanceToSqr(hit) > TargetRules.HIT_REACH_SQ)) {
             hit = null;
         }
         LivingEntity next = TargetRules.choose(when.is("aim"), aimed, hit);
@@ -118,22 +118,19 @@ public final class TargetRender extends Module {
             }
         }
         shown.set(target != null);
-        if (drawn != null && (drawn.isRemoved() || drawn.getWorld() != player.getWorld())) {
+        if (drawn != null && (drawn.isRemoved() || drawn.level() != player.level())) {
             drawn = null;
             shown.snap(0f);
         }
     }
 
-    private boolean eligible(ClientPlayerEntity player, LivingEntity e) {
-        return e != player && e.getWorld() == player.getWorld() && TargetRules.eligible(CombatEvents.kind(e),
+    private boolean eligible(LocalPlayer player, LivingEntity e) {
+        return e != player && e.level() == player.level() && TargetRules.eligible(CombatEvents.kind(e),
                 Features.on(Features.friends) && Features.friends.isFriend(e), e.isAlive(), e.isInvisibleTo(player),
                 e.isSpectator(), who.is("players"), Features.on(Features.friends) && Features.friends.skip.on());
     }
 
-    private void world(WorldRenderContext context) {
-        if (!(context.consumers() instanceof VertexConsumerProvider.Immediate consumers) || context.matrixStack() == null) {
-            return;
-        }
+    private void world(WorldDraw.Frame context) {
         float alpha = shown.get();
         boolean mark = isActive() && drawn != null && alpha > 0.01f && drawn.isAlive();
         boolean friends = Features.on(Features.friends) && Features.friends.marks.active()
@@ -141,102 +138,103 @@ public final class TargetRender extends Module {
         if (!mark && !friends) {
             return;
         }
-        float delta = context.tickCounter().getTickDelta(false);
+        float delta = context.delta();
         Camera camera = context.camera();
         if (mark) {
-            drawTarget(consumers, context.matrixStack(), camera, drawn, delta, alpha);
+            boolean through = walls.active();
+            drawTarget(context.consumers(), context.matrices(), camera, drawn, delta, alpha, through ? WorldLayers.QUADS_WALLS : WorldLayers.QUADS);
+            if (!through && ShadowPass.shaderPackInUse()) {
+                // with only the sky behind it the pack would lay its clouds over the mark
+                drawTarget(context.consumers(), context.matrices(), camera, drawn, delta, alpha, WorldLayers.QUADS_DEPTH);
+            }
         }
         if (friends) {
-            drawFriendMarks(consumers, context.matrixStack(), camera, delta);
+            drawFriendMarks(context.consumers(), context.matrices(), camera, delta);
         }
     }
 
-    private void drawTarget(VertexConsumerProvider.Immediate consumers, MatrixStack m, Camera camera, LivingEntity e, float delta,
-                            float alpha) {
-        boolean through = walls.active();
+    private void drawTarget(MultiBufferSource.BufferSource consumers, PoseStack m, Camera camera, LivingEntity e, float delta,
+                            float alpha, RenderType quads) {
         int c = Features.on(Features.friends) && Features.friends.isFriend(e) ? Features.friends.color() : color.argb();
         float k = size.value();
         float t = Motion.reduced() ? 0f : Motion.seconds() * speed.value();
-        Vec3d cam = camera.getPos();
-        double x = MathHelper.lerp(delta, e.lastRenderX, e.getX());
-        double y = MathHelper.lerp(delta, e.lastRenderY, e.getY());
-        double z = MathHelper.lerp(delta, e.lastRenderZ, e.getZ());
-        float w = e.getWidth();
-        float h = e.getHeight();
-        RenderLayer quads = through ? WorldLayers.QUADS_WALLS : WorldLayers.QUADS;
-        m.push();
+        Vec3 cam = GameCompat.position(camera);
+        double x = Mth.lerp(delta, e.xOld, e.getX());
+        double y = Mth.lerp(delta, e.yOld, e.getY());
+        double z = Mth.lerp(delta, e.zOld, e.getZ());
+        float w = e.getBbWidth();
+        float h = e.getBbHeight();
+        m.pushPose();
         m.translate(x - cam.x, y - cam.y, z - cam.z);
         switch (mode.get()) {
             case "crescent" -> {
                 m.translate(0f, h * 0.55f, 0f);
-                m.multiply(turn.rotationY((float) (Math.PI - Math.toRadians(camera.getYaw()))));
-                m.multiply(turn.rotationZ((float) Math.toRadians(35f + 18f * MathHelper.sin(t * 1.3f))));
+                m.mulPose(turn.rotationY((float) (Math.PI - Math.toRadians(GameCompat.yRot(camera)))));
+                m.mulPose(turn.rotationZ((float) Math.toRadians(35f + 18f * Mth.sin(t * 1.3f))));
                 float r = Math.max(h * 0.6f, w * 0.95f) * k;
-                TargetMarks.crescent(consumers.getBuffer(quads), m.peek(), r, 0.075f * k, alpha, c);
-                consumers.draw(quads);
+                TargetMarks.crescent(consumers.getBuffer(quads), m.last(), r, 0.075f * k, alpha, c);
+                consumers.endBatch(quads);
             }
             case "mark" -> {
-                float bob = 0.06f * MathHelper.sin(t * 2.4f);
+                float bob = 0.06f * Mth.sin(t * 2.4f);
                 m.translate(0f, h + 0.42f * k + bob, 0f);
-                m.multiply(camera.getRotation());
-                TargetMarks.diamond(consumers.getBuffer(quads), m.peek(), 0.13f * k, alpha, c);
-                consumers.draw(quads);
+                m.mulPose(camera.rotation());
+                TargetMarks.diamond(consumers.getBuffer(quads), m.last(), 0.13f * k, alpha, c);
+                consumers.endBatch(quads);
             }
             case "brackets" -> {
-                float grow = 0.06f * k + (Motion.reduced() ? 0f : 0.025f * MathHelper.sin(t * 2.2f));
-                Box b = e.getBoundingBox();
+                float grow = 0.06f * k + (Motion.reduced() ? 0f : 0.025f * Mth.sin(t * 2.2f));
+                AABB b = e.getBoundingBox();
                 float hx = (float) (b.maxX - b.minX) / 2f + grow;
                 float hz = (float) (b.maxZ - b.minZ) / 2f + grow;
-                float scale = MinecraftClient.getInstance().getWindow().getFramebufferHeight() / 1080f;
-                RenderLayer lines = WorldLayers.lines(2.5f * Math.max(1f, scale), through);
-                TargetMarks.brackets(consumers.getBuffer(lines), m.peek(), -hx, -grow, -hz, hx, h + grow, hz,
-                        0.24f * k, Colors.withAlpha(TargetMarks.edge(c, 0.15f), 0.95f * alpha));
-                consumers.draw(lines);
+                TargetMarks.brackets(consumers.getBuffer(quads), m.last(), -hx, -grow, -hz, hx, h + grow, hz,
+                        0.24f * k, 0.018f * k, Colors.withAlpha(TargetMarks.edge(c, 0.15f), 0.95f * alpha));
+                consumers.endBatch(quads);
             }
             default -> {
                 m.translate(0f, 0.02f, 0f);
-                m.multiply(turn.rotationX(MathHelper.HALF_PI));
+                m.mulPose(turn.rotationX(Mth.HALF_PI));
                 int lead = Math.floorMod((int) Math.floor(t * 0.55f * WorldLayers.SEGMENTS), WorldLayers.SEGMENTS);
                 float r = (w * 0.5f + 0.3f) * k;
-                TargetMarks.orbit(consumers.getBuffer(quads), m.peek(), r, 0.07f * k, lead, alpha, c);
-                consumers.draw(quads);
+                TargetMarks.orbit(consumers.getBuffer(quads), m.last(), r, 0.07f * k, lead, alpha, c);
+                consumers.endBatch(quads);
             }
         }
-        m.pop();
+        m.popPose();
     }
 
     /** Whoever a friend hit lately: a small crescent of the friend's colour over the head, fading as the mark runs out. */
-    private void drawFriendMarks(VertexConsumerProvider.Immediate consumers, MatrixStack m, Camera camera, float delta) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.world == null || client.player == null) {
+    private void drawFriendMarks(MultiBufferSource.BufferSource consumers, PoseStack m, Camera camera, float delta) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null || client.player == null) {
             return;
         }
         double now = Motion.millis();
         double keep = Features.friends.markMillis();
         int c = Features.friends.color();
-        Vec3d cam = camera.getPos();
+        Vec3 cam = GameCompat.position(camera);
         FriendHits hits = CombatEvents.FRIEND_HITS;
         boolean any = false;
         for (int i = 0; i < FriendHits.SLOTS; i++) {
             int id = hits.target(i);
             float fresh = id < 0 ? 0f : hits.freshness(id, now, keep);
-            if (fresh <= 0f || !(client.world.getEntityById(id) instanceof LivingEntity e) || !e.isAlive()
+            if (fresh <= 0f || !(client.level.getEntity(id) instanceof LivingEntity e) || !e.isAlive()
                     || e.isInvisibleTo(client.player) || isActive() && e == drawn && shown.get() > 0.5f) {
                 continue;
             }
             float a = Math.min(1f, fresh * 4f);
-            float bob = Motion.reduced() ? 0f : 0.04f * MathHelper.sin((float) (now / 1000.0) * 2f + i);
-            m.push();
-            m.translate(MathHelper.lerp(delta, e.lastRenderX, e.getX()) - cam.x,
-                    MathHelper.lerp(delta, e.lastRenderY, e.getY()) + e.getHeight() + 0.38f + bob - cam.y,
-                    MathHelper.lerp(delta, e.lastRenderZ, e.getZ()) - cam.z);
-            m.multiply(camera.getRotation());
-            TargetMarks.moon(consumers.getBuffer(WorldLayers.QUADS), m.peek(), 0.12f, a, c);
-            m.pop();
+            float bob = Motion.reduced() ? 0f : 0.04f * Mth.sin((float) (now / 1000.0) * 2f + i);
+            m.pushPose();
+            m.translate(Mth.lerp(delta, e.xOld, e.getX()) - cam.x,
+                    Mth.lerp(delta, e.yOld, e.getY()) + e.getBbHeight() + 0.38f + bob - cam.y,
+                    Mth.lerp(delta, e.zOld, e.getZ()) - cam.z);
+            m.mulPose(camera.rotation());
+            TargetMarks.moon(consumers.getBuffer(WorldLayers.QUADS), m.last(), 0.12f, a, c);
+            m.popPose();
             any = true;
         }
         if (any) {
-            consumers.draw(WorldLayers.QUADS);
+            consumers.endBatch(WorldLayers.QUADS);
         }
     }
 }

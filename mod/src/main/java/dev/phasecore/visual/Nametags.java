@@ -6,10 +6,10 @@ import dev.phasecore.module.ModuleCategory;
 import dev.phasecore.module.ModuleIds;
 import dev.phasecore.module.setting.BoolSetting;
 import dev.phasecore.module.setting.FloatSetting;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 
 /** Names above players: size, plate and shadow. Who has a name and from how far it is seen stays the game's rule. */
 public final class Nametags extends Module {
@@ -23,15 +23,15 @@ public final class Nametags extends Module {
     }
 
     public static float size(Entity entity) {
-        return entity instanceof PlayerEntity && Features.on(Features.nametags) ? Features.nametags.size.value() : 1f;
+        return entity instanceof Player && Features.on(Features.nametags) ? Features.nametags.size.value() : 1f;
     }
 
     public static float plate(Entity entity, float game) {
-        return entity instanceof PlayerEntity && Features.on(Features.nametags) ? Features.nametags.plate.value() : game;
+        return entity instanceof Player && Features.on(Features.nametags) ? Features.nametags.plate.value() : game;
     }
 
     public static boolean shadow(Entity entity, boolean game) {
-        return entity instanceof PlayerEntity && Features.on(Features.nametags) ? Features.nametags.shadow.on() : game;
+        return entity instanceof Player && Features.on(Features.nametags) ? Features.nametags.shadow.on() : game;
     }
 
     /** The player's own name in the third person; screens that draw the player (inventory, wardrobe) stay clean. */
@@ -39,9 +39,9 @@ public final class Nametags extends Module {
         if (!Features.on(Features.nametags) || !Features.nametags.own.on()) {
             return false;
         }
-        MinecraftClient client = MinecraftClient.getInstance();
-        return entity == client.player && entity == client.getCameraEntity() && MinecraftClient.isHudEnabled()
-                && !client.options.getPerspective().isFirstPerson() && !entity.isInvisible() && !entity.hasPassengers()
-                && (client.currentScreen == null || client.currentScreen instanceof ChatScreen);
+        Minecraft client = Minecraft.getInstance();
+        return entity == client.player && entity == client.getCameraEntity() && Minecraft.renderNames()
+                && !client.options.getCameraType().isFirstPerson() && !entity.isInvisible() && !entity.isVehicle()
+                && (client.screen == null || client.screen instanceof ChatScreen);
     }
 }

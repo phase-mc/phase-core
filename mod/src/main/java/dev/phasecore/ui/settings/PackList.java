@@ -1,5 +1,7 @@
 package dev.phasecore.ui.settings;
 
+import com.mojang.blaze3d.platform.NativeImage;
+import dev.phasecore.compat.GameCompat;
 import dev.phasecore.ui.Ui;
 import dev.phasecore.ui.W;
 import dev.phasecore.ui.core.Colors;
@@ -8,16 +10,14 @@ import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Icons;
 import dev.phasecore.ui.render.Icons.Icon;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.pack.ResourcePackOrganizer;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.resource.InputSupplier;
-import net.minecraft.resource.ResourcePack;
-import net.minecraft.resource.ResourcePackProfile;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.Util;
+import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.packs.PackSelectionModel;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.repository.Pack;
+import net.minecraft.server.packs.resources.IoSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,25 +34,30 @@ import java.util.Map;
  */
 final class PackList implements Form.Block {
     private static final Logger LOGGER = LoggerFactory.getLogger("phase-core");
-    private static final Identifier UNKNOWN = Identifier.ofVanilla("textures/misc/unknown_pack.png");
+    private static final ResourceLocation UNKNOWN = ResourceLocation.withDefaultNamespace("textures/misc/unknown_pack.png");
     private static final float ROW = 34f;
     private static final float HEAD = 30f;
 
     private final SettingsScreen s;
-    private ResourcePackOrganizer organizer;
-    private final Map<String, Identifier> icons = new HashMap<>();
+    private PackSelectionModel organizer;
+    private final Map<String, ResourceLocation> icons = new HashMap<>();
     private boolean dirty;
 
     PackList(SettingsScreen s) {
         this.s = s;
     }
 
-    private ResourcePackOrganizer organizer() {
+    private PackSelectionModel organizer() {
         if (organizer == null) {
-            MinecraftClient mc = MinecraftClient.getInstance();
-            organizer = new ResourcePackOrganizer(() -> {
-            }, this::icon, mc.getResourcePackManager(), manager -> mc.options.refreshResourcePacks(manager));
-            organizer.refresh();
+            Minecraft mc = Minecraft.getInstance();
+            //? if >=1.21.11 {
+            /*organizer = new PackSelectionModel(entry -> {
+            }, this::icon, mc.getResourcePackRepository(), manager -> mc.options.updateResourcePacks(manager));
+            *///?} else {
+            organizer = new PackSelectionModel(() -> {
+            }, this::icon, mc.getResourcePackRepository(), manager -> mc.options.updateResourcePacks(manager));
+            //?}
+            organizer.findNewPacks();
             dirty = false;
         }
         return organizer;
@@ -61,14 +66,14 @@ final class PackList implements Form.Block {
     /** Applies pending changes and frees the icons; the next render starts fresh. */
     void close() {
         if (organizer != null && dirty) {
-            organizer.apply();
+            organizer.commit();
         }
         organizer = null;
         dirty = false;
-        MinecraftClient mc = MinecraftClient.getInstance();
-        for (Identifier id : icons.values()) {
+        Minecraft mc = Minecraft.getInstance();
+        for (ResourceLocation id : icons.values()) {
             if (!id.equals(UNKNOWN)) {
-                mc.getTextureManager().destroyTexture(id);
+                mc.getTextureManager().release(id);
             }
         }
         icons.clear();
@@ -76,28 +81,28 @@ final class PackList implements Form.Block {
 
     private void apply() {
         if (organizer != null && dirty) {
-            organizer.apply();
+            organizer.commit();
             dirty = false;
             s.showToast(Txt.tr("phase-core.settings.packs.applied"));
         }
     }
 
-    private Identifier icon(ResourcePackProfile profile) {
+    private ResourceLocation icon(Pack profile) {
         return icons.computeIfAbsent(profile.getId(), id -> loadIcon(profile));
     }
 
-    private static Identifier loadIcon(ResourcePackProfile profile) {
-        try (ResourcePack pack = profile.createResourcePack()) {
-            InputSupplier<InputStream> png = pack.openRoot("pack.png");
+    private static ResourceLocation loadIcon(Pack profile) {
+        try (PackResources pack = profile.open()) {
+            IoSupplier<InputStream> png = pack.getRootResource("pack.png");
             if (png == null) {
                 return UNKNOWN;
             }
-            String safe = Util.replaceInvalidChars(profile.getId().toLowerCase(Locale.ROOT),
+            String safe = Util.sanitizeName(profile.getId().toLowerCase(Locale.ROOT),
                     c -> c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '-');
-            Identifier id = Identifier.of("phase-core", "pack_icon/" + safe + "/" + Integer.toHexString(profile.getId().hashCode()));
+            ResourceLocation id = ResourceLocation.fromNamespaceAndPath("phase-core", "pack_icon/" + safe + "/" + Integer.toHexString(profile.getId().hashCode()));
             try (InputStream in = png.get()) {
                 NativeImage image = NativeImage.read(in);
-                MinecraftClient.getInstance().getTextureManager().registerTexture(id, new NativeImageBackedTexture(image));
+                Minecraft.getInstance().getTextureManager().register(id, GameCompat.texture("Phase Core pack icon", image, false));
                 return id;
             }
         } catch (Exception e) {
@@ -106,24 +111,24 @@ final class PackList implements Form.Block {
         }
     }
 
-    private List<ResourcePackOrganizer.Pack> filtered(boolean enabled) {
-        List<ResourcePackOrganizer.Pack> all = (enabled ? organizer().getEnabledPacks() : organizer().getDisabledPacks()).toList();
+    private List<PackSelectionModel.Entry> filtered(boolean enabled) {
+        List<PackSelectionModel.Entry> all = (enabled ? organizer().getSelected() : organizer().getUnselected()).toList();
         String q = s.pageQuery();
         if (q.isEmpty()) {
             return all;
         }
-        return SettingsSearch.filter(q, all, p -> p.getDisplayName().getString(), p -> description(p) + " " + p.getName());
+        return SettingsSearch.filter(q, all, p -> p.getTitle().getString(), p -> description(p) + " " + p.getId());
     }
 
-    private static String description(ResourcePackOrganizer.Pack p) {
-        String d = Formatting.strip(p.getDescription().getString());
+    private static String description(PackSelectionModel.Entry p) {
+        String d = ChatFormatting.stripFormatting(p.getDescription().getString());
         return d == null ? "" : d.replace('\n', ' ');
     }
 
     // ---- header ---------------------------------------------------------------------------------
 
     float actions(Gfx g, Ui ui, float right, float y, float h) {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         String apply = Txt.tr("phase-core.settings.packs.apply");
         float aw = W.labelWidth(g, apply, Icon.CHECK, Txt.BODY) + 28f;
         float x = right - aw;
@@ -132,7 +137,7 @@ final class PackList implements Form.Block {
         float fw = W.labelWidth(g, folder, Icon.FOLDER, Txt.BODY) + 24f;
         x -= fw + 8f;
         W.secondary(ui, g, "packs#folder", x, y, fw, h, folder, Icon.FOLDER, true,
-                () -> Util.getOperatingSystem().open(mc.getResourcePackDir().toFile()));
+                () -> Util.getPlatform().openFile(mc.getResourcePackDirectory().toFile()));
         float sw = 150f;
         x -= sw + 8f;
         s.pageSearch(g, x, y, sw);
@@ -157,7 +162,7 @@ final class PackList implements Form.Block {
     }
 
     private void column(Gfx g, Ui ui, float x, float y, float w, float h, boolean enabled) {
-        List<ResourcePackOrganizer.Pack> packs = filtered(enabled);
+        List<PackSelectionModel.Entry> packs = filtered(enabled);
         g.panel(x, y, w, h, Form.CARD_R, Colors.withAlpha(Colors.SURFACE_2, 0.85f), Colors.LINE);
         String title = Txt.tr(enabled ? "phase-core.settings.packs.selected" : "phase-core.settings.packs.available");
         Txt.draw(g, title, x + 12f, y + 11f, Txt.BODY, Colors.BONE, Weight.SEMIBOLD);
@@ -172,20 +177,20 @@ final class PackList implements Form.Block {
             return;
         }
         float ry = y + HEAD + 4f;
-        for (ResourcePackOrganizer.Pack p : packs) {
+        for (PackSelectionModel.Entry p : packs) {
             row(g, ui, p, x + 6f, ry, w - 12f, enabled);
             ry += ROW;
         }
     }
 
-    private void row(Gfx g, Ui ui, ResourcePackOrganizer.Pack p, float x, float y, float w, boolean enabled) {
-        String id = "pack#" + (enabled ? "on#" : "off#") + p.getName();
+    private void row(Gfx g, Ui ui, PackSelectionModel.Entry p, float x, float y, float w, boolean enabled) {
+        String id = "pack#" + (enabled ? "on#" : "off#") + p.getId();
         float hv = ui.hover(id);
-        boolean movable = enabled ? p.canBeDisabled() : p.canBeEnabled();
+        boolean movable = enabled ? p.canUnselect() : p.canSelect();
         g.round(x, y + 1f, w, ROW - 2f, W.CHIP_R + 1f, Colors.withAlpha(Colors.BONE, 0.05f * hv));
         float is = ROW - 10f;
         g.round(x + 5f, y + 5f, is, is, 3f, 0x14EDE9E1);
-        g.texture(p.getIconId(), x + 5f, y + 5f, is, is, 0, 0, 64, 64, 64, 64);
+        g.texture(p.getIconTexture(), x + 5f, y + 5f, is, is, 0, 0, 64, 64, 64, 64);
 
         float controls = enabled ? 60f : 26f;
         float tx = x + 5f + is + 8f;
@@ -196,10 +201,10 @@ final class PackList implements Form.Block {
             String badge = Txt.tr("phase-core.settings.packs.other_version");
             float bw = Txt.width(g, badge, Txt.SMALL) + 8f;
             nameRoom -= bw + 6f;
-            W.badge(g, tx + Math.min(nameRoom, Txt.width(g, Txt.fit(g, p.getDisplayName().getString(), Txt.BODY, nameRoom,
+            W.badge(g, tx + Math.min(nameRoom, Txt.width(g, Txt.fit(g, p.getTitle().getString(), Txt.BODY, nameRoom,
                     Weight.MEDIUM), Txt.BODY, Weight.MEDIUM)) + 6f, y + 6f, badge, Colors.withAlpha(Colors.CORAL, 0.18f), Colors.CORAL);
         }
-        Txt.draw(g, Txt.fit(g, p.getDisplayName().getString(), Txt.BODY, nameRoom, Weight.MEDIUM), tx, y + 8f, Txt.BODY,
+        Txt.draw(g, Txt.fit(g, p.getTitle().getString(), Txt.BODY, nameRoom, Weight.MEDIUM), tx, y + 8f, Txt.BODY,
                 Colors.BONE, Weight.MEDIUM);
         Txt.draw(g, Txt.fit(g, description(p), Txt.SMALL, room), tx, y + 20f, Txt.SMALL, Colors.DUST);
 
@@ -212,15 +217,15 @@ final class PackList implements Form.Block {
             Icons.draw(g, Icon.CHECK, bx + 9f, by + 9f, 9f, Colors.ASH);
         }
         if (enabled) {
-            if (p.canMoveTowardEnd()) {
+            if (p.canMoveDown()) {
                 W.icon(ui, g, id + "#down", bx - 20f, by, 18f, Icon.CHEVRON_DOWN, false, () -> {
-                    p.moveTowardEnd();
+                    p.moveDown();
                     dirty = true;
                 });
             }
-            if (p.canMoveTowardStart()) {
+            if (p.canMoveUp()) {
                 W.icon(ui, g, id + "#up", bx - 40f, by, 18f, Icon.CHEVRON_UP, false, () -> {
-                    p.moveTowardStart();
+                    p.moveUp();
                     dirty = true;
                 });
             }
@@ -230,11 +235,11 @@ final class PackList implements Form.Block {
         }
     }
 
-    private void toggle(ResourcePackOrganizer.Pack p, boolean enabled) {
+    private void toggle(PackSelectionModel.Entry p, boolean enabled) {
         if (enabled) {
-            p.disable();
+            p.unselect();
         } else {
-            p.enable();
+            p.select();
             if (!p.getCompatibility().isCompatible()) {
                 s.showToast(Txt.tr("phase-core.settings.packs.incompatible"));
             }

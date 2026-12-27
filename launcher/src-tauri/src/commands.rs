@@ -1,6 +1,7 @@
 //! Команды Tauri. Все возвращают `Result<T, ApiError>`.
 
 use crate::accounts;
+use crate::backups::{self, BackupKind, BackupProgress, WorldBackup};
 use crate::capes::{self, CapeLibrary};
 use crate::configs::{self, ConfigInfo};
 use crate::content::{self, CatalogKind, CatalogPage, CatalogQuery, ContentKind, InstalledItem};
@@ -8,7 +9,7 @@ use crate::core::{self, CoreModStatus};
 use crate::crash::{self, CrashInfo};
 use crate::error::{ApiError, ApiResult, ErrorCode};
 use crate::friends::{self, FriendList};
-use crate::game::{self, GameState};
+use crate::game::{self, GameState, PlayResult};
 use crate::lan::{self, LanStatus};
 use crate::launch::QuickPlay;
 use crate::paths::Paths;
@@ -18,15 +19,22 @@ use crate::screenshots::{self, ScreenshotInfo};
 use crate::updates::{self, UpdateItem};
 use crate::worlds::{self, ContinueItem, ServerInfo, WorldInfo};
 use crate::progress::{TauriContentSink, TauriPackSink};
+use crate::culprit::{self, CulpritSearch};
+use crate::pack_export::{self, ExportOptions, PackExportResult};
+use crate::selfupdate::{self, LauncherUpdate};
 use crate::settings::{self, Settings, SettingsPatch};
 use crate::skins::{self, Mascot, SkinLibrary};
 use crate::sounds::{self, ProfileSounds, SoundKind};
+use crate::msauth;
 use crate::state::{self, lock, AppState, Bootstrap};
 use crate::system::{self, CacheInfo, SystemInfo};
 use crate::util::now_ms;
+use crate::mc::DEFAULT_MC_VERSION;
+use crate::version_change::{self, VersionChange, VersionChangeResult, VersionProgress};
+use crate::versions::{self, GameVersion};
 use serde::Deserialize;
-use std::path::PathBuf;
-use tauri::{AppHandle, State};
+use std::path::{Path, PathBuf};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
 type S<'a> = State<'a, AppState>;
@@ -37,6 +45,10 @@ fn game_dir_of(state: &AppState, profile_id: &str) -> ApiResult<PathBuf> {
         .paths
         .game_dir(profile_id)
         .ok_or_else(|| ApiError::invalid_input("Некорректный id профиля"))
+}
+
+fn mc_of(state: &AppState, profile_id: &str) -> ApiResult<String> {
+    Ok(state.profiles_snapshot().get(profile_id)?.mc_version.clone())
 }
 
 fn running_profile(state: &AppState) -> Option<String> {
@@ -66,6 +78,45 @@ pub async fn settings_update(state: S<'_>, patch: SettingsPatch) -> ApiResult<Se
 }
 
 #[tauri::command]
+pub async fn launcher_update_check(state: S<'_>) -> ApiResult<Option<LauncherUpdate>> {
+    selfupdate::check(&state.client).await
+}
+
+/// Скачивает, проверяет подпись, запускает установщик и закрывает лаунчер.
+#[tauri::command]
+pub async fn launcher_update_install(app: AppHandle, state: S<'_>, version: String) -> ApiResult<()> {
+    let idle = || {
+        if lock(&state.game).state.phase == game::GamePhase::Idle {
+            Ok(())
+        } else {
+            Err(ApiError::new(ErrorCode::GameRunning, "Сначала закройте игру"))
+        }
+    };
+    idle()?;
+    let shown = std::sync::atomic::AtomicU64::new(u64::MAX);
+    let progress = |got: u64, total: Option<u64>| {
+        let percent = total.map_or(0, |t| got * 100 / t.max(1));
+        if shown.swap(percent, std::sync::atomic::Ordering::Relaxed) != percent {
+            let _ = app.emit(selfupdate::EVENT, percent);
+        }
+    };
+    let installer = selfupdate::fetch(&state.client, &state.paths, &version, &progress).await?;
+    // Пока качали, могли запустить игру или копирование мира: установщик закрыл бы лаунчер посередине.
+    let _op = backups::begin()?;
+    idle()?;
+    selfupdate::launch(&installer)?;
+    app.exit(0);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn launcher_update_page(app: AppHandle, version: String) -> ApiResult<()> {
+    app.opener()
+        .open_url(selfupdate::page_url(&version), None::<&str>)
+        .map_err(|e| ApiError::new(ErrorCode::Io, format!("Не удалось открыть браузер: {e}")))
+}
+
+#[tauri::command]
 pub async fn account_add(state: S<'_>, nick: String) -> ApiResult<Settings> {
     let ((), s) = state.update_settings(|s| accounts::add(s, &nick, now_ms()))?;
     Ok(s)
@@ -73,8 +124,39 @@ pub async fn account_add(state: S<'_>, nick: String) -> ApiResult<Settings> {
 
 #[tauri::command]
 pub async fn account_remove(state: S<'_>, nick: String) -> ApiResult<Settings> {
+    let licensed = state
+        .settings_snapshot()
+        .accounts
+        .into_iter()
+        .find(|a| a.nick == nick && a.kind == settings::AccountKind::Microsoft);
+    if let Some(a) = licensed {
+        msauth::forget(&a.uuid)?;
+    }
     let ((), s) = state.update_settings(|s| accounts::remove(s, &nick))?;
     Ok(s)
+}
+
+/// Вход Microsoft в браузере игрока; отвечает, когда вход завершён, отменён или прошло 5 минут.
+#[tauri::command]
+pub async fn account_ms_login(app: AppHandle, state: S<'_>) -> ApiResult<Settings> {
+    let lang = state.settings_snapshot().language;
+    let open = |url: &str| {
+        app.opener()
+            .open_url(url, None::<&str>)
+            .map_err(|e| ApiError::new(ErrorCode::Io, format!("Не удалось открыть браузер: {e}")))
+    };
+    let session = msauth::login(&state.client, lang, now_ms(), open).await?;
+    let ((), s) = state.update_settings(|s| {
+        accounts::add_microsoft(s, &session.nick, &session.uuid, now_ms());
+        Ok(())
+    })?;
+    Ok(s)
+}
+
+#[tauri::command]
+pub async fn account_ms_cancel() -> ApiResult<()> {
+    msauth::cancel();
+    Ok(())
 }
 
 #[tauri::command]
@@ -90,11 +172,25 @@ pub async fn profiles_list(state: S<'_>) -> ApiResult<ProfilesState> {
     Ok(state.profiles_snapshot())
 }
 
+/// Релизы с Fabric от 1.16.5, новые сверху.
 #[tauri::command]
-pub async fn profile_create(state: S<'_>, name: String, base: Option<ProfileBase>) -> ApiResult<ProfilesState> {
+pub async fn list_game_versions(state: S<'_>) -> ApiResult<Vec<GameVersion>> {
+    let list = versions::releases(&state.client, &state.paths).await;
+    blocking(move || versions::describe(list, core::local_mod_support())).await
+}
+
+#[tauri::command]
+pub async fn profile_create(
+    state: S<'_>,
+    name: String,
+    base: Option<ProfileBase>,
+    mc_version: Option<String>,
+) -> ApiResult<ProfilesState> {
     let paths = state.paths.clone();
     let base = base.unwrap_or_default();
-    let (_, s) = state.update_profiles(|p| p.create(&paths, &name, base, now_ms()))?;
+    let mc = mc_version.unwrap_or_else(|| DEFAULT_MC_VERSION.to_string());
+    versions::ensure_supported(&state.client, &paths, &mc).await?;
+    let (_, s) = state.update_profiles(|p| p.create(&paths, &name, base, &mc, now_ms()))?;
     Ok(s)
 }
 
@@ -114,6 +210,8 @@ pub async fn profile_duplicate(state: S<'_>, id: String, name: String) -> ApiRes
 #[tauri::command]
 pub async fn profile_delete(state: S<'_>, id: String) -> ApiResult<ProfilesState> {
     let paths = state.paths.clone();
+    // Идущая копия или откат воссоздали бы папку удалённого профиля.
+    let _op = backups::begin()?;
     let running = running_profile(&state);
     let ((), s) = state.update_profiles(|p| p.delete(&paths, &id, running.as_deref()))?;
     Ok(s)
@@ -178,16 +276,112 @@ pub async fn profile_worlds(state: S<'_>, profile_id: String) -> ApiResult<Vec<W
     blocking(move || worlds::list_worlds(&dir)).await
 }
 
+/// Замок копий и проверка, что профиль не в игре. Порядок важен: запуск меняет фазу под этим же замком.
+fn backup_op(app: &AppHandle, profile_id: &str) -> ApiResult<backups::Operation> {
+    let op = backups::begin()?;
+    not_running(&app.state::<AppState>(), profile_id)?;
+    Ok(op)
+}
+
+fn not_running(state: &AppState, profile_id: &str) -> ApiResult<()> {
+    if running_profile(state).as_deref() == Some(profile_id) {
+        return Err(ApiError::new(ErrorCode::GameRunning, "Сначала закройте игру"));
+    }
+    Ok(())
+}
+
+/// События `backup://progress`, не чаще одного на процент.
+fn backup_progress(app: AppHandle, profile_id: String, world: String) -> impl FnMut(u64, u64) {
+    let mut shown = u64::MAX;
+    move |current, total| {
+        let percent = current * 100 / total.max(1);
+        if percent != shown {
+            shown = percent;
+            let ev = BackupProgress { profile_id: profile_id.clone(), world: world.clone(), current, total };
+            let _ = app.emit(backups::BACKUP_EVENT, ev);
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn world_backups(state: S<'_>, profile_id: String) -> ApiResult<Vec<WorldBackup>> {
+    let dir = game_dir_of(&state, &profile_id)?;
+    blocking(move || {
+        if let Ok(_op) = backups::begin() {
+            backups::recover(&dir);
+        }
+        backups::list(&dir)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn world_backup_create(
+    app: AppHandle,
+    state: S<'_>,
+    profile_id: String,
+    world: String,
+) -> ApiResult<Vec<WorldBackup>> {
+    let dir = game_dir_of(&state, &profile_id)?;
+    blocking(move || {
+        let _op = backup_op(&app, &profile_id)?;
+        let mut progress = backup_progress(app, profile_id, world.clone());
+        backups::create(&dir, &world, BackupKind::Manual, now_ms(), &mut progress)?;
+        Ok(backups::list(&dir))
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn world_backup_restore(
+    app: AppHandle,
+    state: S<'_>,
+    profile_id: String,
+    world: String,
+    id: String,
+) -> ApiResult<Vec<WorldBackup>> {
+    let dir = game_dir_of(&state, &profile_id)?;
+    blocking(move || {
+        let _op = backup_op(&app, &profile_id)?;
+        let mut progress = backup_progress(app, profile_id, world.clone());
+        backups::restore(&dir, &world, &id, now_ms(), &mut progress)?;
+        Ok(backups::list(&dir))
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn world_backup_delete(
+    state: S<'_>,
+    profile_id: String,
+    world: String,
+    id: String,
+) -> ApiResult<Vec<WorldBackup>> {
+    let dir = game_dir_of(&state, &profile_id)?;
+    blocking(move || {
+        let _op = backups::begin()?;
+        backups::delete(&dir, &world, &id)?;
+        Ok(backups::list(&dir))
+    })
+    .await?
+}
+
 #[tauri::command]
 pub async fn profile_servers(state: S<'_>, profile_id: String) -> ApiResult<Vec<ServerInfo>> {
     let dir = game_dir_of(&state, &profile_id)?;
-    blocking(move || worlds::list_servers(&dir)).await
+    let direct = versions::has_quick_play(&state.profiles_snapshot().get(&profile_id)?.mc_version);
+    let mut servers = blocking(move || worlds::list_servers(&dir)).await?;
+    servers.iter_mut().for_each(|s| s.quick_play &= direct);
+    Ok(servers)
 }
 
 #[tauri::command]
 pub async fn continue_list(state: S<'_>, profile_id: String) -> ApiResult<Vec<ContinueItem>> {
     let dir = game_dir_of(&state, &profile_id)?;
-    blocking(move || worlds::continue_list(&dir)).await
+    let direct = versions::has_quick_play(&state.profiles_snapshot().get(&profile_id)?.mc_version);
+    let mut items = blocking(move || worlds::continue_list(&dir)).await?;
+    items.iter_mut().for_each(|i| i.quick_play &= direct);
+    Ok(items)
 }
 
 #[tauri::command]
@@ -234,6 +428,74 @@ pub async fn profile_import_mrpack(
     let r = mrpack::import(&state, sink, PathBuf::from(path), name, None, None).await?;
     refresh_skin_json(&state);
     Ok(r)
+}
+
+#[tauri::command]
+pub async fn culprit_state(state: S<'_>, profile_id: String) -> ApiResult<Option<CulpritSearch>> {
+    let dir = game_dir_of(&state, &profile_id)?;
+    blocking(move || culprit::current(&dir)).await?
+}
+
+/// Меняет моды профиля под тем же замком, что запуск и копии миров.
+async fn culprit_op<T: Send + 'static>(
+    app: AppHandle,
+    state: S<'_>,
+    profile_id: String,
+    f: impl FnOnce(&std::path::Path) -> ApiResult<T> + Send + 'static,
+) -> ApiResult<T> {
+    let dir = game_dir_of(&state, &profile_id)?;
+    blocking(move || {
+        let _op = backup_op(&app, &profile_id)?;
+        f(&dir)
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn culprit_start(app: AppHandle, state: S<'_>, profile_id: String) -> ApiResult<CulpritSearch> {
+    culprit_op(app, state, profile_id, culprit::start).await
+}
+
+#[tauri::command]
+pub async fn culprit_answer(app: AppHandle, state: S<'_>, profile_id: String, broken: bool) -> ApiResult<CulpritSearch> {
+    culprit_op(app, state, profile_id, move |d| culprit::answer(d, broken)).await
+}
+
+#[tauri::command]
+pub async fn culprit_finish(app: AppHandle, state: S<'_>, profile_id: String, keep_off: bool) -> ApiResult<()> {
+    culprit_op(app, state, profile_id, move |d| culprit::finish(d, keep_off)).await
+}
+
+/// Сохраняет профиль файлом `.mrpack`, который откроет любой лаунчер с поддержкой Modrinth.
+#[tauri::command]
+pub async fn profile_export_mrpack(
+    app: AppHandle,
+    state: S<'_>,
+    profile_id: String,
+    path: String,
+    name: String,
+    version: String,
+    configs: bool,
+) -> ApiResult<PackExportResult> {
+    let dir = game_dir_of(&state, &profile_id)?;
+    let (target, name, version) = pack_export::check_options(&path, &name, &version)?;
+    let runtime = tokio::runtime::Handle::current();
+    // Замок держим до конца: смена версии или копия миров не должны менять файлы под экспортом.
+    blocking(move || -> ApiResult<PackExportResult> {
+        let state = app.state::<AppState>();
+        let _op = backup_op(&app, &profile_id)?;
+        culprit::ensure_idle(&dir)?;
+        let profile = state.profiles_snapshot().get(&profile_id)?.clone();
+        runtime.block_on(async {
+            let loader = match profile.loader_version {
+                Some(v) => v,
+                None => crate::mc::latest_loader(&state.client, &profile.mc_version).await?,
+            };
+            let options = ExportOptions { target, name, version, mc: profile.mc_version, loader, configs };
+            Ok(pack_export::export(&state.client, dir, options).await?)
+        })
+    })
+    .await?
 }
 
 #[derive(Deserialize, Debug, Clone, Copy)]
@@ -321,16 +583,87 @@ pub async fn content_delete(
 #[tauri::command]
 pub async fn content_updates(state: S<'_>, profile_id: String) -> ApiResult<Vec<UpdateItem>> {
     let dir = game_dir_of(&state, &profile_id)?;
-    Ok(updates::check(&state.client, &dir).await?)
+    let mc = mc_of(&state, &profile_id)?;
+    Ok(updates::check(&state.client, &dir, &mc).await?)
+}
+
+/// Автоматические копии изменившихся миров; вызывать под замком копий.
+fn backup_outdated(app: &AppHandle, profile_id: &str, dir: &Path) -> ApiResult<()> {
+    for world in backups::outdated(dir) {
+        let mut progress = backup_progress(app.clone(), profile_id.to_string(), world.clone());
+        backups::create(dir, &world, BackupKind::Auto, now_ms(), &mut progress)?;
+    }
+    Ok(())
+}
+
+/// Профиль и новая версия игры годятся для смены.
+async fn change_target(state: &AppState, id: &str, mc: &str) -> ApiResult<PathBuf> {
+    let dir = game_dir_of(state, id)?;
+    if mc_of(state, id)? == mc {
+        return Err(ApiError::invalid_input("Профиль уже на этой версии"));
+    }
+    culprit::ensure_idle(&dir)?;
+    versions::ensure_supported(&state.client, &state.paths, mc).await?;
+    Ok(dir)
 }
 
 #[tauri::command]
-pub async fn content_update(state: S<'_>, profile_id: String, file: String) -> ApiResult<Vec<InstalledItem>> {
+pub async fn profile_version_check(state: S<'_>, id: String, mc_version: String) -> ApiResult<VersionChange> {
+    let dir = change_target(&state, &id, &mc_version).await?;
+    let steps = version_change::check(&state.client, &dir, &mc_version).await?;
+    Ok(VersionChange { mods: steps.into_iter().map(|s| s.item).collect() })
+}
+
+#[tauri::command]
+pub async fn profile_set_version(app: AppHandle, state: S<'_>, id: String, mc_version: String) -> ApiResult<VersionChangeResult> {
+    let dir = change_target(&state, &id, &mc_version).await?;
+    let runtime = tokio::runtime::Handle::current();
+    // Замок копий не переносится между потоками, поэтому вся смена идёт в одном блокирующем.
+    blocking(move || -> ApiResult<VersionChangeResult> {
+        let state = app.state::<AppState>();
+        let _op = backup_op(&app, &id)?;
+        // При старте лаунчера замок мог быть занят, и прошлая оборванная смена ещё не отменена.
+        version_change::recover(&dir, &mc_of(&state, &id)?);
+        culprit::ensure_idle(&dir)?;
+        if state.settings_snapshot().backup_worlds {
+            backup_outdated(&app, &id, &dir)?;
+        }
+        let progress = |current, total| {
+            let ev = VersionProgress { profile_id: id.clone(), current, total };
+            let _ = app.emit(version_change::VERSION_EVENT, ev);
+        };
+        let ready = runtime.block_on(version_change::prepare(&state.client, &dir, &mc_version, &progress))?;
+        let (profiles, updated, disabled) = version_change::apply(&dir, ready, || {
+            let ((), profiles) = state.update_profiles(|p| p.set_mc_version(&id, &mc_version))?;
+            Ok(profiles)
+        })?;
+        Ok(VersionChangeResult { profiles, updated, disabled })
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn content_update(
+    app: AppHandle,
+    state: S<'_>,
+    profile_id: String,
+    file: String,
+) -> ApiResult<Vec<InstalledItem>> {
     if running_profile(&state).as_deref() == Some(profile_id.as_str()) {
         return Err(ApiError::new(ErrorCode::GameRunning, "Закрой игру перед обновлением модов"));
     }
     let dir = game_dir_of(&state, &profile_id)?;
-    updates::apply(&state.client, &state.paths, &dir, &file).await?;
+    let mc = mc_of(&state, &profile_id)?;
+    if state.settings_snapshot().backup_worlds {
+        // Новая версия мода может изменить мир. Без копии не обновляем.
+        let dir = dir.clone();
+        blocking(move || -> ApiResult<()> {
+            let _op = backup_op(&app, &profile_id)?;
+            backup_outdated(&app, &profile_id, &dir)
+        })
+        .await??;
+    }
+    updates::apply(&state.client, &state.paths, &dir, &file, &mc).await?;
     Ok(content::list_items(&dir, ContentKind::Mod))
 }
 
@@ -428,8 +761,27 @@ pub async fn sound_remove(state: S<'_>, profile_id: String, kind: SoundKind, nam
     .await?
 }
 
+/// Версия из запроса (проверенная), иначе версия профиля, иначе активного.
+async fn catalog_version(state: &AppState, profile_id: Option<&str>, mc: Option<String>) -> ApiResult<String> {
+    match (mc, profile_id) {
+        (Some(mc), _) => {
+            versions::ensure_supported(&state.client, &state.paths, &mc).await?;
+            Ok(mc)
+        }
+        (None, Some(id)) => mc_of(state, id),
+        (None, None) => Ok(state.profiles_snapshot().active().mc_version.clone()),
+    }
+}
+
 #[tauri::command]
-pub async fn catalog_search(state: S<'_>, query: CatalogQuery, profile_id: String) -> ApiResult<CatalogPage> {
+pub async fn catalog_search(
+    state: S<'_>,
+    query: CatalogQuery,
+    profile_id: Option<String>,
+    mc_version: Option<String>,
+) -> ApiResult<CatalogPage> {
+    let mc = catalog_version(&state, profile_id.as_deref(), mc_version).await?;
+    let profile_id = profile_id.unwrap_or_else(|| state.profiles_snapshot().active_id.clone());
     let dir = game_dir_of(&state, &profile_id)?;
     let installed = if query.kind == CatalogKind::Modpack {
         let s = state.profiles_snapshot();
@@ -440,7 +792,7 @@ pub async fn catalog_search(state: S<'_>, query: CatalogQuery, profile_id: Strin
     } else {
         content::installed_project_ids(&dir)
     };
-    Ok(content::search(&state.client, &state.search_cache, &query, &installed).await?)
+    Ok(content::search(&state.client, &state.search_cache, &query, &installed, &mc).await?)
 }
 
 #[tauri::command]
@@ -449,9 +801,11 @@ pub async fn catalog_install_modpack(
     state: S<'_>,
     project_id: String,
     name: Option<String>,
+    mc_version: Option<String>,
 ) -> ApiResult<PackImportResult> {
+    let mc = catalog_version(&state, None, mc_version).await?;
     let sink = std::sync::Arc::new(TauriPackSink(app));
-    let r = mrpack::install_from_catalog(&state, sink, project_id, name).await?;
+    let r = mrpack::install_from_catalog(&state, sink, project_id, name, &mc).await?;
     refresh_skin_json(&state);
     Ok(r)
 }
@@ -466,7 +820,8 @@ pub async fn catalog_install(
 ) -> ApiResult<Vec<InstalledItem>> {
     let dir = game_dir_of(&state, &profile_id)?;
     let sink = TauriContentSink(app);
-    content::install(&state.client, &sink, &profile_id, &dir, &project_id, kind).await?;
+    let mc = mc_of(&state, &profile_id)?;
+    content::install(&state.client, &sink, &profile_id, &dir, &project_id, kind, &mc).await?;
     Ok(content::list_items(&dir, kind))
 }
 
@@ -649,7 +1004,7 @@ pub async fn cache_clear(state: S<'_>) -> ApiResult<CacheInfo> {
 // ---------- игра ----------
 
 #[tauri::command]
-pub async fn game_play(app: AppHandle, profile_id: String, quick: Option<QuickPlay>) -> ApiResult<()> {
+pub async fn game_play(app: AppHandle, profile_id: String, quick: Option<QuickPlay>) -> ApiResult<PlayResult> {
     game::play(app, profile_id, quick).await
 }
 
@@ -676,7 +1031,8 @@ async fn local_lan() -> lan::LocalLan {
 
 #[tauri::command]
 pub async fn lan_status(state: S<'_>) -> ApiResult<LanStatus> {
-    let lookup = lan::companion_lookup(&state.client, &state.lan_cache).await;
+    let mc = state.profiles_snapshot().active().mc_version.clone();
+    let lookup = lan::companion_lookup(&state.client, &state.lan_cache, &mc).await;
     Ok(lan::make_status(local_lan().await, lookup.status))
 }
 
@@ -690,7 +1046,8 @@ pub async fn lan_launch(state: S<'_>) -> ApiResult<LanStatus> {
         lan::launch(&exe)?;
         local.running = true;
     }
-    let lookup = lan::companion_lookup(&state.client, &state.lan_cache).await;
+    let mc = state.profiles_snapshot().active().mc_version.clone();
+    let lookup = lan::companion_lookup(&state.client, &state.lan_cache, &mc).await;
     Ok(lan::make_status(local, lookup.status))
 }
 

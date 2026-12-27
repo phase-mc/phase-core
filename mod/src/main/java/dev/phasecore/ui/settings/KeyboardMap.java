@@ -1,5 +1,6 @@
 package dev.phasecore.ui.settings;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.phasecore.ui.KeyLabels;
 import dev.phasecore.ui.Ui;
 import dev.phasecore.ui.W;
@@ -8,9 +9,8 @@ import dev.phasecore.ui.core.ThemeAccent;
 import dev.phasecore.ui.render.FontTiers.Weight;
 import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.text.Text;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -147,7 +147,7 @@ final class KeyboardMap implements Form.Block {
             float ry = oy + r * rowStep + (r == 0 ? 0f : u * 0.15f);
             for (Cap c : MAIN[r]) {
                 if (c.code != Integer.MIN_VALUE) {
-                    key(g, ui, InputUtil.Type.KEYSYM.createFromCode(c.code), c.label, cx, ry, c.w * u, u, text, tooltip);
+                    key(g, ui, InputConstants.Type.KEYSYM.getOrCreate(c.code), c.label, cx, ry, c.w * u, u, text, tooltip);
                 }
                 cx += c.w * u;
             }
@@ -159,7 +159,7 @@ final class KeyboardMap implements Form.Block {
             for (Cap c : NAV[r]) {
                 if (c.code != Integer.MIN_VALUE) {
                     // one-unit keys with four-letter names (Home, PgUp) get a size smaller in the compact map
-                    key(g, ui, InputUtil.Type.KEYSYM.createFromCode(c.code), c.label, cx, ry, u, u, compact ? 0.62f : text, tooltip);
+                    key(g, ui, InputConstants.Type.KEYSYM.getOrCreate(c.code), c.label, cx, ry, u, u, compact ? 0.62f : text, tooltip);
                 }
                 cx += c.w * u;
             }
@@ -215,9 +215,9 @@ final class KeyboardMap implements Form.Block {
         return new int[]{fill, edge, text};
     }
 
-    private void key(Gfx g, Ui ui, InputUtil.Key key, String label, float x, float y, float w, float h, float size,
+    private void key(Gfx g, Ui ui, InputConstants.Key key, String label, float x, float y, float w, float h, float size,
                      List<Runnable> tooltip) {
-        String id = key.getTranslationKey();
+        String id = key.getName();
         String hid = "kb#" + id;
         float pad = Math.max(1f, h * 0.06f);
         float kx = x + pad;
@@ -251,24 +251,24 @@ final class KeyboardMap implements Form.Block {
         float bh = h * 0.40f;
         float half = (bw - in * 2f - wheelW - 4f) / 2f;
         float br = Math.min(r - in, 10f);
-        button(g, ui, InputUtil.Type.MOUSE.createFromCode(GLFW.GLFW_MOUSE_BUTTON_LEFT), "L", bx + in, y + in, half, bh, br, tooltip);
-        button(g, ui, InputUtil.Type.MOUSE.createFromCode(GLFW.GLFW_MOUSE_BUTTON_RIGHT), "R", bx + bw - in - half, y + in, half, bh, br,
+        button(g, ui, InputConstants.Type.MOUSE.getOrCreate(GLFW.GLFW_MOUSE_BUTTON_LEFT), "L", bx + in, y + in, half, bh, br, tooltip);
+        button(g, ui, InputConstants.Type.MOUSE.getOrCreate(GLFW.GLFW_MOUSE_BUTTON_RIGHT), "R", bx + bw - in - half, y + in, half, bh, br,
                 tooltip);
-        button(g, ui, InputUtil.Type.MOUSE.createFromCode(GLFW.GLFW_MOUSE_BUTTON_MIDDLE), "", bx + (bw - wheelW) / 2f, y + in + bh * 0.18f,
+        button(g, ui, InputConstants.Type.MOUSE.getOrCreate(GLFW.GLFW_MOUSE_BUTTON_MIDDLE), "", bx + (bw - wheelW) / 2f, y + in + bh * 0.18f,
                 wheelW, bh * 0.5f, wheelW / 2f, tooltip);
         g.hline(bx + in, y + in + bh + 3f, bw - in * 2f, Colors.LINE);
         float sw = Math.max(6f, bw * 0.16f);
         float sh = h * 0.12f;
         float sy = y + in + bh + 10f;
-        button(g, ui, InputUtil.Type.MOUSE.createFromCode(GLFW.GLFW_MOUSE_BUTTON_5), "5", bx - sw * 0.6f, sy, sw, sh, 2.5f, tooltip);
-        button(g, ui, InputUtil.Type.MOUSE.createFromCode(GLFW.GLFW_MOUSE_BUTTON_4), "4", bx - sw * 0.6f, sy + sh + 3f, sw, sh, 2.5f,
+        button(g, ui, InputConstants.Type.MOUSE.getOrCreate(GLFW.GLFW_MOUSE_BUTTON_5), "5", bx - sw * 0.6f, sy, sw, sh, 2.5f, tooltip);
+        button(g, ui, InputConstants.Type.MOUSE.getOrCreate(GLFW.GLFW_MOUSE_BUTTON_4), "4", bx - sw * 0.6f, sy + sh + 3f, sw, sh, 2.5f,
                 tooltip);
         Txt.drawCenter(g, Txt.tr("phase-core.settings.controls.mouse"), bx + bw / 2f, y + h - 16f, Txt.SMALL, Colors.ASH);
     }
 
-    private void button(Gfx g, Ui ui, InputUtil.Key key, String label, float x, float y, float w, float h, float r,
+    private void button(Gfx g, Ui ui, InputConstants.Key key, String label, float x, float y, float w, float h, float r,
                         List<Runnable> tooltip) {
-        String id = key.getTranslationKey();
+        String id = key.getName();
         String hid = "kb#" + id;
         boolean hover = ui.isHot(hid);
         boolean selected = id.equals(s.keyFilter());
@@ -286,11 +286,11 @@ final class KeyboardMap implements Form.Block {
     }
 
     /** Hover card above a key: its name and the actions bound to it. */
-    private void tip(Gfx g, InputUtil.Key key, String name, float cx, float top) {
-        List<KeyBinding> on = s.conflicts().on(key.getTranslationKey());
+    private void tip(Gfx g, InputConstants.Key key, String name, float cx, float top) {
+        List<KeyMapping> on = s.conflicts().on(key.getName());
         List<String> lines = new ArrayList<>();
-        for (KeyBinding b : on) {
-            lines.add(Text.translatable(b.getTranslationKey()).getString());
+        for (KeyMapping b : on) {
+            lines.add(Component.translatable(b.getName()).getString());
         }
         String head = name;
         String sub = on.isEmpty() ? Txt.tr("phase-core.settings.controls.key_free")

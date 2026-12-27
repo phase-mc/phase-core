@@ -56,6 +56,14 @@ impl AppState {
             let _ = profiles.save(&paths);
         }
         let _ = skins::load(&paths, loaded.legacy_skin.as_ref(), now);
+        crate::selfupdate::clean(&paths);
+        // Лаунчер мог упасть посреди отката мира или смены версии.
+        if let Ok(_op) = crate::backups::begin() {
+            for (p, dir) in profiles.profiles.iter().filter_map(|p| Some((p, paths.game_dir(&p.id)?))) {
+                crate::backups::recover(&dir);
+                crate::version_change::recover(&dir, &p.mc_version);
+            }
+        }
         Ok(Self {
             paths,
             client,
@@ -128,6 +136,8 @@ pub struct Bootstrap {
     pub capes: CapeLibrary,
     pub system: SystemInfo,
     pub game: GameState,
+    /// Есть ли в этой сборке вход Microsoft (без него кнопки нет).
+    pub microsoft_login: bool,
 }
 
 pub fn bootstrap(state: &AppState) -> crate::error::ApiResult<Bootstrap> {
@@ -146,5 +156,6 @@ pub fn bootstrap(state: &AppState) -> crate::error::ApiResult<Bootstrap> {
         capes,
         system: state.system_info(),
         game: lock(&state.game).state.clone(),
+        microsoft_login: crate::msauth::client_id().is_some(),
     })
 }

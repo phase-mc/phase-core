@@ -2,9 +2,9 @@ package dev.phasecore.module.impl;
 
 import dev.phasecore.module.setting.FloatSetting;
 import dev.phasecore.module.setting.Setting;
-import net.minecraft.text.ClickEvent;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
@@ -26,12 +26,12 @@ class ComfortModulesTest {
             assertEquals(0f, volume.min());
             assertEquals(1f, volume.max(), volume.id());
         }
-        assertEquals(0.4f, sounds.factor(Identifier.ofVanilla("weather.rain.above")));
-        assertEquals(0.5f, sounds.factor(Identifier.ofVanilla("entity.villager.ambient")));
-        assertEquals(0.5f, sounds.factor(Identifier.ofVanilla("entity.wandering_trader.yes")));
-        assertEquals(1f, sounds.factor(Identifier.ofVanilla("entity.creeper.primed")), "warnings of danger stay as they are");
-        assertEquals(1f, sounds.factor(Identifier.ofVanilla("entity.player.attack.strong")));
-        assertEquals(1f, sounds.factor(Identifier.of("other", "weather.rain")));
+        assertEquals(0.4f, sounds.factor(ResourceLocation.withDefaultNamespace("weather.rain.above")));
+        assertEquals(0.5f, sounds.factor(ResourceLocation.withDefaultNamespace("entity.villager.ambient")));
+        assertEquals(0.5f, sounds.factor(ResourceLocation.withDefaultNamespace("entity.wandering_trader.yes")));
+        assertEquals(1f, sounds.factor(ResourceLocation.withDefaultNamespace("entity.creeper.primed")), "warnings of danger stay as they are");
+        assertEquals(1f, sounds.factor(ResourceLocation.withDefaultNamespace("entity.player.attack.strong")));
+        assertEquals(1f, sounds.factor(ResourceLocation.fromNamespaceAndPath("other", "weather.rain")));
     }
 
     @Test
@@ -82,9 +82,13 @@ class ComfortModulesTest {
 
     @Test
     void onlyAWrittenScreenshotIsTakenOver() {
-        Text name = Text.literal("shot.png").styled(s -> s.withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_FILE, "shots/shot.png")));
-        assertEquals(Path.of("shots/shot.png"), ScreenshotsModule.file(Text.translatable("screenshot.success", name)));
-        assertNull(ScreenshotsModule.file(Text.translatable("screenshot.failure", "disk full")));
-        assertNull(ScreenshotsModule.file(Text.literal("hello")));
+        //? if >=1.21.11 {
+        /*Component name = Component.literal("shot.png").withStyle(s -> s.withClickEvent(new ClickEvent.OpenFile("shots/shot.png")));
+        *///?} else {
+        Component name = Component.literal("shot.png").withStyle(s -> s.withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_FILE, "shots/shot.png")));
+        //?}
+        assertEquals(Path.of("shots/shot.png"), ScreenshotsModule.file(Component.translatable("screenshot.success", name)));
+        assertNull(ScreenshotsModule.file(Component.translatable("screenshot.failure", "disk full")));
+        assertNull(ScreenshotsModule.file(Component.literal("hello")));
     }
 }

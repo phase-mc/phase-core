@@ -1,6 +1,10 @@
 package dev.phasecore.visual;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.phasecore.Features;
+import dev.phasecore.compat.GameCompat;
+import dev.phasecore.compat.WorldDraw;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.ModuleCategory;
 import dev.phasecore.module.ModuleIds;
@@ -11,18 +15,14 @@ import dev.phasecore.module.setting.FloatSetting;
 import dev.phasecore.ui.core.Anim;
 import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.core.Motion;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.util.shape.VoxelShapes;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.Arrays;
 
@@ -46,7 +46,7 @@ public final class BlockOverlay extends Module {
     private final BoolSetting pulse = add(new BoolSetting("outline_pulse", false));
 
     private final Anim slide = Anim.hud(1f, 110f);
-    private final BlockPos.Mutable pos = new BlockPos.Mutable();
+    private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
     private BlockState state;
     private VoxelShape shape;
     private int age = -1;
@@ -66,64 +66,60 @@ public final class BlockOverlay extends Module {
     }
 
     public static void register() {
-        WorldRenderEvents.BLOCK_OUTLINE.register((context, outline) -> {
-            if (!Features.on(Features.blockOverlay)) {
-                return true;
-            }
-            return Features.blockOverlay.draw(context, outline);
-        });
+        WorldDraw.blockOutline(outline -> !Features.on(Features.blockOverlay) || Features.blockOverlay.draw(outline));
     }
 
     /** Returns true to leave the outline to the game. */
-    private boolean draw(WorldRenderContext context, WorldRenderContext.BlockOutlineContext outline) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (context.consumers() == null || context.matrixStack() == null || client.player == null) {
+    private boolean draw(WorldDraw.Outline outline) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null) {
             return true;
         }
-        update(context, outline, client.player.age);
+        update(outline, client.player.tickCount);
         if (edgeCount == 0) {
             return true;
         }
-        Vec3d camera = context.camera().getPos();
+        Vec3 camera = GameCompat.position(outline.camera());
         float k = smooth.on() ? 1f - slide.get() : 0f;
-        MatrixStack m = context.matrixStack();
-        m.push();
+        PoseStack m = outline.matrices();
+        m.pushPose();
         m.translate(pos.getX() - camera.x + fromX * k, pos.getY() - camera.y + fromY * k, pos.getZ() - camera.z + fromZ * k);
-        MatrixStack.Entry entry = m.peek();
+        PoseStack.Pose entry = m.last();
         int c = color.argb();
-        float glow = pulse.on() && !Motion.reduced() ? 0.78f + 0.22f * MathHelper.sin(Motion.seconds() * 2.4f) : 1f;
+        float glow = pulse.on() && !Motion.reduced() ? 0.78f + 0.22f * Mth.sin(Motion.seconds() * 2.4f) : 1f;
         if (fill.on()) {
             float a = fillOpacity.value() * glow;
-            if (progress.on() && client.interactionManager != null) {
-                int stage = client.interactionManager.getBlockBreakingProgress();
+            if (progress.on() && client.gameMode != null) {
+                int stage = client.gameMode.getDestroyStage();
                 a += stage > 0 ? (stage + 1) / 10f * 0.3f : 0f;
             }
-            VertexConsumer quads = context.consumers().getBuffer(WorldLayers.QUADS);
+            VertexConsumer quads = outline.consumers().getBuffer(WorldLayers.QUADS);
             int tint = Colors.withAlpha(c, a);
             for (int i = 0; i < boxCount * 6; i += 6) {
                 box(quads, entry, boxes[i] - FILL_GROW, boxes[i + 1] - FILL_GROW, boxes[i + 2] - FILL_GROW,
                         boxes[i + 3] + FILL_GROW, boxes[i + 4] + FILL_GROW, boxes[i + 5] + FILL_GROW, tint);
             }
         }
-        float scale = client.getWindow().getFramebufferHeight() / 1080f;
-        VertexConsumer lines = context.consumers().getBuffer(WorldLayers.lines(thickness.value() * Math.max(1f, scale)));
+        float scale = client.getWindow().getHeight() / 1080f;
+        float pixels = thickness.value() * Math.max(1f, scale);
+        VertexConsumer lines = outline.consumers().getBuffer(WorldLayers.lines(pixels));
         int tint = Colors.withAlpha(c, opacity.value() * glow);
         for (int i = 0; i < edgeCount * 6; i += 6) {
             float dx = edges[i + 3] - edges[i];
             float dy = edges[i + 4] - edges[i + 1];
             float dz = edges[i + 5] - edges[i + 2];
             float len = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
-            lines.vertex(entry, edges[i], edges[i + 1], edges[i + 2]).color(tint).normal(entry, dx / len, dy / len, dz / len);
-            lines.vertex(entry, edges[i + 3], edges[i + 4], edges[i + 5]).color(tint).normal(entry, dx / len, dy / len, dz / len);
+            WorldLayers.line(lines, entry, edges[i], edges[i + 1], edges[i + 2], edges[i + 3], edges[i + 4], edges[i + 5],
+                    dx / len, dy / len, dz / len, pixels, tint);
         }
-        m.pop();
+        m.popPose();
         return false;
     }
 
-    private void update(WorldRenderContext context, WorldRenderContext.BlockOutlineContext outline, int playerAge) {
-        BlockPos next = outline.blockPos();
+    private void update(WorldDraw.Outline outline, int playerAge) {
+        BlockPos next = outline.pos();
         boolean moved = state == null || !pos.equals(next);
-        if (!moved && outline.blockState() == state && age == playerAge) {
+        if (!moved && outline.state() == state && age == playerAge) {
             return;
         }
         if (moved) {
@@ -140,16 +136,16 @@ public final class BlockOverlay extends Module {
             pos.set(next);
         }
         age = playerAge;
-        state = outline.blockState();
+        state = outline.state();
         // some shapes follow the player (scaffolding) or the block entity, so the shape is asked once per tick
-        VoxelShape now = shapeMode.is("cube") ? VoxelShapes.fullCube()
-                : state.getOutlineShape(context.world(), pos, ShapeContext.of(outline.entity()));
+        VoxelShape now = shapeMode.is("cube") ? Shapes.block()
+                : state.getShape(outline.level(), pos, CollisionContext.of(outline.entity()));
         if (now != shape) {
             shape = now;
             edgeCount = 0;
             boxCount = 0;
-            now.forEachEdge((x1, y1, z1, x2, y2, z2) -> edges = put(edges, edgeCount++, x1, y1, z1, x2, y2, z2));
-            now.forEachBox((x1, y1, z1, x2, y2, z2) -> boxes = put(boxes, boxCount++, x1, y1, z1, x2, y2, z2));
+            now.forAllEdges((x1, y1, z1, x2, y2, z2) -> edges = put(edges, edgeCount++, x1, y1, z1, x2, y2, z2));
+            now.forAllBoxes((x1, y1, z1, x2, y2, z2) -> boxes = put(boxes, boxCount++, x1, y1, z1, x2, y2, z2));
         }
     }
 
@@ -162,7 +158,7 @@ public final class BlockOverlay extends Module {
         return out;
     }
 
-    private static void box(VertexConsumer v, MatrixStack.Entry e, float x1, float y1, float z1, float x2, float y2, float z2, int c) {
+    private static void box(VertexConsumer v, PoseStack.Pose e, float x1, float y1, float z1, float x2, float y2, float z2, int c) {
         quad(v, e, x1, y1, z1, x2, y1, z1, x2, y1, z2, x1, y1, z2, c);
         quad(v, e, x1, y2, z1, x1, y2, z2, x2, y2, z2, x2, y2, z1, c);
         quad(v, e, x1, y1, z1, x1, y2, z1, x2, y2, z1, x2, y1, z1, c);
@@ -171,11 +167,11 @@ public final class BlockOverlay extends Module {
         quad(v, e, x2, y1, z1, x2, y2, z1, x2, y2, z2, x2, y1, z2, c);
     }
 
-    private static void quad(VertexConsumer v, MatrixStack.Entry e, float x1, float y1, float z1, float x2, float y2, float z2,
+    private static void quad(VertexConsumer v, PoseStack.Pose e, float x1, float y1, float z1, float x2, float y2, float z2,
                              float x3, float y3, float z3, float x4, float y4, float z4, int c) {
-        v.vertex(e, x1, y1, z1).color(c);
-        v.vertex(e, x2, y2, z2).color(c);
-        v.vertex(e, x3, y3, z3).color(c);
-        v.vertex(e, x4, y4, z4).color(c);
+        v.addVertex(e, x1, y1, z1).setColor(c);
+        v.addVertex(e, x2, y2, z2).setColor(c);
+        v.addVertex(e, x3, y3, z3).setColor(c);
+        v.addVertex(e, x4, y4, z4).setColor(c);
     }
 }

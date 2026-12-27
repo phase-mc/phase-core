@@ -64,7 +64,7 @@
     <div class="htext">
       <div class="tline">
         <h1 class="page-title">{t("mods.title")}</h1>
-        <span class="chip mono compat" title={t("catalog.compatHint")}>Fabric 1.21.1</span>
+        <span class="chip mono compat" title={t("catalog.compatHint", { v: target?.mcVersion ?? "" })}>Fabric {target?.mcVersion ?? ""}</span>
       </div>
       <p class="caption sub">{t("mods.lead")}</p>
     </div>
@@ -117,7 +117,7 @@
           <ProfileIcon name={p.name} hue={p.hue} size={28} />
           <span class="pmeta">
             <span class="truncate-1">{p.name}</span>
-            <span class="caption">{p.core ? tk(`presets.${p.fpsPreset}`) : t("profiles.noCore")}</span>
+            <span class="caption"><span class="num">{p.mcVersion}</span> · {p.core ? tk(`presets.${p.fpsPreset}`) : t("profiles.noCore")}</span>
           </span>
           {#if p.id === target?.id}<span class="pcheck"><Check size={16} /></span>{/if}
         </button>

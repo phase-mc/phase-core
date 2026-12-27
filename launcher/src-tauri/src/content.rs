@@ -4,8 +4,8 @@
 use crate::error::{ApiError, ApiResult};
 use crate::net::{self, Hash};
 use crate::paths::is_safe_file_name;
-use crate::profiles::MC_VERSION;
 use crate::progress::{ContentProgress, ContentSink};
+use crate::versions;
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -153,7 +153,10 @@ impl ContentIndex {
                 },
             );
         }
-        let _ = std::fs::remove_file(legacy);
+        // Манифест убираем, только когда индекс записан: без него наши файлы стали бы «чужими».
+        if idx.save(game_dir).is_ok() {
+            let _ = std::fs::remove_file(legacy);
+        }
         idx
     }
 
@@ -413,10 +416,10 @@ pub fn rank(version_type: &str) -> u8 {
     }
 }
 
-/// Версия под 1.21.1: release → beta → alpha, внутри типа — самая свежая.
+/// Версия под игру `mc`: release → beta → alpha, внутри типа — самая свежая.
 /// Файл — основной (иначе первый) с подходящим расширением.
-pub fn pick_version(versions: &[MrVersion], kind: ContentKind) -> Option<(&MrVersion, &MrFile)> {
-    pick_version_for(versions, kind.loaders(), kind.extension())
+pub fn pick_version<'a>(versions: &'a [MrVersion], kind: ContentKind, mc: &str) -> Option<(&'a MrVersion, &'a MrFile)> {
+    pick_version_for(versions, kind.loaders(), kind.extension(), mc)
 }
 
 /// То же для произвольных загрузчиков и расширения (модпаки: `fabric`, `.mrpack`).
@@ -424,24 +427,26 @@ pub fn pick_version_for<'a>(
     versions: &'a [MrVersion],
     loaders: &[&str],
     ext: &str,
+    mc: &str,
 ) -> Option<(&'a MrVersion, &'a MrFile)> {
-    suitable_versions_for(versions, loaders, ext).into_iter().next()
+    suitable_versions_for(versions, loaders, ext, mc).into_iter().next()
 }
 
-/// Все версии под 1.21.1 в порядке предпочтения (как у `pick_version`).
-pub fn suitable_versions(versions: &[MrVersion], kind: ContentKind) -> Vec<(&MrVersion, &MrFile)> {
-    suitable_versions_for(versions, kind.loaders(), kind.extension())
+/// Все версии под игру `mc` в порядке предпочтения (как у `pick_version`).
+pub fn suitable_versions<'a>(versions: &'a [MrVersion], kind: ContentKind, mc: &str) -> Vec<(&'a MrVersion, &'a MrFile)> {
+    suitable_versions_for(versions, kind.loaders(), kind.extension(), mc)
 }
 
 fn suitable_versions_for<'a>(
     versions: &'a [MrVersion],
     loaders: &[&str],
     ext: &str,
+    mc: &str,
 ) -> Vec<(&'a MrVersion, &'a MrFile)> {
     let mut suitable: Vec<(&MrVersion, &MrFile)> = versions
         .iter()
         .filter(|v| v.loaders.is_empty() || v.loaders.iter().any(|l| loaders.contains(&l.as_str())))
-        .filter(|v| v.game_versions.is_empty() || v.game_versions.iter().any(|g| g == MC_VERSION))
+        .filter(|v| v.game_versions.is_empty() || v.game_versions.iter().any(|g| g == mc))
         .filter_map(|v| {
             let usable = |f: &&MrFile| is_safe_file_name(&f.filename) && f.filename.to_lowercase().ends_with(ext);
             let file = v.files.iter().filter(usable).find(|f| f.primary).or_else(|| v.files.iter().find(usable))?;
@@ -477,16 +482,16 @@ pub fn is_modrinth_id(s: &str) -> bool {
         && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-pub fn versions_url(project: &str, kind: ContentKind) -> Result<String> {
-    versions_url_for(project, kind.loaders())
+pub fn versions_url(project: &str, kind: ContentKind, mc: &str) -> Result<String> {
+    versions_url_for(project, kind.loaders(), mc)
 }
 
-pub fn versions_url_for(project: &str, loaders: &[&str]) -> Result<String> {
+pub fn versions_url_for(project: &str, loaders: &[&str], mc: &str) -> Result<String> {
     if !is_modrinth_id(project) {
         bail!("Некорректный id проекта");
     }
     let loaders = serde_json::to_string(loaders)?;
-    let games = serde_json::to_string(&[MC_VERSION])?;
+    let games = serde_json::to_string(&[mc])?;
     let url = reqwest::Url::parse_with_params(
         &format!("{API}/project/{project}/version"),
         [("loaders", loaders), ("game_versions", games)],
@@ -494,12 +499,22 @@ pub fn versions_url_for(project: &str, loaders: &[&str]) -> Result<String> {
     Ok(url.to_string())
 }
 
-pub async fn fetch_versions(client: &reqwest::Client, project: &str, kind: ContentKind) -> Result<Vec<MrVersion>> {
-    net::get_json(client, &versions_url(project, kind)?).await
+pub async fn fetch_versions(
+    client: &reqwest::Client,
+    project: &str,
+    kind: ContentKind,
+    mc: &str,
+) -> Result<Vec<MrVersion>> {
+    net::get_json(client, &versions_url(project, kind, mc)?).await
 }
 
-pub async fn fetch_versions_for(client: &reqwest::Client, project: &str, loaders: &[&str]) -> Result<Vec<MrVersion>> {
-    net::get_json(client, &versions_url_for(project, loaders)?).await
+pub async fn fetch_versions_for(
+    client: &reqwest::Client,
+    project: &str,
+    loaders: &[&str],
+    mc: &str,
+) -> Result<Vec<MrVersion>> {
+    net::get_json(client, &versions_url_for(project, loaders, mc)?).await
 }
 
 #[derive(Deserialize)]
@@ -650,16 +665,19 @@ pub fn valid_category(c: &str) -> bool {
 }
 
 /// Facets поиска; категория добавляется отдельной группой `["categories:<cat>"]`.
-pub fn facets(kind: CatalogKind, category: Option<&str>) -> ApiResult<String> {
-    let mut s = match kind {
-        CatalogKind::Mod => r#"[["project_type:mod"],["categories:fabric"],["versions:1.21.1"]]"#,
-        CatalogKind::Resourcepack => r#"[["project_type:resourcepack"],["versions:1.21.1"]]"#,
-        CatalogKind::Shader => {
-            r#"[["project_type:shader"],["versions:1.21.1"],["categories:iris","categories:optifine"]]"#
-        }
-        CatalogKind::Modpack => r#"[["project_type:modpack"],["categories:fabric"],["versions:1.21.1"]]"#,
+pub fn facets(kind: CatalogKind, category: Option<&str>, mc: &str) -> ApiResult<String> {
+    if !versions::is_valid_id(mc) {
+        return Err(ApiError::invalid_input("Некорректная версия Minecraft"));
     }
-    .to_string();
+    let version = format!(r#"["versions:{mc}"]"#);
+    let mut s = match kind {
+        CatalogKind::Mod => format!(r#"[["project_type:mod"],["categories:fabric"],{version}]"#),
+        CatalogKind::Resourcepack => format!(r#"[["project_type:resourcepack"],{version}]"#),
+        CatalogKind::Shader => {
+            format!(r#"[["project_type:shader"],{version},["categories:iris","categories:optifine"]]"#)
+        }
+        CatalogKind::Modpack => format!(r#"[["project_type:modpack"],["categories:fabric"],{version}]"#),
+    };
     if let Some(cat) = category {
         if !valid_category(cat) {
             return Err(ApiError::invalid_input("Некорректная категория каталога"));
@@ -681,7 +699,7 @@ pub fn sort_index(sort: &str) -> ApiResult<&'static str> {
     })
 }
 
-pub fn search_url(q: &CatalogQuery) -> ApiResult<(String, u32, u32)> {
+pub fn search_url(q: &CatalogQuery, mc: &str) -> ApiResult<(String, u32, u32)> {
     let index = sort_index(&q.sort)?;
     let query = q.query.trim();
     if query.chars().count() > 100 || query.chars().any(|c| c.is_control()) {
@@ -693,7 +711,7 @@ pub fn search_url(q: &CatalogQuery) -> ApiResult<(String, u32, u32)> {
         &format!("{API}/search"),
         [
             ("query", query.to_string()),
-            ("facets", facets(q.kind, q.category.as_deref())?),
+            ("facets", facets(q.kind, q.category.as_deref(), mc)?),
             ("index", index.to_string()),
             ("offset", offset.to_string()),
             ("limit", limit.to_string()),
@@ -780,8 +798,9 @@ pub async fn search(
     cache: &SearchCache,
     q: &CatalogQuery,
     installed: &HashSet<String>,
+    mc: &str,
 ) -> Result<CatalogPage> {
-    let (url, offset, limit) = search_url(q)?;
+    let (url, offset, limit) = search_url(q, mc)?;
     let raw = match cache.get(&url) {
         Some(r) => r,
         None => {
@@ -808,6 +827,7 @@ async fn plan(
     project_id: &str,
     kind: ContentKind,
     installed: &HashSet<String>,
+    mc: &str,
 ) -> Result<Vec<Planned>> {
     let mut out: Vec<Planned> = Vec::new();
     let mut queue = vec![project_id.to_string()];
@@ -823,18 +843,18 @@ async fn plan(
         if out.len() >= MAX_PLAN {
             bail!("Слишком много зависимостей");
         }
-        let versions = fetch_versions(client, &pid, kind).await.with_context(|| {
+        let versions = fetch_versions(client, &pid, kind, mc).await.with_context(|| {
             if is_root {
                 "Не удалось получить версии".to_string()
             } else {
                 format!("Не удалось получить зависимость {pid}")
             }
         })?;
-        let Some((v, f)) = pick_version(&versions, kind) else {
+        let Some((v, f)) = pick_version(&versions, kind, mc) else {
             if is_root {
-                bail!("Нет версии под Minecraft {MC_VERSION}");
+                bail!("Нет версии под Minecraft {mc}");
             }
-            bail!("У зависимости {pid} нет версии под Minecraft {MC_VERSION}");
+            bail!("У зависимости {pid} нет версии под Minecraft {mc}");
         };
         if kind == ContentKind::Mod {
             queue.extend(required_deps(v));
@@ -869,9 +889,10 @@ pub async fn install(
     game_dir: &Path,
     project_id: &str,
     kind: ContentKind,
+    mc: &str,
 ) -> Result<()> {
     emit(sink, profile_id, project_id, "resolve", 0, 0, None);
-    let result = install_inner(client, sink, profile_id, game_dir, project_id, kind).await;
+    let result = install_inner(client, sink, profile_id, game_dir, project_id, kind, mc).await;
     match &result {
         Ok(()) => emit(sink, profile_id, project_id, "done", 1, 1, None),
         Err(e) => emit(sink, profile_id, project_id, "error", 0, 0, Some(format!("{e:#}"))),
@@ -886,6 +907,7 @@ async fn install_inner(
     game_dir: &Path,
     project_id: &str,
     kind: ContentKind,
+    mc: &str,
 ) -> Result<()> {
     if !is_modrinth_id(project_id) {
         return Err(ApiError::invalid_input("Некорректный id проекта").into());
@@ -894,7 +916,7 @@ async fn install_inner(
     std::fs::create_dir_all(&dir)?;
     let mut index = ContentIndex::load(game_dir);
     let installed = installed_project_ids(game_dir);
-    let planned = plan(client, project_id, kind, &installed).await?;
+    let planned = plan(client, project_id, kind, &installed, mc).await?;
 
     for p in &planned {
         let pid = p.project_id.as_str();
@@ -940,7 +962,7 @@ mod tests {
 
     #[test]
     fn facets_match_contract() {
-        let f = |k| facets(k, None).unwrap();
+        let f = |k| facets(k, None, "1.21.1").unwrap();
         assert_eq!(
             f(CatalogKind::Mod),
             r#"[["project_type:mod"],["categories:fabric"],["versions:1.21.1"]]"#
@@ -959,10 +981,21 @@ mod tests {
         );
         for k in [CatalogKind::Mod, CatalogKind::Resourcepack, CatalogKind::Shader, CatalogKind::Modpack] {
             serde_json::from_str::<serde_json::Value>(&f(k)).unwrap();
-            let with = facets(k, Some("optimization")).unwrap();
+            let with = facets(k, Some("optimization"), "1.21.1").unwrap();
             let v: serde_json::Value = serde_json::from_str(&with).unwrap();
             assert_eq!(v.as_array().unwrap().last().unwrap()[0], "categories:optimization");
         }
+    }
+
+    #[test]
+    fn filters_follow_the_profile_version() {
+        for (kind, mc) in [(CatalogKind::Mod, "1.16.5"), (CatalogKind::Shader, "26.4.1"), (CatalogKind::Modpack, "1.20.1")] {
+            let f = facets(kind, None, mc).unwrap();
+            assert!(f.contains(&format!("versions:{mc}")) && !f.contains("1.21.1"), "{f}");
+        }
+        assert!(facets(CatalogKind::Mod, None, "../evil").is_err());
+        assert!(versions_url("sodium", ContentKind::Mod, "26.4.1").unwrap().contains("26.4.1"));
+        assert!(pick_version(&fixture(), ContentKind::Mod, "1.16.5").is_none());
     }
 
     #[test]
@@ -974,7 +1007,7 @@ mod tests {
         for bad in ["", "Upper", "a b", "a\"]", long.as_str(), "../x", "a,b", "a_b"] {
             assert!(!valid_category(bad), "{bad}");
             assert_eq!(
-                facets(CatalogKind::Mod, Some(bad)).unwrap_err().code,
+                facets(CatalogKind::Mod, Some(bad), "1.21.1").unwrap_err().code,
                 crate::error::ErrorCode::InvalidInput
             );
         }
@@ -986,9 +1019,9 @@ mod tests {
             limit: 10,
             category: Some("bad cat".into()),
         };
-        assert!(search_url(&q).is_err());
+        assert!(search_url(&q, "1.21.1").is_err());
         let q = CatalogQuery { category: Some("adventure".into()), ..q };
-        assert!(search_url(&q).unwrap().0.contains("adventure"));
+        assert!(search_url(&q, "1.21.1").unwrap().0.contains("adventure"));
         let parsed: CatalogQuery =
             serde_json::from_str(r#"{"query":"","kind":"modpack","sort":"relevance","offset":0,"limit":5}"#).unwrap();
         assert_eq!(parsed.kind, CatalogKind::Modpack);
@@ -1005,7 +1038,7 @@ mod tests {
             limit: 500,
             category: None,
         };
-        let (url, offset, limit) = search_url(&q).unwrap();
+        let (url, offset, limit) = search_url(&q, "1.21.1").unwrap();
         assert_eq!((offset, limit), (40, 40));
         assert!(url.starts_with("https://api.modrinth.com/v2/search?"));
         assert!(url.contains("index=downloads"));
@@ -1014,7 +1047,7 @@ mod tests {
         assert!(url.contains("project_type%3Ashader") || url.contains("project_type:shader"));
         assert!(net::ensure_allowed(&url).is_ok());
         let bad = CatalogQuery { sort: "evil".into(), ..q };
-        assert!(search_url(&bad).is_err());
+        assert!(search_url(&bad, "1.21.1").is_err());
     }
 
     #[test]
@@ -1043,7 +1076,7 @@ mod tests {
     #[test]
     fn picks_latest_release_primary_file() {
         let versions = fixture();
-        let (v, f) = pick_version(&versions, ContentKind::Mod).unwrap();
+        let (v, f) = pick_version(&versions, ContentKind::Mod, "1.21.1").unwrap();
         assert_eq!(v.id, "rel2");
         assert_eq!(f.filename, "sodium-fabric-0.6.0.jar");
         assert_eq!(f.hashes.sha1.as_deref(), Some("3333333333333333333333333333333333333333"));
@@ -1053,17 +1086,17 @@ mod tests {
     fn version_type_order_release_beta_alpha() {
         let versions = fixture();
         let only_beta: Vec<MrVersion> = versions.iter().filter(|v| v.version_type == "beta").cloned().collect();
-        assert_eq!(pick_version(&only_beta, ContentKind::Mod).unwrap().0.id, "beta1");
+        assert_eq!(pick_version(&only_beta, ContentKind::Mod, "1.21.1").unwrap().0.id, "beta1");
         let mut alpha = only_beta.clone();
         alpha[0].version_type = "alpha".into();
         alpha[0].id = "alpha1".into();
         let mut mixed = alpha.clone();
         mixed.extend(only_beta.clone());
-        assert_eq!(pick_version(&mixed, ContentKind::Mod).unwrap().0.id, "beta1");
-        assert_eq!(pick_version(&alpha, ContentKind::Mod).unwrap().0.id, "alpha1");
-        assert!(pick_version(&[], ContentKind::Mod).is_none());
+        assert_eq!(pick_version(&mixed, ContentKind::Mod, "1.21.1").unwrap().0.id, "beta1");
+        assert_eq!(pick_version(&alpha, ContentKind::Mod, "1.21.1").unwrap().0.id, "alpha1");
+        assert!(pick_version(&[], ContentKind::Mod, "1.21.1").is_none());
         // Для шейдеров загрузчик fabric не подходит.
-        assert!(pick_version(&versions, ContentKind::Shader).is_none());
+        assert!(pick_version(&versions, ContentKind::Shader, "1.21.1").is_none());
     }
 
     #[test]
@@ -1075,9 +1108,9 @@ mod tests {
         assert!(required_deps(rel1).is_empty());
         assert!(is_modrinth_id("P7dR8mSH") && is_modrinth_id("fabric-api"));
         assert!(!is_modrinth_id("../x") && !is_modrinth_id("a b") && !is_modrinth_id(""));
-        let url = versions_url("sodium", ContentKind::Mod).unwrap();
+        let url = versions_url("sodium", ContentKind::Mod, "1.21.1").unwrap();
         assert!(url.contains("loaders=") && url.contains("game_versions="));
-        assert!(versions_url("a/b", ContentKind::Mod).is_err());
+        assert!(versions_url("a/b", ContentKind::Mod, "1.21.1").is_err());
     }
 
     fn make_game_dir() -> TempDir {

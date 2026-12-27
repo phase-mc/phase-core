@@ -5,7 +5,7 @@ import dev.phasecore.config.Positioned;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.setting.FloatSetting;
 import dev.phasecore.ui.render.Gfx;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 /**
  * One draggable HUD element. Content is drawn in local units at (0, 0); the manager applies position
@@ -73,19 +73,19 @@ public abstract class HudElement implements Positioned {
     }
 
     /** Whether there is something to show; asked after {@link #update}. */
-    protected boolean hasContent(MinecraftClient client) {
+    protected boolean hasContent(Minecraft client) {
         return true;
     }
 
     /** Refreshes cached values; called once per frame before measuring and drawing. */
-    public abstract void update(MinecraftClient client, boolean preview);
+    public abstract void update(Minecraft client, boolean preview);
 
     /** Width in local units (before scale). */
     public abstract float width();
 
     public abstract float height();
 
-    public abstract void render(Gfx g, MinecraftClient client, boolean preview);
+    public abstract void render(Gfx g, Minecraft client, boolean preview);
 
     public int scaledWidth() {
         return Math.round(width() * position.scale);

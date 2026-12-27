@@ -1,20 +1,20 @@
 package dev.phasecore.module.impl;
 
 import dev.phasecore.Features;
+import dev.phasecore.compat.GameCompat;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.ModuleCategory;
 import dev.phasecore.module.ModuleIds;
 import dev.phasecore.module.setting.ChoiceSetting;
 import dev.phasecore.ui.ContainerTooltip;
 import net.fabricmc.fabric.api.client.rendering.v1.TooltipComponentCallback;
-import net.minecraft.block.ShulkerBoxBlock;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ContainerComponent;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.tooltip.TooltipData;
-import net.minecraft.util.collection.DefaultedList;
+import net.minecraft.core.NonNullList;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.inventory.tooltip.TooltipComponent;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
 
 import java.util.Optional;
 
@@ -25,13 +25,13 @@ public final class ContainerPreviewModule extends Module {
     private static final int SHULKER_ROWS = 3;
 
     /** The slots of a container item. */
-    public record Contents(DefaultedList<ItemStack> slots, int rows) implements TooltipData {
+    public record Contents(NonNullList<ItemStack> slots, int rows) implements TooltipComponent {
     }
 
     private final ChoiceSetting when = add(new ChoiceSetting("preview_when", "always", "always", "shift"));
     /** Contents of the last container under the cursor: components never change, a new one replaces them. */
-    private ContainerComponent last;
-    private Optional<TooltipData> lastData = Optional.empty();
+    private ItemContainerContents last;
+    private Optional<TooltipComponent> lastData = Optional.empty();
     private static ContainerTooltip grid;
 
     public ContainerPreviewModule() {
@@ -54,28 +54,28 @@ public final class ContainerPreviewModule extends Module {
     }
 
     private boolean now() {
-        return isActive() && (when.is("always") || Screen.hasShiftDown());
+        return isActive() && (when.is("always") || GameCompat.shiftDown());
     }
 
     /** Whether the grid stands in for the game's list of the first few items. */
     public static boolean replacesList(ItemStack stack) {
         // also asked by the search index on its own thread, so it keeps away from the cache below
-        ContainerComponent contents = Features.containers.now() ? stack.get(DataComponentTypes.CONTAINER) : null;
-        return contents != null && contents.iterateNonEmpty().iterator().hasNext();
+        ItemContainerContents contents = Features.containers.now() ? stack.get(DataComponents.CONTAINER) : null;
+        return contents != null && contents.nonEmptyItems().iterator().hasNext();
     }
 
-    public Optional<TooltipData> data(ItemStack stack) {
-        ContainerComponent contents = now() ? stack.get(DataComponentTypes.CONTAINER) : null;
+    public Optional<TooltipComponent> data(ItemStack stack) {
+        ItemContainerContents contents = now() ? stack.get(DataComponents.CONTAINER) : null;
         if (contents == null) {
             return Optional.empty();
         }
         if (contents != last) {
             last = contents;
             boolean shulker = stack.getItem() instanceof BlockItem item && item.getBlock() instanceof ShulkerBoxBlock;
-            boolean empty = !contents.iterateNonEmpty().iterator().hasNext();
+            boolean empty = !contents.nonEmptyItems().iterator().hasNext();
             int rows = rows((int) contents.stream().count(), shulker);
-            DefaultedList<ItemStack> slots = DefaultedList.ofSize(rows * COLUMNS, ItemStack.EMPTY);
-            contents.copyTo(slots);
+            NonNullList<ItemStack> slots = NonNullList.withSize(rows * COLUMNS, ItemStack.EMPTY);
+            contents.copyInto(slots);
             lastData = empty ? Optional.empty() : Optional.of(new Contents(slots, rows));
         }
         return lastData;

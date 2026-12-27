@@ -1,25 +1,26 @@
 package dev.phasecore.ui.screen;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import dev.phasecore.PhaseCoreClient;
+import dev.phasecore.compat.GameCompat;
 import dev.phasecore.config.PhaseConfig;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.multiplayer.ConnectScreen;
-import net.minecraft.client.gui.screen.world.SelectWorldScreen;
-import net.minecraft.client.gui.screen.world.WorldIcon;
-import net.minecraft.client.network.MultiplayerServerListPinger;
-import net.minecraft.client.network.ServerAddress;
-import net.minecraft.client.network.ServerInfo;
-import net.minecraft.client.option.ServerList;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.client.gui.screens.FaviconTexture;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.ServerList;
+import net.minecraft.client.multiplayer.ServerStatusPinger;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.NbtSizeTracker;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.Util;
-import net.minecraft.world.level.storage.LevelStorage;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.storage.LevelStorageSource;
 import net.minecraft.world.level.storage.LevelSummary;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,26 +52,26 @@ public final class QuickPlay {
 
     public enum State { LOADING, READY, ERROR }
 
-    private final MinecraftClient client = MinecraftClient.getInstance();
+    private final Minecraft client = Minecraft.getInstance();
     private State worldsState = State.LOADING;
     /** The newest world, kept while a reload runs so the card does not blink. */
     private LevelSummary newest;
-    private WorldIcon newestIcon;
+    private FaviconTexture newestIcon;
     /** The sharp cover of the offered world (phase-cover.png, cropped to a square), when the world has one. */
-    private NativeImageBackedTexture coverTexture;
+    private DynamicTexture coverTexture;
     /** Modified time of the cover file as last read; -1 when the file was absent. */
     private long coverStamp = -1L;
-    private static final Identifier COVER_ID = Identifier.of("phase-core", "lobby/world_cover");
+    private static final ResourceLocation COVER_ID = ResourceLocation.fromNamespaceAndPath("phase-core", "lobby/world_cover");
     /** Side of the square the cover is cut to, in texels. */
     public static final int COVER_SIDE = 256;
     private long newestDay = -1;
     private int totalWorlds = -1;
     private ServerList servers;
     private final List<String> addresses = new ArrayList<>();
-    private ServerInfo pinged;
-    private WorldIcon serverIcon;
+    private ServerData pinged;
+    private FaviconTexture serverIcon;
     private byte[] serverFavicon;
-    private MultiplayerServerListPinger pinger = new MultiplayerServerListPinger();
+    private ServerStatusPinger pinger = new ServerStatusPinger();
     private LobbyRules.Pick pick = LobbyRules.Pick.NONE;
     private boolean closed;
     /** Bumped on every load, so a late answer of an earlier load is ignored. */
@@ -80,7 +81,7 @@ public final class QuickPlay {
         // the screen may come back after close(): start over with a live pinger and fresh state
         closed = false;
         generation++;
-        pinger = new MultiplayerServerListPinger();
+        pinger = new ServerStatusPinger();
         pinged = null;
         serverFavicon = null;
         loadServers();
@@ -91,8 +92,8 @@ public final class QuickPlay {
         worldsState = State.LOADING;
         int gen = generation;
         try {
-            LevelStorage storage = client.getLevelStorage();
-            LevelStorage.LevelList list = storage.getLevelList();
+            LevelStorageSource storage = client.getLevelSource();
+            LevelStorageSource.LevelCandidates list = storage.findLevelCandidates();
             if (list.isEmpty()) {
                 setNewest(null);
                 totalWorlds = 0;
@@ -100,7 +101,7 @@ public final class QuickPlay {
                 choose();
                 return;
             }
-            storage.loadSummaries(list).whenComplete((summaries, error) -> client.execute(() -> {
+            storage.loadLevelSummaries(list).whenComplete((summaries, error) -> client.execute(() -> {
                 if (closed || gen != generation) {
                     return;
                 }
@@ -111,7 +112,7 @@ public final class QuickPlay {
                     return;
                 }
                 List<LevelSummary> sorted = new ArrayList<>(summaries);
-                sorted.removeIf(s -> !s.isSelectable());
+                sorted.removeIf(s -> !s.primaryActionActive());
                 // newest first: LevelSummary sorts by last played, latest first
                 sorted.sort(null);
                 totalWorlds = sorted.size();
@@ -127,7 +128,7 @@ public final class QuickPlay {
     }
 
     private void setNewest(LevelSummary summary) {
-        boolean same = newest != null && summary != null && newest.getName().equals(summary.getName());
+        boolean same = newest != null && summary != null && newest.getLevelId().equals(summary.getLevelId());
         newest = summary;
         if (!same) {
             newestDay = -1;
@@ -141,9 +142,9 @@ public final class QuickPlay {
         if (summary != null) {
             if (newestIcon == null) {
                 loadWorldIcon(summary);
-            } else if (summary.getIconPath() != null) {
+            } else if (summary.getIcon() != null) {
                 // same world played again in this session: pick up a fresher cover
-                loadCover(summary.getIconPath());
+                loadCover(summary.getIcon());
             }
             readDay(summary);
         }
@@ -151,7 +152,7 @@ public final class QuickPlay {
 
     private void closeCover() {
         if (coverTexture != null) {
-            client.getTextureManager().destroyTexture(COVER_ID);
+            client.getTextureManager().release(COVER_ID);
             coverTexture.close();
             coverTexture = null;
         }
@@ -196,9 +197,8 @@ public final class QuickPlay {
                     throw e;
                 }
                 closeCover();
-                coverTexture = new NativeImageBackedTexture(square);
-                coverTexture.setFilter(true, false);
-                client.getTextureManager().registerTexture(COVER_ID, coverTexture);
+                coverTexture = GameCompat.texture("Phase Core world cover", square, true);
+                client.getTextureManager().register(COVER_ID, coverTexture);
             }
         } catch (Exception e) {
             closeCover();
@@ -207,7 +207,7 @@ public final class QuickPlay {
     }
 
     private void loadWorldIcon(LevelSummary summary) {
-        Path icon = summary.getIconPath();
+        Path icon = summary.getIcon();
         if (icon != null) {
             loadCover(icon);
         }
@@ -216,8 +216,8 @@ public final class QuickPlay {
         }
         try (InputStream in = Files.newInputStream(icon)) {
             NativeImage image = NativeImage.read(in);
-            WorldIcon wi = WorldIcon.forWorld(client.getTextureManager(), summary.getName());
-            wi.load(image);
+            FaviconTexture wi = FaviconTexture.forWorld(client.getTextureManager(), summary.getLevelId());
+            wi.upload(image);
             newestIcon = wi;
         } catch (Exception e) {
             // a broken icon is shown as the moon
@@ -227,23 +227,23 @@ public final class QuickPlay {
     /** Day of the world from its level.dat, off the render thread. */
     private void readDay(LevelSummary summary) {
         int gen = generation;
-        String name = summary.getName();
+        String name = summary.getLevelId();
         Path file;
         try {
-            file = client.getLevelStorage().getSavesDirectory().resolve(name).resolve("level.dat");
+            file = client.getLevelSource().getBaseDir().resolve(name).resolve("level.dat");
         } catch (RuntimeException e) {
             return;
         }
         CompletableFuture.supplyAsync(() -> {
             try {
-                NbtCompound root = NbtIo.readCompressed(file, NbtSizeTracker.ofUnlimitedBytes());
-                NbtCompound data = root.getCompound("Data");
-                return data.contains("DayTime") ? PauseInfo.day(data.getLong("DayTime")) : -1L;
+                CompoundTag root = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
+                long time = GameCompat.dayTime(root);
+                return time < 0L ? -1L : PauseInfo.day(time);
             } catch (Exception e) {
                 return -1L;
             }
-        }, Util.getIoWorkerExecutor()).thenAccept(day -> client.execute(() -> {
-            if (!closed && gen == generation && newest != null && newest.getName().equals(name)) {
+        }, Util.ioPool()).thenAccept(day -> client.execute(() -> {
+            if (!closed && gen == generation && newest != null && newest.getLevelId().equals(name)) {
                 newestDay = day;
             }
         }));
@@ -251,10 +251,10 @@ public final class QuickPlay {
 
     private void loadServers() {
         servers = new ServerList(client);
-        servers.loadFile();
+        servers.load();
         addresses.clear();
         for (int i = 0; i < servers.size(); i++) {
-            addresses.add(servers.get(i).address);
+            addresses.add(servers.get(i).ip);
         }
     }
 
@@ -263,7 +263,7 @@ public final class QuickPlay {
         PhaseConfig.Lobby prefs = PhaseCoreClient.get().config().data().lobby;
         boolean hasWorld = newest != null;
         pick = LobbyRules.choose(hasWorld, hasWorld ? newest.getLastPlayed() : 0L, addresses, prefs.lastServer, prefs.lastServerAt);
-        ServerInfo info = server();
+        ServerData info = server();
         if (info != null && info != pinged) {
             pinged = info;
             serverFavicon = null;
@@ -271,23 +271,23 @@ public final class QuickPlay {
         }
     }
 
-    private void ping(ServerInfo info) {
-        if (info.getStatus() == ServerInfo.Status.PINGING) {
+    private void ping(ServerData info) {
+        if (info.state() == ServerData.State.PINGING) {
             return;
         }
-        info.setStatus(ServerInfo.Status.PINGING);
+        info.setState(ServerData.State.PINGING);
         info.ping = -1L;
-        MultiplayerServerListPinger current = pinger;
+        ServerStatusPinger current = pinger;
         PINGER.submit(() -> {
             try {
-                current.add(info, () -> client.execute(() -> {
+                GameCompat.ping(current, info, () -> client.execute(() -> {
                     if (!closed && servers != null) {
-                        servers.saveFile();
+                        servers.save();
                     }
-                }), () -> info.setStatus(info.protocolVersion == net.minecraft.SharedConstants.getGameVersion().getProtocolVersion()
-                        ? ServerInfo.Status.SUCCESSFUL : ServerInfo.Status.INCOMPATIBLE));
+                }), () -> info.setState(info.protocol == GameCompat.protocol()
+                        ? ServerData.State.SUCCESSFUL : ServerData.State.INCOMPATIBLE));
             } catch (Exception e) {
-                info.setStatus(ServerInfo.Status.UNREACHABLE);
+                info.setState(ServerData.State.UNREACHABLE);
             }
         });
     }
@@ -295,19 +295,19 @@ public final class QuickPlay {
     /** Called every tick: drives the pinger and picks up the favicon of the server. */
     public void tick() {
         pinger.tick();
-        ServerInfo info = pinged;
+        ServerData info = pinged;
         if (info == null) {
             return;
         }
-        byte[] favicon = info.getFavicon();
+        byte[] favicon = info.getIconBytes();
         if (favicon != null && !Arrays.equals(favicon, serverFavicon)) {
             serverFavicon = favicon;
             try {
                 NativeImage image = NativeImage.read(favicon);
                 if (serverIcon == null) {
-                    serverIcon = WorldIcon.forServer(client.getTextureManager(), info.address);
+                    serverIcon = FaviconTexture.forServer(client.getTextureManager(), info.ip);
                 }
-                serverIcon.load(image);
+                serverIcon.upload(image);
             } catch (Exception e) {
                 serverFavicon = null;
             }
@@ -316,7 +316,7 @@ public final class QuickPlay {
 
     public void close() {
         closed = true;
-        pinger.cancel();
+        pinger.removeAll();
         if (newestIcon != null) {
             newestIcon.close();
             newestIcon = null;
@@ -345,7 +345,7 @@ public final class QuickPlay {
     }
 
     /** The server «Continue» offers, or null. */
-    public ServerInfo server() {
+    public ServerData server() {
         if (pick.kind() != LobbyRules.Kind.SERVER || servers == null || pick.server() >= servers.size()) {
             return null;
         }
@@ -366,11 +366,11 @@ public final class QuickPlay {
         return addresses.size();
     }
 
-    public Identifier worldIcon() {
+    public ResourceLocation worldIcon() {
         if (coverTexture != null) {
             return COVER_ID;
         }
-        return newestIcon == null ? null : newestIcon.getTextureId();
+        return newestIcon == null ? null : newestIcon.textureLocation();
     }
 
     /** Side in texels of the texture {@link #worldIcon()} returns: the cover's, or the game's 64. */
@@ -378,8 +378,8 @@ public final class QuickPlay {
         return coverTexture != null ? COVER_SIDE : 64;
     }
 
-    public Identifier serverIcon() {
-        return serverIcon == null || serverFavicon == null ? null : serverIcon.getTextureId();
+    public ResourceLocation serverIcon() {
+        return serverIcon == null || serverFavicon == null ? null : serverIcon.textureLocation();
     }
 
     /** «2 hours ago», or the date once it is more than a month ago. */
@@ -401,26 +401,26 @@ public final class QuickPlay {
     }
 
     public void play(Screen parent, LevelSummary summary) {
-        if (summary instanceof LevelSummary.SymlinkLevelSummary || !summary.isSelectable()) {
+        if (summary instanceof LevelSummary.SymlinkLevelSummary || !summary.primaryActionActive()) {
             client.setScreen(new SelectWorldScreen(parent));
             return;
         }
-        client.createIntegratedServerLoader().start(summary.getName(), () -> client.setScreen(parent));
+        client.createWorldOpenFlows().openWorld(summary.getLevelId(), () -> client.setScreen(parent));
     }
 
-    public void connect(Screen parent, ServerInfo info) {
-        ConnectScreen.connect(parent, client, ServerAddress.parse(info.address), info, false, null);
+    public void connect(Screen parent, ServerData info) {
+        ConnectScreen.startConnecting(parent, client, ServerAddress.parseString(info.ip), info, false, null);
     }
 
     /** Remembers a server the player has just joined, for «Continue»; worlds and LAN games are not servers here. */
-    public static void remember(MinecraftClient client) {
-        ServerInfo info = client.getCurrentServerEntry();
+    public static void remember(Minecraft client) {
+        ServerData info = client.getCurrentServer();
         PhaseCoreClient core = PhaseCoreClient.get();
-        if (info == null || core == null || client.isIntegratedServerRunning() || info.isLocal() || info.address == null) {
+        if (info == null || core == null || client.hasSingleplayerServer() || info.isLan() || info.ip == null) {
             return;
         }
         PhaseConfig.Lobby lobby = core.config().data().lobby;
-        lobby.lastServer = info.address;
+        lobby.lastServer = info.ip;
         lobby.lastServerAt = System.currentTimeMillis();
         core.config().markDirty();
     }

@@ -4,6 +4,9 @@ import {
   toApiError,
   type Account,
   type ApiError,
+  type LauncherUpdate,
+  type VersionProgress,
+  type BackupProgress,
   type CapeEntry,
   type CapeLibrary,
   type CatalogKind,
@@ -39,7 +42,7 @@ export type Page = "play" | "mods" | "profiles" | "wardrobe" | "network" | "sett
 /** «Моды»: установленное в профиле или поиск на Modrinth. */
 export type ModsView = "installed" | "search";
 export type SettingsSection = "accounts" | "appearance" | "performance" | "game" | "files";
-export type ProfileTab = "overview" | "mods" | "resourcepacks" | "shaders" | "configs" | "logs" | "settings";
+export type ProfileTab = "overview" | "mods" | "resourcepacks" | "shaders" | "worlds" | "configs" | "logs" | "settings";
 /** Куда поставить фокус после перехода из палитры: поле импорта кода или поле ника друга. */
 export type PendingFocus = "configImport" | "friendAdd";
 /** Разделы левой панели по порядку: Ctrl+1…5. «Настройки» — внизу панели, Ctrl+, */
@@ -100,6 +103,7 @@ const EMPTY_SETTINGS: Settings = {
   extraJvmArgs: "",
   window: { width: 1280, height: 720, fullscreen: false },
   minimizeOnLaunch: true,
+  backupWorlds: true,
   ramReviewed: true,
   theme: "dark",
   accent: "sun",
@@ -107,7 +111,7 @@ const EMPTY_SETTINGS: Settings = {
 };
 
 const EMPTY_SYSTEM: SystemInfo = {
-  appVersion: "0.5.3",
+  appVersion: "0.6.0",
   os: "",
   arch: "",
   totalMemoryMb: 0,
@@ -136,6 +140,7 @@ export function errorText(e: ApiError | unknown): string {
 
 class AppStore {
   ready = $state(false);
+  microsoftAvailable = $state(false);
   bootError = $state<string | null>(null);
 
   page = $state<Page>("play");
@@ -144,6 +149,16 @@ class AppStore {
   profilesSelected = $state<string | null>(null);
   /** Открытая страница профиля; null — сетка всех профилей. */
   profileOpen = $state<string | null>(null);
+  /** Профиль, который сохраняют модпаком: открыто окно экспорта. */
+  exportProfile = $state<string | null>(null);
+  /** Профиль, которому меняют версию Minecraft, и ход замены модов. */
+  versionProfile = $state<string | null>(null);
+  versionProgress = $state<VersionProgress | null>(null);
+  /** Новый выпуск лаунчера и проценты его загрузки. */
+  update = $state<LauncherUpdate | null>(null);
+  updatePercent = $state<number | null>(null);
+  /** Копирование или откат мира, пока идёт. */
+  backupProgress = $state<BackupProgress | null>(null);
   profileTab = $state<ProfileTab>("overview");
   /** «Моды»: чей контент показан, какой тип и вид (установленное или Modrinth). null — активный профиль. */
   modsProfile = $state<string | null>(null);
@@ -229,6 +244,7 @@ class AppStore {
       this.capes = b.capes;
       this.system = b.system;
       this.game = b.game;
+      this.microsoftAvailable = b.microsoftLogin;
       this.applyLanguage(b.settings.language);
       this.applyLook(b.settings);
       this.setReducedMotion(localStorage.getItem(MOTION_KEY) === "1", false);
@@ -237,6 +253,7 @@ class AppStore {
       this.onboardingOpen = b.settings.accounts.length === 0;
       this.ready = true;
       void this.refreshLan();
+      void this.checkLauncherUpdate();
       void this.loadContinue();
       void this.loadFriends();
     } catch (e) {
@@ -280,6 +297,15 @@ class AppStore {
       }),
       on("pack://progress", (p) => {
         this.packProgress = p.stage === "done" ? null : p;
+      }),
+      on("version://progress", (p) => {
+        this.versionProgress = p;
+      }),
+      on("launcher-update://progress", (p) => {
+        this.updatePercent = p;
+      }),
+      on("backup://progress", (p) => {
+        this.backupProgress = p;
       }),
       on("wardrobe://changed", ({ skins, capes }) => {
         this.skins = skins;
@@ -491,6 +517,7 @@ class AppStore {
       this.fail(e);
       return false;
     } finally {
+      this.backupProgress = null;
       const { [key]: _, ...rest } = this.updating;
       this.updating = rest;
     }
@@ -539,6 +566,43 @@ class AppStore {
 
   async accountAdd(nick: string) {
     this.settings = await api.accountAdd(nick.trim());
+  }
+
+  /** Тихая проверка при старте: без сети просто ничего не показываем. */
+  async checkLauncherUpdate() {
+    this.update = await api.launcherUpdateCheck().catch(() => null);
+  }
+
+  async installLauncherUpdate() {
+    const u = this.update;
+    if (!u || this.updatePercent !== null) return;
+    if (!u.canInstall) {
+      await api.launcherUpdatePage(u.version).catch((e) => this.fail(e));
+      return;
+    }
+    const ok = await this.confirm({
+      title: t("update.title", { v: u.version }),
+      body: t("update.body"),
+      confirmText: t("update.install"),
+      danger: false,
+    });
+    if (!ok) return;
+    this.updatePercent = 0;
+    try {
+      await api.launcherUpdateInstall(u.version);
+    } catch (e) {
+      this.fail(e);
+    } finally {
+      this.updatePercent = null;
+    }
+  }
+
+  async microsoftLogin() {
+    this.settings = await api.accountMsLogin();
+  }
+
+  async microsoftCancel() {
+    await api.accountMsCancel().catch(() => {});
   }
 
   async accountRemove(nick: string) {

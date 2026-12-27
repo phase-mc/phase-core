@@ -1,13 +1,13 @@
 package dev.phasecore.mixin;
 
+import com.mojang.blaze3d.audio.SoundBuffer;
 import dev.phasecore.Features;
 import dev.phasecore.combat.SoundFiles;
 import dev.phasecore.module.impl.HitSounds;
-import net.minecraft.client.sound.OggAudioStream;
-import net.minecraft.client.sound.SoundLoader;
-import net.minecraft.client.sound.StaticSound;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
+import net.minecraft.client.sounds.JOrbisAudioStream;
+import net.minecraft.client.sounds.SoundBufferLibrary;
+import net.minecraft.resources.ResourceLocation;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -28,15 +28,15 @@ import java.util.concurrent.CompletionException;
  * are read, each checked again (a plain .ogg inside the folder, not over the size limit). They are cached like the
  * game's own sounds and closed with them.
  */
-@Mixin(SoundLoader.class)
+@Mixin(SoundBufferLibrary.class)
 public abstract class SoundLoaderMixin {
     @Shadow
     @Final
-    private Map<Identifier, CompletableFuture<StaticSound>> loadedSounds;
+    private Map<ResourceLocation, CompletableFuture<SoundBuffer>> cache;
 
-    @Inject(method = "loadStatic(Lnet/minecraft/util/Identifier;)Ljava/util/concurrent/CompletableFuture;", at = @At("HEAD"),
+    @Inject(method = "getCompleteBuffer(Lnet/minecraft/resources/ResourceLocation;)Ljava/util/concurrent/CompletableFuture;", at = @At("HEAD"),
             cancellable = true)
-    private void phasecore$ownSound(Identifier id, CallbackInfoReturnable<CompletableFuture<StaticSound>> cir) {
+    private void phasecore$ownSound(ResourceLocation id, CallbackInfoReturnable<CompletableFuture<SoundBuffer>> cir) {
         if (!HitSounds.NAMESPACE.equals(id.getNamespace()) || Features.hitSounds == null) {
             return;
         }
@@ -44,15 +44,15 @@ public abstract class SoundLoaderMixin {
         if (file == null) {
             return;
         }
-        cir.setReturnValue(loadedSounds.computeIfAbsent(id, key -> CompletableFuture.supplyAsync(() -> {
+        cir.setReturnValue(cache.computeIfAbsent(id, key -> CompletableFuture.supplyAsync(() -> {
             if (file.getParent() == null || !SoundFiles.usable(file.getParent(), file.getFileName().toString())) {
                 throw new CompletionException(new IOException("Not a usable sound file: " + file.getFileName()));
             }
-            try (InputStream in = Files.newInputStream(file); OggAudioStream ogg = new OggAudioStream(in)) {
-                return new StaticSound(ogg.readAll(), ogg.getFormat());
+            try (InputStream in = Files.newInputStream(file); JOrbisAudioStream ogg = new JOrbisAudioStream(in)) {
+                return new SoundBuffer(ogg.readAll(), ogg.getFormat());
             } catch (IOException e) {
                 throw new CompletionException(e);
             }
-        }, Util.getDownloadWorkerExecutor())));
+        }, Util.nonCriticalIoPool())));
     }
 }

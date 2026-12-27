@@ -1,5 +1,7 @@
 package dev.phasecore.module.impl;
 
+import dev.phasecore.compat.GameCompat;
+import dev.phasecore.compat.GuiPose;
 import dev.phasecore.hud.Notices;
 import dev.phasecore.module.ActionKeyModule;
 import dev.phasecore.module.ModuleCategory;
@@ -11,28 +13,28 @@ import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Icons;
 import dev.phasecore.ui.render.Icons.Icon;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * Keeps the items of chosen hotbar slots from being thrown or shift-clicked away by accident. It only holds back
  * the player's own clicks; it never moves anything by itself.
  */
 public final class LockSlotModule extends ActionKeyModule {
-    public static final int SLOTS = PlayerInventory.getHotbarSize();
+    public static final int SLOTS = Inventory.getSelectionSize();
 
     /** One bit per hotbar slot; changed with the key, never with a slider. */
     private final FloatSetting locked = add(new FloatSetting("locked_slots", 0f, 0f, (1 << SLOTS) - 1, 1f, FloatSetting.Format.INTEGER));
     private final BoolSetting marks = add(new BoolSetting("lock_marks", true));
 
-    public LockSlotModule(KeyBinding key) {
+    public LockSlotModule(KeyMapping key) {
         super(ModuleIds.LOCK_SLOT, ModuleCategory.UTILITIES, false, key);
         locked.visibleWhen(() -> false);
     }
@@ -45,10 +47,10 @@ public final class LockSlotModule extends ActionKeyModule {
         return slot >= 0 && slot < SLOTS && (mask >> slot & 1) == 1;
     }
 
-    public void tick(MinecraftClient client) {
-        while (key().wasPressed()) {
-            if (isActive() && client.player != null && client.currentScreen == null) {
-                toggle(client.player.getInventory().selectedSlot);
+    public void tick(Minecraft client) {
+        while (key().consumeClick()) {
+            if (isActive() && client.player != null && client.screen == null) {
+                toggle(GameCompat.selectedSlot(client.player.getInventory()));
             }
         }
     }
@@ -60,20 +62,20 @@ public final class LockSlotModule extends ActionKeyModule {
     }
 
     /** The lock key over a hotbar slot of an open container. */
-    public boolean toggle(PlayerEntity player, Slot slot) {
-        if (!isActive() || slot == null || slot.inventory != player.getInventory() || slot.getIndex() >= SLOTS) {
+    public boolean toggle(Player player, Slot slot) {
+        if (!isActive() || slot == null || slot.container != player.getInventory() || slot.getContainerSlot() >= SLOTS) {
             return false;
         }
-        toggle(slot.getIndex());
+        toggle(slot.getContainerSlot());
         return true;
     }
 
-    private boolean held(PlayerEntity player, int slot) {
-        return has(mask(), slot) && !player.getInventory().getStack(slot).isEmpty();
+    private boolean held(Player player, int slot) {
+        return has(mask(), slot) && !player.getInventory().getItem(slot).isEmpty();
     }
 
-    private boolean held(PlayerEntity player, Slot slot) {
-        return slot.inventory == player.getInventory() && held(player, slot.getIndex());
+    private boolean held(Player player, Slot slot) {
+        return slot.container == player.getInventory() && held(player, slot.getContainerSlot());
     }
 
     private boolean refuse() {
@@ -82,12 +84,12 @@ public final class LockSlotModule extends ActionKeyModule {
     }
 
     /** The drop key in the world. */
-    public boolean allowsDrop(PlayerEntity player) {
-        return !isActive() || !held(player, player.getInventory().selectedSlot) || refuse();
+    public boolean allowsDrop(Player player) {
+        return !isActive() || !held(player, GameCompat.selectedSlot(player.getInventory())) || refuse();
     }
 
     /** A click in a container; taking the item with the cursor on purpose stays possible. */
-    public boolean allowsClick(PlayerEntity player, ScreenHandler handler, int slotId, int button, SlotActionType action) {
+    public boolean allowsClick(Player player, AbstractContainerMenu handler, int slotId, int button, ClickType action) {
         if (!isActive() || mask() == 0) {
             return true;
         }
@@ -95,16 +97,16 @@ public final class LockSlotModule extends ActionKeyModule {
         boolean stop = switch (action) {
             case THROW, QUICK_MOVE -> over;
             case SWAP -> over || held(player, button);
-            case PICKUP_ALL -> gathers(player, handler.getCursorStack());
+            case PICKUP_ALL -> gathers(player, handler.getCarried());
             default -> false;
         };
         return !stop || refuse();
     }
 
     /** A double click collects equal items from every slot, locked ones too. */
-    private boolean gathers(PlayerEntity player, ItemStack cursor) {
+    private boolean gathers(Player player, ItemStack cursor) {
         for (int i = 0; i < SLOTS && !cursor.isEmpty(); i++) {
-            if (held(player, i) && ItemStack.areItemsAndComponentsEqual(cursor, player.getInventory().getStack(i))) {
+            if (held(player, i) && ItemStack.isSameItemSameComponents(cursor, player.getInventory().getItem(i))) {
                 return true;
             }
         }
@@ -112,12 +114,12 @@ public final class LockSlotModule extends ActionKeyModule {
     }
 
     /** Small locks over the hotbar, called in its layer. */
-    public void hud(DrawContext context, MinecraftClient client) {
+    public void hud(GuiGraphics context, Minecraft client) {
         if (!isActive() || !marks.on() || mask() == 0 || client.player == null || client.player.isSpectator()) {
             return;
         }
-        int x = context.getScaledWindowWidth() / 2 - 88;
-        int y = context.getScaledWindowHeight() - 19;
+        int x = context.guiWidth() / 2 - 88;
+        int y = context.guiHeight() - 19;
         Gfx g = begin(context, client, 260f);
         for (int i = 0; i < SLOTS; i++) {
             if (has(mask(), i)) {
@@ -128,24 +130,24 @@ public final class LockSlotModule extends ActionKeyModule {
     }
 
     /** The same lock over a slot of an open container. */
-    public void slot(DrawContext context, MinecraftClient client, Slot slot) {
-        if (isActive() && marks.on() && client.player != null && slot.inventory == client.player.getInventory()
-                && has(mask(), slot.getIndex())) {
+    public void slot(GuiGraphics context, Minecraft client, Slot slot) {
+        if (isActive() && marks.on() && client.player != null && slot.container == client.player.getInventory()
+                && has(mask(), slot.getContainerSlot())) {
             Gfx g = begin(context, client, 330f);
             mark(g, slot.x, slot.y);
             end(g);
         }
     }
 
-    private static Gfx begin(DrawContext context, MinecraftClient client, float z) {
-        context.getMatrices().push();
-        context.getMatrices().translate(0f, 0f, z);
-        return Gfx.begin(context, (float) client.getWindow().getScaleFactor());
+    private static Gfx begin(GuiGraphics context, Minecraft client, float z) {
+        GuiPose.push(context);
+        GuiPose.raise(context, z);
+        return Gfx.begin(context, (float) client.getWindow().getGuiScale());
     }
 
     private static void end(Gfx g) {
         g.flush();
-        g.ctx().getMatrices().pop();
+        GuiPose.pop(g.ctx());
     }
 
     private static void mark(Gfx g, float x, float y) {

@@ -10,10 +10,10 @@ import dev.phasecore.module.setting.ChoiceSetting;
 import dev.phasecore.module.setting.ColorSetting;
 import dev.phasecore.module.setting.FloatSetting;
 import dev.phasecore.ui.core.Colors;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 
 /**
  * The game's own hitbox frames (F3+B) with colours by kind (players, hostile and peaceful creatures, items and shots,
@@ -46,8 +46,8 @@ public final class HitboxModule extends Module {
     }
 
     public boolean shows(Entity entity) {
-        boolean kind = who.is("all") || (who.is("players") ? entity instanceof PlayerEntity : entity instanceof LivingEntity);
-        return kind && (!onlyTarget.on() || CombatEvents.isTarget(MinecraftClient.getInstance(), entity));
+        boolean kind = who.is("all") || (who.is("players") ? entity instanceof Player : entity instanceof LivingEntity);
+        return kind && (!onlyTarget.on() || CombatEvents.isTarget(Minecraft.getInstance(), entity));
     }
 
     /** The players' colour, also the one the Pult shows on the model. */

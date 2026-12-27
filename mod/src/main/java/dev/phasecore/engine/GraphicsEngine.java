@@ -1,12 +1,11 @@
 package dev.phasecore.engine;
 
+import dev.phasecore.compat.GraphicsOptions;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.CloudRenderMode;
-import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.option.GraphicsMode;
-import net.minecraft.client.option.ParticlesMode;
-import net.minecraft.client.render.ChunkBuilderMode;
+import net.minecraft.client.CloudStatus;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
+import net.minecraft.client.PrioritizeChunkUpdates;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -15,7 +14,7 @@ import java.lang.reflect.Method;
 
 /**
  * Isolated runtime bridge to the optimization mods installed in the profile, with a 100% safe
- * fallback to vanilla {@link GameOptions} and local state when any optional mod is absent.
+ * fallback to vanilla {@link Options} and local state when any optional mod is absent.
  */
 public final class GraphicsEngine {
     private static final Logger LOGGER = LoggerFactory.getLogger("phase-core");
@@ -99,9 +98,9 @@ public final class GraphicsEngine {
         return Math.max(1, Runtime.getRuntime().availableProcessors());
     }
 
-    public static void reloadWorld(MinecraftClient mc) {
-        if (mc != null && mc.worldRenderer != null) {
-            mc.worldRenderer.reload();
+    public static void reloadWorld(Minecraft mc) {
+        if (mc != null && mc.levelRenderer != null) {
+            mc.levelRenderer.allChanged();
         }
     }
 
@@ -116,20 +115,20 @@ public final class GraphicsEngine {
         return Runtime.getRuntime().maxMemory() >= 1_000_000_000L ? 32 : 16;
     }
 
-    private static int cloudMode(CloudRenderMode mode) {
-        return mode == CloudRenderMode.OFF ? PresetSpec.CLOUDS_OFF : mode == CloudRenderMode.FAST ? PresetSpec.CLOUDS_FAST
+    private static int cloudMode(CloudStatus mode) {
+        return mode == CloudStatus.OFF ? PresetSpec.CLOUDS_OFF : mode == CloudStatus.FAST ? PresetSpec.CLOUDS_FAST
                 : PresetSpec.CLOUDS_FANCY;
     }
 
-    public static Preset activePreset(GameOptions o) {
+    public static Preset activePreset(Options o) {
         if (o == null) {
             return FALLBACK.lastPreset;
         }
         for (Preset p : Preset.values()) {
-            if (PresetSpec.of(p).matches(o.getViewDistance().getValue(), maxDistance(),
-                    o.getGraphicsMode().getValue() != GraphicsMode.FAST, o.getAo().getValue(),
-                    cloudMode(o.getCloudRenderMode().getValue()), o.getParticles().getValue().getId(),
-                    o.getEntityShadows().getValue(), o.getBiomeBlendRadius().getValue())) {
+            if (PresetSpec.of(p).matches(o.renderDistance().get(), maxDistance(),
+                    GraphicsOptions.fancy(o), o.ambientOcclusion().get(),
+                    cloudMode(o.cloudStatus().get()), GraphicsOptions.particles(o),
+                    o.entityShadows().get(), o.biomeBlendRadius().get())) {
                 return p;
             }
         }
@@ -140,65 +139,68 @@ public final class GraphicsEngine {
      * Applies a Quick Phase preset (see {@link PresetSpec}): world and render detail only, with the free
      * optimisations on. Personal control and screen settings are never touched.
      */
-    public static void applyPreset(MinecraftClient mc, GameOptions o, Preset preset) {
+    public static void applyPreset(Minecraft mc, Options o, Preset preset) {
         if (preset == null) {
             return;
         }
         FALLBACK.lastPreset = preset;
         PresetSpec.of(preset).apply(new GameTarget(o), maxDistance());
         if (o != null) {
-            o.write();
+            o.save();
         }
         reloadWorld(mc);
     }
 
     /** Preset writes for the running game: vanilla options plus the optional engines, one world reload at the end. */
-    private record GameTarget(GameOptions o) implements PresetSpec.Target {
+    private record GameTarget(Options o) implements PresetSpec.Target {
         @Override
         public void renderDistance(int chunks) {
             if (o != null) {
-                o.getViewDistance().setValue(chunks);
+                o.renderDistance().set(chunks);
             }
         }
 
         @Override
         public void simulationDistance(int chunks) {
             if (o != null) {
-                o.getSimulationDistance().setValue(chunks);
+                o.simulationDistance().set(chunks);
             }
         }
 
         @Override
         public void entityDistance(double scale) {
             if (o != null) {
-                o.getEntityDistanceScaling().setValue(scale);
+                o.entityDistanceScaling().set(scale);
             }
         }
 
         @Override
         public void graphics(boolean fancy) {
             if (o != null) {
-                o.getGraphicsMode().setValue(fancy ? GraphicsMode.FANCY : GraphicsMode.FAST);
+                GraphicsOptions.setFancy(o, fancy);
             }
         }
 
         @Override
         public void smoothLighting(boolean on) {
             if (o != null) {
-                o.getAo().setValue(on);
+                o.ambientOcclusion().set(on);
             }
         }
 
         @Override
         public void clouds(int mode) {
             if (o != null) {
-                o.getCloudRenderMode().setValue(mode == PresetSpec.CLOUDS_OFF ? CloudRenderMode.OFF
-                        : mode == PresetSpec.CLOUDS_FAST ? CloudRenderMode.FAST : CloudRenderMode.FANCY);
+                o.cloudStatus().set(mode == PresetSpec.CLOUDS_OFF ? CloudStatus.OFF
+                        : mode == PresetSpec.CLOUDS_FAST ? CloudStatus.FAST : CloudStatus.FANCY);
             }
         }
 
         @Override
         public void weatherQuality(QualityLevel level) {
+            if (o != null && GraphicsOptions.setFancyWeather(o, level != QualityLevel.FAST)) {
+                return;
+            }
             // without the chunk engine the level is kept locally: it must not override the graphics mode
             FALLBACK.weatherQuality = level;
             SodiumBridge sb = sodium();
@@ -219,7 +221,7 @@ public final class GraphicsEngine {
         @Override
         public void particles(int mode) {
             if (o != null) {
-                o.getParticles().setValue(ParticlesMode.byId(mode));
+                GraphicsOptions.setParticles(o, mode);
             }
         }
 
@@ -236,7 +238,7 @@ public final class GraphicsEngine {
         @Override
         public void entityShadows(boolean on) {
             if (o != null) {
-                o.getEntityShadows().setValue(on);
+                o.entityShadows().set(on);
             }
         }
 
@@ -248,7 +250,7 @@ public final class GraphicsEngine {
         @Override
         public void biomeBlend(int radius) {
             if (o != null) {
-                o.getBiomeBlendRadius().setValue(radius);
+                o.biomeBlendRadius().set(radius);
             }
         }
 
@@ -256,7 +258,7 @@ public final class GraphicsEngine {
         public void mipmaps(int levels) {
             // the atlas is rebuilt when the settings close, like the vanilla video screen
             if (o != null) {
-                o.getMipmapLevels().setValue(levels);
+                o.mipmapLevels().set(levels);
             }
         }
 
@@ -308,7 +310,16 @@ public final class GraphicsEngine {
 
     // ---- quality --------------------------------------------------------------------------------
 
-    public static QualityLevel getWeatherQuality(GameOptions o) {
+    /** Whether weather and vignette are options of the game itself, and the leaves are its graphics mode. */
+    public static boolean gameHasDetails(Options o) {
+        return GraphicsOptions.fancyWeather(o) != null;
+    }
+
+    public static QualityLevel getWeatherQuality(Options o) {
+        Boolean fancy = o == null ? null : GraphicsOptions.fancyWeather(o);
+        if (fancy != null) {
+            return fancy ? QualityLevel.FANCY : QualityLevel.FAST;
+        }
         SodiumBridge sb = sodium();
         if (sb != null) {
             return sb.getWeatherQuality();
@@ -316,8 +327,8 @@ public final class GraphicsEngine {
         return FALLBACK.weatherQuality;
     }
 
-    public static void setWeatherQuality(MinecraftClient mc, GameOptions o, QualityLevel level) {
-        if (level == null) {
+    public static void setWeatherQuality(Minecraft mc, Options o, QualityLevel level) {
+        if (level == null || o != null && GraphicsOptions.setFancyWeather(o, level != QualityLevel.FAST)) {
             return;
         }
         FALLBACK.weatherQuality = level;
@@ -325,11 +336,11 @@ public final class GraphicsEngine {
         if (sb != null) {
             sb.setWeatherQuality(level);
         } else if (o != null && level != QualityLevel.DEFAULT) {
-            o.getGraphicsMode().setValue(level == QualityLevel.FAST ? GraphicsMode.FAST : GraphicsMode.FANCY);
+            GraphicsOptions.setFancy(o, level != QualityLevel.FAST);
         }
     }
 
-    public static QualityLevel getLeavesQuality(GameOptions o) {
+    public static QualityLevel getLeavesQuality(Options o) {
         SodiumBridge sb = sodium();
         if (sb != null) {
             return sb.getLeavesQuality();
@@ -337,7 +348,7 @@ public final class GraphicsEngine {
         return FALLBACK.leavesQuality;
     }
 
-    public static void setLeavesQuality(MinecraftClient mc, GameOptions o, QualityLevel level) {
+    public static void setLeavesQuality(Minecraft mc, Options o, QualityLevel level) {
         if (level == null) {
             return;
         }
@@ -346,12 +357,16 @@ public final class GraphicsEngine {
         if (sb != null) {
             sb.setLeavesQuality(level);
         } else if (o != null && level != QualityLevel.DEFAULT) {
-            o.getGraphicsMode().setValue(level == QualityLevel.FAST ? GraphicsMode.FAST : GraphicsMode.FANCY);
+            GraphicsOptions.setFancy(o, level != QualityLevel.FAST);
         }
         reloadWorld(mc);
     }
 
-    public static boolean isVignette(GameOptions o) {
+    public static boolean isVignette(Options o) {
+        Boolean own = o == null ? null : GraphicsOptions.vignette(o);
+        if (own != null) {
+            return own;
+        }
         SodiumBridge sb = sodium();
         if (sb != null) {
             return sb.isVignette();
@@ -359,7 +374,10 @@ public final class GraphicsEngine {
         return FALLBACK.vignette;
     }
 
-    public static void setVignette(GameOptions o, boolean enabled) {
+    public static void setVignette(Options o, boolean enabled) {
+        if (o != null && GraphicsOptions.setVignette(o, enabled)) {
+            return;
+        }
         FALLBACK.vignette = enabled;
         SodiumBridge sb = sodium();
         if (sb != null) {
@@ -374,7 +392,7 @@ public final class GraphicsEngine {
         return sb != null ? sb.getChunkThreads() : FALLBACK.chunkThreads;
     }
 
-    public static void setChunkThreads(MinecraftClient mc, int threads) {
+    public static void setChunkThreads(Minecraft mc, int threads) {
         int clamped = Math.max(0, Math.min(maxChunkThreads(), threads));
         FALLBACK.chunkThreads = clamped;
         SodiumBridge sb = sodium();
@@ -384,13 +402,13 @@ public final class GraphicsEngine {
         }
     }
 
-    public static DeferOption getDeferMode(GameOptions o) {
+    public static DeferOption getDeferMode(Options o) {
         SodiumBridge sb = sodium();
         if (sb != null) {
             return sb.getDeferMode();
         }
         if (o != null) {
-            return switch (o.getChunkBuilderMode().getValue().getId()) {
+            return switch (o.prioritizeChunkUpdates().get().ordinal()) {
                 case 1 -> DeferOption.ONE_FRAME;
                 case 2 -> DeferOption.ZERO_FRAMES;
                 default -> DeferOption.ALWAYS;
@@ -399,13 +417,13 @@ public final class GraphicsEngine {
         return FALLBACK.deferMode;
     }
 
-    public static void setDeferMode(MinecraftClient mc, GameOptions o, DeferOption option) {
+    public static void setDeferMode(Minecraft mc, Options o, DeferOption option) {
         if (option == null) {
             return;
         }
         FALLBACK.deferMode = option;
         if (o != null) {
-            o.getChunkBuilderMode().setValue(ChunkBuilderMode.get(option.ordinal()));
+            o.prioritizeChunkUpdates().set(PrioritizeChunkUpdates.values()[option.ordinal()]);
         }
         SodiumBridge sb = sodium();
         if (sb != null) {
@@ -419,7 +437,7 @@ public final class GraphicsEngine {
         return sb != null ? sb.isBlockFaceCulling() : FALLBACK.blockFaceCulling;
     }
 
-    public static void setBlockFaceCulling(MinecraftClient mc, boolean enabled) {
+    public static void setBlockFaceCulling(Minecraft mc, boolean enabled) {
         FALLBACK.blockFaceCulling = enabled;
         SodiumBridge sb = sodium();
         if (sb != null) {
@@ -433,7 +451,7 @@ public final class GraphicsEngine {
         return sb != null ? sb.isFogOcclusion() : FALLBACK.fogOcclusion;
     }
 
-    public static void setFogOcclusion(MinecraftClient mc, boolean enabled) {
+    public static void setFogOcclusion(Minecraft mc, boolean enabled) {
         FALLBACK.fogOcclusion = enabled;
         SodiumBridge sb = sodium();
         if (sb != null) {
@@ -454,7 +472,7 @@ public final class GraphicsEngine {
         return FALLBACK.entityCulling;
     }
 
-    public static void setEntityCulling(MinecraftClient mc, boolean enabled) {
+    public static void setEntityCulling(Minecraft mc, boolean enabled) {
         FALLBACK.entityCulling = enabled;
         SodiumBridge sb = sodium();
         if (sb != null) {
@@ -520,7 +538,7 @@ public final class GraphicsEngine {
         return eb != null ? eb.isAllAnimations() : FALLBACK.allAnimations;
     }
 
-    public static void setAllAnimations(MinecraftClient mc, boolean enabled) {
+    public static void setAllAnimations(Minecraft mc, boolean enabled) {
         FALLBACK.allAnimations = enabled;
         ExtraBridge eb = extra();
         if (eb != null) {
@@ -568,21 +586,21 @@ public final class GraphicsEngine {
         }
     }
 
-    public static boolean isRainSplash(GameOptions o) {
+    public static boolean isRainSplash(Options o) {
         ExtraBridge eb = extra();
         if (eb != null) {
             return eb.isRainSplash();
         }
-        return o != null ? o.getParticles().getValue() != ParticlesMode.MINIMAL : FALLBACK.rainSplash;
+        return o != null ? GraphicsOptions.particles(o) != 2 : FALLBACK.rainSplash;
     }
 
-    public static void setRainSplash(GameOptions o, boolean enabled) {
+    public static void setRainSplash(Options o, boolean enabled) {
         FALLBACK.rainSplash = enabled;
         ExtraBridge eb = extra();
         if (eb != null) {
             eb.setRainSplash(enabled);
-        } else if (o != null && !enabled && o.getParticles().getValue() == ParticlesMode.ALL) {
-            o.getParticles().setValue(ParticlesMode.DECREASED);
+        } else if (o != null && !enabled && GraphicsOptions.particles(o) == 0) {
+            GraphicsOptions.setParticles(o, 1);
         }
     }
 
@@ -638,22 +656,22 @@ public final class GraphicsEngine {
         }
     }
 
-    public static boolean isBiomeColors(GameOptions o) {
+    public static boolean isBiomeColors(Options o) {
         ExtraBridge eb = extra();
         if (eb != null) {
             return eb.isBiomeColors();
         }
-        return o != null ? o.getBiomeBlendRadius().getValue() > 0 : FALLBACK.biomeColors;
+        return o != null ? o.biomeBlendRadius().get() > 0 : FALLBACK.biomeColors;
     }
 
-    public static void setBiomeColors(MinecraftClient mc, GameOptions o, boolean enabled) {
+    public static void setBiomeColors(Minecraft mc, Options o, boolean enabled) {
         FALLBACK.biomeColors = enabled;
         ExtraBridge eb = extra();
         if (eb != null) {
             eb.setBiomeColors(enabled);
             reloadWorld(mc);
         } else if (o != null) {
-            o.getBiomeBlendRadius().setValue(enabled ? Math.max(2, o.getBiomeBlendRadius().getValue()) : 0);
+            o.biomeBlendRadius().set(enabled ? Math.max(2, o.biomeBlendRadius().get()) : 0);
             reloadWorld(mc);
         }
     }
@@ -798,8 +816,9 @@ public final class GraphicsEngine {
                 Class<?> optsCls = Class.forName("net.caffeinemc.mods.sodium.client.gui.SodiumOptions");
                 Class<?> qCls = Class.forName("net.caffeinemc.mods.sodium.client.gui.SodiumOptions$QualitySettings");
                 Class<?> pCls = Class.forName("net.caffeinemc.mods.sodium.client.gui.SodiumOptions$PerformanceSettings");
-                Class<?> wEnum = Class.forName("net.caffeinemc.mods.sodium.client.gui.SodiumOptions$WeatherQuality");
-                Class<?> lEnum = Class.forName("net.caffeinemc.mods.sodium.client.gui.SodiumOptions$LeavesQuality");
+                // from Minecraft 1.21.11 on these three belong to the game (see GraphicsOptions)
+                Field weather = optional(qCls, "weatherQuality");
+                Field leaves = optional(qCls, "leavesQuality");
                 Class<?> dEnum = Class.forName("net.caffeinemc.mods.sodium.client.render.chunk.DeferMode");
                 return new SodiumBridge(
                         modCls.getMethod("options"),
@@ -807,9 +826,9 @@ public final class GraphicsEngine {
                         optsCls.getMethod("isReadOnly"),
                         optsCls.getField("quality"),
                         optsCls.getField("performance"),
-                        qCls.getField("weatherQuality"),
-                        qCls.getField("leavesQuality"),
-                        qCls.getField("enableVignette"),
+                        weather,
+                        leaves,
+                        optional(qCls, "enableVignette"),
                         pCls.getField("chunkBuilderThreads"),
                         pCls.getField("chunkBuildDeferMode"),
                         pCls.getField("animateOnlyVisibleTextures"),
@@ -817,10 +836,18 @@ public final class GraphicsEngine {
                         pCls.getField("useFogOcclusion"),
                         pCls.getField("useBlockFaceCulling"),
                         pCls.getField("useNoErrorGLContext"),
-                        wEnum, lEnum, dEnum
+                        weather == null ? null : weather.getType(), leaves == null ? null : leaves.getType(), dEnum
                 );
             } catch (Throwable e) {
                 LOGGER.warn("Phase Core: graphics adapter fallback: {}", e.toString());
+                return null;
+            }
+        }
+
+        private static Field optional(Class<?> owner, String name) {
+            try {
+                return owner.getField(name);
+            } catch (NoSuchFieldException e) {
                 return null;
             }
         }

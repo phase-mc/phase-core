@@ -1,9 +1,11 @@
 <script lang="ts">
   import { FolderOpen, Gauge, Image, MemoryStick, Package, Plus, ScrollText, SlidersHorizontal, Sparkles } from "@lucide/svelte";
+  import CulpritCard from "../../components/CulpritCard.svelte";
   import { api, type Profile, type ProfileOverview } from "../../lib/api";
   import { formatBytes, formatDuration, formatGb, formatNumber } from "../../lib/format";
   import { t, tk } from "../../lib/i18n/index.svelte";
   import { app, errorText } from "../../lib/stores/app.svelte";
+  import { notInPreset } from "./core";
 
   let { profile }: { profile: Profile } = $props();
 
@@ -45,6 +47,8 @@
   {#if error}
     <div class="card card-pad err">{error}</div>
   {/if}
+
+  <CulpritCard {profile} />
 
   <div class="stats">
     {#if data}
@@ -108,13 +112,13 @@
                 class="dot"
                 class:dot-ok={c.state === "installed"}
                 class:dot-warn={c.state === "unavailable"}
-                class:dot-acc={c.state === "missing"}
+                class:dot-acc={c.state === "missing" && !notInPreset(c, profile.fpsPreset)}
               ></span>
               <span class="cname truncate-1">{c.name}</span>
               <span class="cstate truncate-1">
                 {#if c.state === "installed" && c.version}
                   <span class="mono">{c.version}</span>
-                {:else if c.state === "disabled" && c.presetOnly === "shaders"}
+                {:else if notInPreset(c, profile.fpsPreset)}
                   {t("profiles.core.onlyShaders")}
                 {:else}
                   {tk(coreState(c.state))}

@@ -1,16 +1,15 @@
 package dev.phasecore.visual;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.phasecore.combat.ParticlePool;
 import dev.phasecore.combat.ShadowPass;
+import dev.phasecore.compat.GameCompat;
+import dev.phasecore.compat.WorldDraw;
 import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.core.Motion;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 /**
@@ -61,20 +60,19 @@ public final class MoonParticles {
     }
 
     public static void register() {
-        WorldRenderEvents.AFTER_ENTITIES.register(MoonParticles::world);
+        WorldDraw.afterEntities(MoonParticles::world);
     }
 
-    private static void world(WorldRenderContext context) {
+    private static void world(WorldDraw.Frame context) {
         double now = Motion.millis();
-        if (POOL.live(now) == 0 || ShadowPass.active() || !(context.consumers() instanceof VertexConsumerProvider.Immediate consumers)
-                || context.matrixStack() == null) {
+        if (POOL.live(now) == 0 || ShadowPass.active()) {
             return;
         }
-        Vec3d camera = context.camera().getPos();
-        RIGHT.set(1f, 0f, 0f).rotate(context.camera().getRotation());
-        UP.set(0f, 1f, 0f).rotate(context.camera().getRotation());
-        MatrixStack.Entry e = context.matrixStack().peek();
-        VertexConsumer v = consumers.getBuffer(WorldLayers.QUADS);
+        Vec3 camera = GameCompat.position(context.camera());
+        RIGHT.set(1f, 0f, 0f).rotate(context.camera().rotation());
+        UP.set(0f, 1f, 0f).rotate(context.camera().rotation());
+        PoseStack.Pose e = context.matrices().last();
+        VertexConsumer v = context.consumers().getBuffer(WorldLayers.QUADS);
         for (int i = 0; i < POOL.capacity(); i++) {
             if (!POOL.alive(i, now)) {
                 continue;
@@ -91,32 +89,32 @@ public final class MoonParticles {
             switch (POOL.kind(i)) {
                 case SPARK -> spark(v, e, i, now, size, color);
                 case BUBBLE -> bubble(v, e, size, p, color);
-                case STAR -> star(v, e, size * (0.8f + 0.25f * MathHelper.sin(age * 14f + seed * 6f)), seed, color);
-                default -> shard(v, e, size, seed * MathHelper.TAU + age * (2f + 3f * seed), color);
+                case STAR -> star(v, e, size * (0.8f + 0.25f * Mth.sin(age * 14f + seed * 6f)), seed, color);
+                default -> shard(v, e, size, seed * Mth.TWO_PI + age * (2f + 3f * seed), color);
             }
         }
-        consumers.draw(WorldLayers.QUADS);
+        context.consumers().endBatch(WorldLayers.QUADS);
     }
 
     /** Sets the 2D frame of a shape: {@code a} is its local x axis, {@code b} its local y axis. */
     private static void frame(float angle) {
-        float c = MathHelper.cos(angle);
-        float s = MathHelper.sin(angle);
+        float c = Mth.cos(angle);
+        float s = Mth.sin(angle);
         ax = c;
         ay = s;
         bx = -s;
         by = c;
     }
 
-    private static void put(VertexConsumer v, MatrixStack.Entry e, float u, float w, int color) {
+    private static void put(VertexConsumer v, PoseStack.Pose e, float u, float w, int color) {
         float px = u * ax + w * bx;
         float py = u * ay + w * by;
-        v.vertex(e, (float) (cx + RIGHT.x * px + UP.x * py), (float) (cy + RIGHT.y * px + UP.y * py),
-                (float) (cz + RIGHT.z * px + UP.z * py)).color(color);
+        v.addVertex(e, (float) (cx + RIGHT.x * px + UP.x * py), (float) (cy + RIGHT.y * px + UP.y * py),
+                (float) (cz + RIGHT.z * px + UP.z * py)).setColor(color);
     }
 
     /** A small crescent: the lit half of a moon between its edge and a bent terminator. */
-    private static void shard(VertexConsumer v, MatrixStack.Entry e, float r, float angle, int color) {
+    private static void shard(VertexConsumer v, PoseStack.Pose e, float r, float angle, int color) {
         frame(angle);
         float k = 0.38f;
         for (int i = 0; i < ARC; i++) {
@@ -128,13 +126,13 @@ public final class MoonParticles {
     }
 
     /** A thin streak along the path on screen. */
-    private static void spark(VertexConsumer v, MatrixStack.Entry e, int i, double now, float size, int color) {
+    private static void spark(VertexConsumer v, PoseStack.Pose e, int i, double now, float size, int color) {
         float sx = POOL.speedX(i, now);
         float sy = POOL.speedY(i, now);
         float sz = POOL.speedZ(i, now);
         float u = sx * RIGHT.x + sy * RIGHT.y + sz * RIGHT.z;
         float w = sx * UP.x + sy * UP.y + sz * UP.z;
-        float len = MathHelper.sqrt(u * u + w * w);
+        float len = Mth.sqrt(u * u + w * w);
         if (len < 1e-4f) {
             u = 1f;
             w = 0f;
@@ -153,7 +151,7 @@ public final class MoonParticles {
     }
 
     /** A soft ring that rises; in the last fifth of its life it widens, thins and is gone. */
-    private static void bubble(VertexConsumer v, MatrixStack.Entry e, float size, float p, int color) {
+    private static void bubble(VertexConsumer v, PoseStack.Pose e, float size, float p, int color) {
         frame(0f);
         float pop = p < 0.8f ? 0f : (p - 0.8f) / 0.2f;
         float r = size * (0.7f + 0.4f * p) * (1f + 0.9f * pop);
@@ -167,7 +165,7 @@ public final class MoonParticles {
     }
 
     /** Four thin rays: two long diamonds crossed. */
-    private static void star(VertexConsumer v, MatrixStack.Entry e, float r, float seed, int color) {
+    private static void star(VertexConsumer v, PoseStack.Pose e, float r, float seed, int color) {
         frame(seed * 0.8f);
         float t = r * 0.18f;
         put(v, e, 0f, r, color);

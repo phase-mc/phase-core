@@ -30,7 +30,7 @@
   const emptyKey = $derived(kind === "mod" ? "profiles.list.emptyMods" : kind === "resourcepack" ? "profiles.list.emptyResourcepacks" : "profiles.list.emptyShaders");
   const locked = $derived(app.busy && app.game.profileId === profile.id);
 
-  // Обновления — только для модов: так их сверяет бэкенд (Fabric 1.21.1 по sha1).
+  // Обновления — только для модов: так их сверяет бэкенд (по sha1 и версии профиля).
   const withUpdates = $derived(kind === "mod" && !compact);
   const updates = $derived<UpdateItem[] | undefined>(kind === "mod" ? app.updates[profile.id] : undefined);
   const updateOf = $derived(new Map((updates ?? []).map((u) => [u.file, u])));
