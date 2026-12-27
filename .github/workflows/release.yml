@@ -2,6 +2,7 @@ name: Release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch: # builds and checks the installer without a release
 permissions:
   contents: read
 jobs:
@@ -12,6 +13,12 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
+      - name: The tag names the version of the code
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $version = (Get-Content launcher/package.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "The tag is $env:GITHUB_REF_NAME, the code is $version" }
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: '25' } # Gradle with Loom 1.19 needs 25+, the mod targets Java 21
       - uses: actions/setup-node@v5
@@ -42,7 +49,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          $version = (Get-Content launcher/package.json -Raw | ConvertFrom-Json).version
           # the last published release; the draft of this one does not exist yet
           $previous = gh release view --json assets --jq '[.assets[].url | select(endswith("-setup.exe"))][0]'
           if ($LASTEXITCODE -or -not $previous -or $previous -eq 'null') { throw 'No installer in the last published release: the update over it cannot be checked' }
@@ -53,10 +60,11 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }} # empty: latest.json stays without a signature
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          $version = (Get-Content launcher/package.json -Raw | ConvertFrom-Json).version
           node launcher/scripts/update-manifest.mjs $version "out/Phase.Core_${version}_x64-setup.exe" out/latest.json
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Draft release
+        if: github.ref_type == 'tag'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
