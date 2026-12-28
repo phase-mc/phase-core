@@ -29,6 +29,12 @@ function Install([string]$file) {
   if (-not (Test-Path $exe)) { throw "$exe is missing after the installation" }
 }
 
+# The page is looked at through the debug port. The GitHub machine runs everything as an administrator, and there
+# WebView2 left the environment variable out (seen in its command line): the same argument goes in as a machine policy.
+$policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+New-Item $policy -Force | Out-Null
+New-ItemProperty $policy -Name 'phase-core-launcher.exe' -Value "--remote-debugging-port=$port" -PropertyType String -Force | Out-Null
+
 # What the machine shows when the window does not come: processes, the debug port and a picture of the screen.
 function Show-State {
   Write-Host '--- state'
@@ -47,7 +53,6 @@ function Show-State {
 
 # Starts the launcher, waits for its page inside the window, closes it.
 function Open-Launcher {
-  $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$port"
   $p = Start-Process $exe -PassThru
   try {
     $page = $null
