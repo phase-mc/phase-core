@@ -12,6 +12,9 @@ import type {
   ConfigInfo,
   ContentKind,
   ContinueItem,
+  DropError,
+  DropItem,
+  DropResult,
   CoreModStatus,
   CrashInfo,
   CulpritSearch,
@@ -62,6 +65,23 @@ const fail = (code: ApiError["code"], message = ""): never => {
   throw { code, message } satisfies ApiError;
 };
 const NICK = /^[A-Za-z0-9_]{3,16}$/;
+
+/** Брошенный файл в предпросмотре — по имени; `forge` в имени jar даёт пример с ошибкой. */
+function dropItem(path: string): DropItem {
+  const name = path.split(/[\\/]/).pop() ?? path;
+  const lower = name.toLowerCase();
+  const ext = lower.includes(".") ? lower.slice(lower.lastIndexOf(".") + 1) : "";
+  const item: DropItem = { path, name, kind: "unknown", title: null, version: null, mcOk: null, error: null };
+  const title = name.replace(/\.[^.]+$/, "");
+  if (ext === "jar" && lower.includes("forge")) item.error = "forge";
+  else if (ext === "jar") Object.assign(item, { kind: "mod", title, version: "1.0.0", mcOk: true });
+  else if (ext === "zip") item.kind = lower.includes("shader") ? "shader" : lower.includes("world") ? "world" : "resourcepack";
+  else if (ext === "mrpack") Object.assign(item, { kind: "modpack", title });
+  else if (ext === "png") item.kind = "skin";
+  else item.error = "unsupported";
+  if (item.kind === "world") item.title = title;
+  return item;
+}
 
 function uuidFor(nick: string) {
   let h = 0;
@@ -320,26 +340,27 @@ function contentOf(pid: string) {
         version: c.version,
         enabled: true,
         managed: true,
+        pinned: false,
         projectId: c.slug,
         iconUrl: null,
         sizeBytes: 180_000 + c.slug.length * 41_000,
       }));
     if (pid === "default") {
       mods.push(
-        { fileName: "phase-core-0.6.0.jar", name: "Phase Core", version: "0.6.0", enabled: true, managed: true, projectId: null, iconUrl: null, sizeBytes: 412_000 },
-        { fileName: "appleskin-fabric-mc1.21-3.0.6.jar", name: "AppleSkin", version: "3.0.6", enabled: true, managed: false, projectId: "EsAfCjCV", iconUrl: null, sizeBytes: 96_000 },
-        { fileName: "xaeros-minimap-25.2.jar.disabled", name: "Xaero's Minimap", version: "25.2", enabled: false, managed: false, projectId: "1bokaNcj", iconUrl: null, sizeBytes: 2_640_000 },
+        { fileName: "phase-core-0.6.1.jar", name: "Phase Core", version: "0.6.1", enabled: true, managed: true, projectId: null, iconUrl: null, sizeBytes: 412_000, pinned: false },
+        { fileName: "appleskin-fabric-mc1.21-3.0.6.jar", name: "AppleSkin", version: "3.0.6", enabled: true, managed: false, projectId: "EsAfCjCV", iconUrl: null, sizeBytes: 96_000, pinned: false },
+        { fileName: "xaeros-minimap-25.2.jar.disabled", name: "Xaero's Minimap", version: "25.2", enabled: false, managed: false, projectId: "1bokaNcj", iconUrl: null, sizeBytes: 2_640_000, pinned: false },
       );
     }
     content[pid] = {
       mod: mods,
       resourcepack:
         pid === "default"
-          ? [{ fileName: "Stay True 1.21.zip", name: "Stay True 1.21", version: null, enabled: true, managed: false, projectId: null, iconUrl: null, sizeBytes: 4_300_000 }]
+          ? [{ fileName: "Stay True 1.21.zip", name: "Stay True 1.21", version: null, enabled: true, managed: false, projectId: null, iconUrl: null, sizeBytes: 4_300_000, pinned: false }]
           : [],
       shader:
         pid === "shaders-2"
-          ? [{ fileName: "ComplementaryReimagined_r5.4.zip", name: "Complementary Reimagined", version: "r5.4", enabled: true, managed: false, projectId: "HVnmMxH1", iconUrl: null, sizeBytes: 1_200_000 }]
+          ? [{ fileName: "ComplementaryReimagined_r5.4.zip", name: "Complementary Reimagined", version: "r5.4", enabled: true, managed: false, projectId: "HVnmMxH1", iconUrl: null, sizeBytes: 1_200_000, pinned: false }]
           : [],
     };
   }
@@ -513,7 +534,7 @@ async function runGame(profileId: string) {
   emit("game://state", game);
   const lines = [
     "[main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.14",
-    "[main/INFO]: Loading 15 mods: phase-core 0.6.0, sodium 0.6.13, lithium 0.15.1, …",
+    "[main/INFO]: Loading 15 mods: phase-core 0.6.1, sodium 0.6.13, lithium 0.15.1, …",
     "[Render thread/INFO]: Setting user: Phase_Player",
     "[Render thread/INFO]: Backend library: LWJGL version 3.3.3",
     "[Render thread/WARN]: Missing sound for event: minecraft:item.goat_horn.play",
@@ -606,7 +627,7 @@ const handlers: Record<string, (a: never) => unknown> = {
     await new Promise((r) => setTimeout(r, 700));
     if (params.has("offline")) fail("network");
     const item = (name: string, result: VersionChangeItem["result"]): VersionChangeItem => ({ file: `${name}.jar`, name, iconUrl: null, result, newVersion: result === "update" ? `1.0+${mcVersion}` : null });
-    return { mods: [item("Litematica", "update"), item("MiniHUD", "update"), item("Mod Menu", "update"), item("AppleSkin", "keep"), item("Replay Mod", "disable"), item("Xaero's Minimap", "disable")] };
+    return { mods: [item("Litematica", "update"), item("MiniHUD", "update"), item("Mod Menu", "update"), item("AppleSkin", "keep"), item("Replay Mod", "disable"), item("Xaero's Minimap", "disable")], unpinned: [] };
   },
   profile_set_version: async ({ id, mcVersion }: { id: string; mcVersion: string }) => {
     for (let i = 0; i <= 3; i++) {
@@ -614,11 +635,11 @@ const handlers: Record<string, (a: never) => unknown> = {
       await new Promise((r) => setTimeout(r, 350));
     }
     profiles.profiles = profiles.profiles.map((p) => (p.id === id ? { ...p, mcVersion, loaderVersion: null } : p));
-    return { profiles, updated: 3, disabled: ["Replay Mod", "Xaero's Minimap"] };
+    return { profiles, updated: 3, disabled: ["Replay Mod", "Xaero's Minimap"], unpinned: [] };
   },
   profile_export_mrpack: async () => {
     await new Promise((r) => setTimeout(r, 900));
-    return { linked: 23, inside: ["phase-core-0.6.0-mc1.21.1.jar", "my-own-mod.jar"], skipped: [] };
+    return { linked: 23, inside: ["phase-core-0.6.1.jar", "my-own-mod.jar"], skipped: [] };
   },
   launcher_update_check: () => (params.has("update") ? { version: "0.7.0", canInstall: params.get("update") !== "page" } : null),
   launcher_update_install: async () => {
@@ -636,7 +657,7 @@ const handlers: Record<string, (a: never) => unknown> = {
       skins,
       capes,
       system: {
-        appVersion: "0.6.0",
+        appVersion: "0.6.1",
         os: "windows",
         arch: "x86_64",
         totalMemoryMb: 16_384,
@@ -707,7 +728,7 @@ const handlers: Record<string, (a: never) => unknown> = {
     return {
       lines: [
         "[12:04:11] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.14",
-        "[12:04:12] [main/INFO]: Loading 15 mods: phase-core 0.6.0, sodium 0.6.13, lithium 0.15.1, …",
+        "[12:04:12] [main/INFO]: Loading 15 mods: phase-core 0.6.1, sodium 0.6.13, lithium 0.15.1, …",
         "[12:04:15] [Render thread/INFO]: Setting user: Phase_Player",
         "[12:04:16] [Render thread/WARN]: Missing sound for event: minecraft:item.goat_horn.play",
         "[12:04:18] [Render thread/INFO]: [Phase Core] skin.json: скин Phase, плащ Полумесяц",
@@ -786,6 +807,46 @@ const handlers: Record<string, (a: never) => unknown> = {
     const s = soundsOf(profileId);
     s[kind] = s[kind].filter((f) => f.name !== name);
     return s;
+  },
+  bring_sources: async ({ folder }: { folder: string | null }) => {
+    await new Promise((r) => setTimeout(r, 500));
+    const world = (name: string, version: string, hours: number, sizeBytes: number, newer = false) => ({ folder: name, name, version, lastPlayed: now - hours * H, sizeBytes, icon: null, newer });
+    if (folder) return [{ id: `folder:${folder}`, kind: "folder", name: folder, origin: null, worlds: [world("Замок у реки", "1.20.4", 300, 84_000_000)], servers: 0 }];
+    if (params.has("nosources")) return [];
+    return [
+      { id: "official", kind: "official", name: "", origin: null, worlds: [world("Выживание с друзьями", "1.21.1", 5, 412_000_000), world("Новый мир", "26.4.1", 30, 61_000_000, true), world("Креатив", "1.20.1", 900, 128_000_000)], servers: 6 },
+      { id: "a0:Launcher/Vanilla", kind: "launcher", name: "Vanilla", origin: "Launcher", worlds: [], servers: 2 },
+    ];
+  },
+  bring_copy: async ({ profileId, worlds, servers }: { profileId: string; worlds: string[]; servers: boolean }) => {
+    for (let i = 0; i <= 10; i++) {
+      emit("install://progress", { profileId, stage: "bring", current: i, total: 10, detail: worlds[0] ?? null });
+      await new Promise((r) => setTimeout(r, 180));
+    }
+    const ok = worlds.filter((w) => w !== "Креатив");
+    WORLDS[profileId] = [...ok.map<WorldInfo>((w) => ({ folder: w, name: w, lastPlayed: now - 5 * H, gameMode: 0, hardcore: false, day: 40, version: "1.21.1", icon: null })), ...(WORLDS[profileId] ?? [])];
+    return { worlds: worlds.map((w) => ({ folder: w, target: ok.includes(w) ? w : null, error: ok.includes(w) ? null : "locked" })), serversAdded: servers ? 4 : 0 };
+  },
+  drop_inspect: ({ paths }: { profileId: string; paths: string[] }) => paths.map(dropItem),
+  drop_install: ({ profileId, paths }: { profileId: string; paths: string[] }): DropResult => ({
+    items: paths.map((path) => {
+      const { kind, name, title, version, error } = dropItem(path);
+      const no = (e: DropError) => ({ path, kind, target: null, error: e });
+      if (error) return no(error);
+      if (kind === "modpack" || kind === "skin" || kind === "unknown") return no("unsupported");
+      if (kind !== "world") {
+        const list = contentOf(profileId)[kind];
+        if (list.some((i) => i.fileName === name)) return no("same");
+        list.push({ fileName: name, name: title ?? name, version, enabled: true, managed: false, projectId: null, iconUrl: null, sizeBytes: 250_000, pinned: false });
+      }
+      return { path, kind, target: name, error: null };
+    }),
+  }),
+  content_set_pinned: ({ profileId, fileName, pinned }: { profileId: string; fileName: string; pinned: boolean }) => {
+    const list = contentOf(profileId).mod;
+    const item = list.find((m) => m.fileName === fileName);
+    if (item) item.pinned = pinned;
+    return clone(list);
   },
   profile_worlds: ({ profileId }: { profileId: string }) => WORLDS[profileId] ?? [],
   world_backups: ({ profileId }: { profileId: string }) => BACKUPS[profileId] ?? [],
@@ -930,7 +991,7 @@ export async function mockInvoke<T>(cmd: string, args: Record<string, unknown> =
       emit("content://progress", { profileId, projectId, stage: i < 5 ? "download" : "done", current: i, total: 5, message: null });
     }
     const list = contentOf(profileId)[kind];
-    list.push({ fileName: `${projectId}.jar`, name: projectId, version: "latest", enabled: true, managed: false, projectId, iconUrl: null, sizeBytes: 250_000 });
+    list.push({ fileName: `${projectId}.jar`, name: projectId, version: "latest", enabled: true, managed: false, projectId, iconUrl: null, sizeBytes: 250_000, pinned: false });
     return clone(list) as T;
   }
   const h = handlers[cmd];

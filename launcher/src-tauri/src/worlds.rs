@@ -64,7 +64,7 @@ pub fn png_data_url(png: &[u8]) -> String {
     format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png))
 }
 
-fn read_small_png(path: &Path) -> Option<String> {
+pub(crate) fn read_small_png(path: &Path) -> Option<String> {
     let meta = std::fs::symlink_metadata(path).ok()?;
     if !meta.is_file() || meta.len() > MAX_ICON_BYTES {
         return None;

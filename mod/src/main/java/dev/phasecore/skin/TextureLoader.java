@@ -3,7 +3,6 @@ package dev.phasecore.skin;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.phasecore.PhaseCoreClient;
 import dev.phasecore.compat.GameCompat;
-import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,7 +35,7 @@ public final class TextureLoader {
                 return Optional.empty();
             }
             ResourceLocation id = ResourceLocation.fromNamespaceAndPath(PhaseCoreClient.MOD_ID, prefix + "_" + COUNTER.incrementAndGet());
-            Minecraft.getInstance().getTextureManager().register(id, GameCompat.texture("Phase Core " + prefix, image, false));
+            GameCompat.register(id, GameCompat.texture("Phase Core " + prefix, image, false));
             return Optional.of(id);
         } catch (IOException | RuntimeException e) {
             LOGGER.warn("Phase Core: texture {} was not loaded: {}", file.getFileName(), e.getMessage());
@@ -50,7 +49,7 @@ public final class TextureLoader {
 
     public static void release(ResourceLocation id) {
         if (id != null) {
-            Minecraft.getInstance().getTextureManager().release(id);
+            GameCompat.release(id);
         }
     }
 }

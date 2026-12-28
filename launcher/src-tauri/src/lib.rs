@@ -1,5 +1,6 @@
 mod accounts;
 mod backups;
+mod bring;
 mod capes;
 mod commands;
 mod configs;
@@ -7,6 +8,7 @@ mod content;
 mod core;
 mod crash;
 mod culprit;
+mod dropin;
 mod error;
 mod fabric_meta;
 mod friends;
@@ -101,7 +103,12 @@ pub fn run() {
             content_list,
             content_set_enabled,
             content_delete,
+            content_set_pinned,
             content_updates,
+            bring_sources,
+            bring_copy,
+            drop_inspect,
+            drop_install,
             content_update,
             profile_version_check,
             profile_set_version,

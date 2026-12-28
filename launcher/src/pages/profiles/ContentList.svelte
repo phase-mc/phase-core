@@ -2,7 +2,7 @@
   // Установленное в профиле: моды, ресурспаки или шейдеры. Включить, выключить, обновить с Modrinth, удалить, открыть папку.
   // Список живёт в кэше стора: при переходах виден сразу, свежий приходит в фоне без скелетонов.
   // Моды ядра Phase — отдельной группой: их ставит и обновляет сам лаунчер при запуске, кнопкой их не обновляют.
-  import { ArrowRight, FolderOpen, Image, Package, RefreshCw, Search, Sparkles, Trash2 } from "@lucide/svelte";
+  import { ArrowRight, FolderOpen, Image, Package, Pin, PinOff, RefreshCw, Search, Sparkles, Trash2 } from "@lucide/svelte";
   import Switch from "../../components/ui/Switch.svelte";
   import { api, type ContentKind, type InstalledItem, type Profile, type UpdateItem } from "../../lib/api";
   import { formatBytes } from "../../lib/format";
@@ -75,6 +75,20 @@
     }
   }
 
+  async function pin(item: InstalledItem) {
+    pending = { ...pending, [item.fileName]: true };
+    try {
+      app.setContent(profile.id, kind, await api.contentSetPinned(profile.id, item.fileName, !item.pinned));
+      // Закреплённый мод больше не обновляют, открепленный снова сверяют с Modrinth.
+      if (app.updates[profile.id]) await app.checkUpdates(profile.id);
+    } catch (e) {
+      app.fail(e);
+    } finally {
+      const { [item.fileName]: _, ...rest } = pending;
+      pending = rest;
+    }
+  }
+
   async function remove(item: InstalledItem) {
     const ok = await app.confirm({
       title: t("profiles.list.deleteTitle", { name: item.name }),
@@ -121,6 +135,7 @@
       <div class="name">
         <span class="truncate-1">{item.name}</span>
         {#if item.version}<span class="ver mono truncate-1">{item.version}</span>{/if}
+        {#if item.pinned}<span class="pinned">{t("profiles.list.pinned")}</span>{/if}
       </div>
       <div class="file mono truncate-1">{item.fileName}</div>
     </div>
@@ -131,6 +146,12 @@
         {:else}
           <span class="mono newv truncate-1">{up.newVersion}</span><ArrowRight size={13} />{t("profiles.updates.update")}
         {/if}
+      </button>
+    {/if}
+    {#if kind === "mod" && item.projectId && (!compact || item.pinned)}
+      {@const hint = item.pinned ? t("profiles.list.unpin") : t("profiles.list.pin")}
+      <button class="icon-btn pin" class:on={item.pinned} aria-pressed={item.pinned} disabled={pending[item.fileName] || locked} onclick={() => pin(item)} title={hint} aria-label={hint}>
+        {#if item.pinned}<PinOff size={15} />{:else}<Pin size={15} />{/if}
       </button>
     {/if}
     <span class="size caption num">{formatBytes(item.sizeBytes)}</span>
@@ -418,6 +439,15 @@
   .compact .upd .newv,
   .compact .upd :global(.lucide-arrow-right) {
     display: none;
+  }
+  .pinned {
+    flex-shrink: 0;
+    color: var(--acc-text);
+    font-size: 11.5px;
+    font-weight: 500;
+  }
+  .pin.on {
+    color: var(--acc-text);
   }
   .size {
     flex-shrink: 0;

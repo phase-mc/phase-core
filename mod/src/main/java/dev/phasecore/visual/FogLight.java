@@ -43,7 +43,7 @@ public final class FogLight extends Module {
 
     /** What the camera is in and which effects it has, as {@link FogRules} sees it. */
     public static FogRules.Fog fog(Camera camera, boolean sky, boolean thick) {
-        FogType sub = camera.getFluidInCamera();
+        FogType sub = GameCompat.fluid(camera);
         FogRules.Medium medium = switch (sub) {
             case LAVA -> FogRules.Medium.LAVA;
             case POWDER_SNOW -> FogRules.Medium.POWDER_SNOW;

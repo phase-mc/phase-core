@@ -1,6 +1,6 @@
 <script lang="ts">
   // Вкладка «Миры»: копии миров профиля. Слева миры, справа копии выбранного: сделать, вернуть, удалить.
-  import { Globe, History, RotateCcw, Save, ShieldCheck, Trash2 } from "@lucide/svelte";
+  import { FolderInput, Globe, History, RotateCcw, Save, ShieldCheck, Trash2 } from "@lucide/svelte";
   import Switch from "../../components/ui/Switch.svelte";
   import { api, type Profile, type WorldBackup, type WorldInfo } from "../../lib/api";
   import { groupBackups } from "../../lib/backups";
@@ -103,8 +103,11 @@
 <div class="worlds">
   <section class="main">
     <header>
-      <h2 class="section-title">{t("profiles.worlds.title")}</h2>
-      <p class="caption">{t("profiles.worlds.lead")}</p>
+      <div>
+        <h2 class="section-title">{t("profiles.worlds.title")}</h2>
+        <p class="caption">{t("profiles.worlds.lead")}</p>
+      </div>
+      <button class="btn btn-secondary btn-sm" disabled={locked} onclick={() => (app.bringProfile = profile.id)}><FolderInput size={15} />{t("profiles.bring.open")}</button>
     </header>
 
     <div class="list" aria-busy={!worlds && !loadError}>
@@ -204,6 +207,15 @@
     gap: 12px;
     min-width: 0;
     min-height: 0;
+  }
+  .main header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .main header .btn {
+    flex-shrink: 0;
   }
   .main header .caption {
     margin: 2px 0 0;

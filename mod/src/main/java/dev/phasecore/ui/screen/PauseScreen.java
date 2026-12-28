@@ -32,8 +32,8 @@ import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundChangeDifficultyPacket;
 import net.minecraft.network.protocol.game.ServerboundLockDifficultyPacket;
@@ -70,7 +70,7 @@ public final class PauseScreen extends PhaseScreen {
         Minecraft mc = Minecraft.getInstance();
         if (cleanFrame) {
             cleanFrame = false;
-            mc.options.hideGui = false;
+            GameCompat.hideHud(mc, false);
         }
     }
 
@@ -209,7 +209,7 @@ public final class PauseScreen extends PhaseScreen {
         ClientLevel world = minecraft.level;
         Player player = minecraft.player;
         boolean fixed = world.dimensionType().hasFixedTime();
-        long time = world.getDayTime();
+        long time = GameCompat.dayTime(world);
         int phase = fixed ? PauseInfo.moonPhase(time) : GameCompat.moonPhase(world);
         float r = compact ? 12f : 14f;
         float mcx = x + r;
@@ -255,7 +255,7 @@ public final class PauseScreen extends PhaseScreen {
     private String biome() {
         return minecraft.level.getBiome(minecraft.player.blockPosition()).unwrapKey().map(key -> {
             String k = Util.makeDescriptionId("biome", GameCompat.id(key));
-            if (I18n.exists(k)) {
+            if (Language.getInstance().has(k)) {
                 return Txt.tr(k);
             }
             return GameCompat.id(key).getPath().replace('_', ' ');
@@ -362,7 +362,7 @@ public final class PauseScreen extends PhaseScreen {
             toast(Txt.tr("phase-core.pause.shots_failed"));
             return;
         }
-        Util.getPlatform().openFile(dir);
+        GameCompat.openFolder(dir.toPath());
     }
 
     // ---- switches -------------------------------------------------------------------------------
@@ -371,11 +371,11 @@ public final class PauseScreen extends PhaseScreen {
         float h = compact ? 19f : 24f;
         y = moduleRow(g, "pause#streamer", x, y, w, h, Features.streamer, "phase-core.pause.streamer", compact);
         y = moduleRow(g, "pause#island", x, y, w, h, Features.island, "phase-core.pause.island", compact);
-        boolean hidden = minecraft.options.hideGui;
+        boolean hidden = GameCompat.hudHidden(minecraft);
         y = row(g, "pause#clean", x, y, w, h, Txt.tr("phase-core.pause.clean"), compact ? null : Txt.tr("phase-core.pause.clean.note"),
                 Colors.ASH, hidden, false, () -> {
-                    minecraft.options.hideGui = !minecraft.options.hideGui;
-                    cleanFrame = minecraft.options.hideGui;
+                    GameCompat.hideHud(minecraft, !GameCompat.hudHidden(minecraft));
+                    cleanFrame = GameCompat.hudHidden(minecraft);
                 });
         if (showDifficulty()) {
             difficultyY = y;

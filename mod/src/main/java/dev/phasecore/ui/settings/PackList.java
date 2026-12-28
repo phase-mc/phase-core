@@ -73,7 +73,7 @@ final class PackList implements Form.Block {
         Minecraft mc = Minecraft.getInstance();
         for (ResourceLocation id : icons.values()) {
             if (!id.equals(UNKNOWN)) {
-                mc.getTextureManager().release(id);
+                GameCompat.release(id);
             }
         }
         icons.clear();
@@ -92,7 +92,12 @@ final class PackList implements Form.Block {
     }
 
     private static ResourceLocation loadIcon(Pack profile) {
+        //? if >=26.1 {
+        /*// one entry, with the overlays of the pack inside
+        try (PackResources pack = profile.open().findFirst().orElseThrow()) {
+        *///?} else {
         try (PackResources pack = profile.open()) {
+        //?}
             IoSupplier<InputStream> png = pack.getRootResource("pack.png");
             if (png == null) {
                 return UNKNOWN;
@@ -102,7 +107,7 @@ final class PackList implements Form.Block {
             ResourceLocation id = ResourceLocation.fromNamespaceAndPath("phase-core", "pack_icon/" + safe + "/" + Integer.toHexString(profile.getId().hashCode()));
             try (InputStream in = png.get()) {
                 NativeImage image = NativeImage.read(in);
-                Minecraft.getInstance().getTextureManager().register(id, GameCompat.texture("Phase Core pack icon", image, false));
+                GameCompat.register(id, GameCompat.texture("Phase Core pack icon", image, false));
                 return id;
             }
         } catch (Exception e) {
@@ -137,7 +142,7 @@ final class PackList implements Form.Block {
         float fw = W.labelWidth(g, folder, Icon.FOLDER, Txt.BODY) + 24f;
         x -= fw + 8f;
         W.secondary(ui, g, "packs#folder", x, y, fw, h, folder, Icon.FOLDER, true,
-                () -> Util.getPlatform().openFile(mc.getResourcePackDirectory().toFile()));
+                () -> GameCompat.openFolder(mc.getResourcePackDirectory()));
         float sw = 150f;
         x -= sw + 8f;
         s.pageSearch(g, x, y, sw);

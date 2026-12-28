@@ -180,6 +180,52 @@ pub fn parse(bytes: &[u8]) -> Result<Nbt> {
     r.payload(10, 0)
 }
 
+/// Где в несжатом NBT лежит список корня: для дописывания элементов без пересборки файла —
+/// всё остальное (порядок полей, строки в кодировке Java) остаётся байт в байт.
+#[derive(Debug, Default, PartialEq)]
+pub struct RawList {
+    /// Байт типа элементов; за ним — длина и сами элементы. `None` — списка нет.
+    pub at: Option<usize>,
+    pub items: Vec<std::ops::Range<usize>>,
+    /// Закрывающий тег корня.
+    pub root_end: usize,
+}
+
+/// Список структур `key` в корне. Ошибка — файл не разбирается целиком или под `key` не список структур.
+pub fn raw_list(data: &[u8], key: &str) -> Result<RawList> {
+    let mut r = Reader { data, pos: 0 };
+    if r.u8()? != 10 {
+        bail!("NBT: корень не Compound");
+    }
+    let _name = r.string()?;
+    let mut out = RawList::default();
+    loop {
+        let tag = r.u8()?;
+        if tag == 0 {
+            out.root_end = r.pos - 1;
+            return Ok(out);
+        }
+        if r.string()? != key {
+            r.payload(tag, 1)?;
+            continue;
+        }
+        if tag != 9 || out.at.is_some() {
+            bail!("NBT: {key} — не один список");
+        }
+        out.at = Some(r.pos);
+        let elem = r.u8()?;
+        let n = r.len(1)?;
+        if elem != 10 && n > 0 {
+            bail!("NBT: {key} — не список структур");
+        }
+        for _ in 0..n {
+            let start = r.pos;
+            r.payload(10, 2)?;
+            out.items.push(start..r.pos);
+        }
+    }
+}
+
 /// Читает файл NBT размером до 32 МБ.
 pub fn read_file(path: &Path) -> Result<Nbt> {
     let meta = std::fs::symlink_metadata(path)?;

@@ -164,6 +164,8 @@ export interface InstalledItem {
   projectId: string | null;
   iconUrl: string | null;
   sizeBytes: number;
+  /** Версия закреплена: мод не обновляется. */
+  pinned: boolean;
 }
 
 export type CatalogSort = "relevance" | "downloads" | "follows" | "updated" | "newest";
@@ -296,12 +298,83 @@ export interface VersionChangeItem {
 
 export interface VersionChange {
   mods: VersionChangeItem[];
+  /** Закреплённые моды: смена версии снимет закрепление. */
+  unpinned: string[];
 }
 
 export interface VersionChangeResult {
   profiles: ProfilesState;
   updated: number;
   disabled: string[];
+  unpinned: string[];
+}
+
+/** `launcher` — сборка другого лаунчера, `folder` — папка, выбранная игроком. */
+export type BringSourceKind = "official" | "launcher" | "folder";
+
+export interface BringWorld {
+  folder: string;
+  name: string;
+  version: string | null;
+  lastPlayed: number;
+  /** null — файлов слишком много, чтобы считать ради списка. */
+  sizeBytes: number | null;
+  icon: string | null;
+  /** Мир новее версии профиля. */
+  newer: boolean;
+}
+
+export interface BringSource {
+  id: string;
+  kind: BringSourceKind;
+  name: string;
+  /** Папка программы, в которой нашлась сборка: по ней игрок узнаёт свой лаунчер. */
+  origin: string | null;
+  worlds: BringWorld[];
+  servers: number;
+}
+
+export interface BringResult {
+  /** target — папка в профиле; null — не скопирован, причина в error. */
+  worlds: { folder: string; target: string | null; error: string | null }[];
+  serversAdded: number;
+}
+
+/** Что это за брошенный на окно файл. */
+export type DropKind = "mod" | "resourcepack" | "shader" | "world" | "modpack" | "skin" | "unknown";
+
+/** Почему файл не распознан или не поставлен; тексты — в i18n. */
+export type DropError =
+  | "forge"
+  | "not_fabric"
+  | "unreadable"
+  | "too_big"
+  | "unsafe"
+  | "unsupported"
+  | "same"
+  | "pinned"
+  | "core"
+  | "busy"
+  | "game_running"
+  | "no_space"
+  | "backup"
+  | "io";
+
+export interface DropItem {
+  path: string;
+  /** Имя файла или папки. */
+  name: string;
+  kind: DropKind;
+  title: string | null;
+  version: string | null;
+  /** Только для мода: подходит ли он версии игры профиля. */
+  mcOk: boolean | null;
+  error: DropError | null;
+}
+
+export interface DropResult {
+  /** target — имя файла или папки мира в профиле; null — не поставлен, причина в error. */
+  items: { path: string; kind: DropKind; target: string | null; error: DropError | null }[];
 }
 
 export interface VersionProgress {
@@ -500,7 +573,9 @@ export type InstallStage =
   | "mods"
   | "configs"
   | "skin"
-  | "launch";
+  | "launch"
+  /** Перенос миров: current и total в байтах, detail — мир. */
+  | "bring";
 
 export interface InstallProgress {
   profileId: string;

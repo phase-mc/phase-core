@@ -27,7 +27,9 @@ public abstract class GameScreen extends Screen {
 
     /** The game's own answer to a key: Esc closes, Tab and the arrows move the focus. */
     protected boolean key(int keyCode, int scanCode, int modifiers) {
-        //? if >=1.21.11 {
+        //? if >=26.1 {
+        /*return super.keyPressed(new KeyEvent(InputCodes.gameKey(keyCode), scanCode, InputCodes.gameModifiers(modifiers), false));
+        *///?} else if >=1.21.11 {
         /*return super.keyPressed(new KeyEvent(keyCode, scanCode, modifiers));
         *///?} else {
         return super.keyPressed(keyCode, scanCode, modifiers);
@@ -40,7 +42,14 @@ public abstract class GameScreen extends Screen {
 
     /** The game's blur of everything drawn so far, as strong as its menu blur option. */
     protected final void blurBehind(GuiGraphics context, float delta) {
-        //? if >=1.21.11 {
+        //? if >=26.1 {
+        /*double now = Motion.millis();
+        if (blurredAt != now) {
+            blurredAt = now;
+            context.nextStratum();
+            extractBlurredBackground(context);
+        }
+        *///?} else if >=1.21.11 {
         /*// the game allows one blur in a frame
         double now = Motion.millis();
         if (blurredAt != now) {
@@ -53,7 +62,45 @@ public abstract class GameScreen extends Screen {
         //?}
     }
 
-    //? if >=1.21.11 {
+    /** Draws the whole screen; the cursor is in GUI pixels, {@code delta} in ticks since the last frame. */
+    protected abstract void frame(GuiGraphics context, int mouseX, int mouseY, float delta);
+
+    //? if >=26.1 {
+    /*@Override
+    public final void extractBackground(GuiGraphics context) {
+        // drawn in frame()
+    }
+
+    @Override
+    public final void extractRenderState(GuiGraphics context) {
+        frame(context, context.mouseX(), context.mouseY(), minecraft.getDeltaTracker().getRealtimeDeltaTicks());
+    }
+
+    @Override
+    public final boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
+        return press(event.x(), event.y(), InputCodes.phaseButton(event.button()));
+    }
+
+    @Override
+    public final boolean mouseReleased(MouseButtonEvent event) {
+        return release(event.x(), event.y(), InputCodes.phaseButton(event.button()));
+    }
+
+    @Override
+    public final boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+        return drag(event.x(), event.y(), InputCodes.phaseButton(event.button()), deltaX, deltaY);
+    }
+
+    @Override
+    public final boolean keyPressed(KeyEvent event) {
+        return key(InputCodes.phaseKey(event.key()), event.keycode(), InputCodes.phaseModifiers(event.modifiers()));
+    }
+
+    @Override
+    public final boolean charTyped(CharacterEvent event) {
+        return Character.isBmpCodePoint(event.codepoint()) && typed((char) event.codepoint()) || super.charTyped(event);
+    }
+    *///?} else if >=1.21.11 {
     /*@Override
     public final boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
         return press(event.x(), event.y(), event.button());
@@ -102,6 +149,18 @@ public abstract class GameScreen extends Screen {
     @Override
     public final boolean charTyped(char chr, int modifiers) {
         return typed(chr) || super.charTyped(chr, modifiers);
+    }
+    //?}
+
+    //? if <26.1 {
+    @Override
+    public final void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {
+        // drawn in frame()
+    }
+
+    @Override
+    public final void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
+        frame(context, mouseX, mouseY, delta);
     }
     //?}
 }

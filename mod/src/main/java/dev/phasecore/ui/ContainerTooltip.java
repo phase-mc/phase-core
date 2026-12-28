@@ -90,7 +90,9 @@ public record ContainerTooltip(Contents contents) implements ClientTooltipCompon
     }
 
     @Override
-    //? if >=1.21.11 {
+    //? if >=26.1 {
+    /*public void extractImage(Font textRenderer, int x, int y, int width, int height, GuiGraphics context) {
+    *///?} else if >=1.21.11 {
     /*public void renderImage(Font textRenderer, int x, int y, int width, int height, GuiGraphics context) {
     *///?} else {
     public void renderImage(Font textRenderer, int x, int y, GuiGraphics context) {

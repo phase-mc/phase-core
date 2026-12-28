@@ -40,6 +40,8 @@ pub struct VersionChangeItem {
 #[derive(Serialize, Debug, Clone)]
 pub struct VersionChange {
     pub mods: Vec<VersionChangeItem>,
+    /// Названия закреплённых модов: смена версии снимет закрепление.
+    pub unpinned: Vec<String>,
 }
 
 #[derive(Serialize, Debug, Clone)]
@@ -49,6 +51,8 @@ pub struct VersionChangeResult {
     pub updated: usize,
     /// Названия выключенных модов.
     pub disabled: Vec<String>,
+    /// Названия модов, с которых снято закрепление.
+    pub unpinned: Vec<String>,
 }
 
 #[derive(Serialize, Debug, Clone)]
@@ -225,6 +229,17 @@ pub async fn check(client: &reqwest::Client, game_dir: &Path, mc: &str) -> Resul
     let mut steps = plan(&local, &current, &candidates, &projects, mc);
     disable_orphans(&local, &current, &mut steps);
     Ok(steps)
+}
+
+/// Названия закреплённых модов профиля.
+pub fn pinned_names(game_dir: &Path) -> Vec<String> {
+    content::list_items(game_dir, ContentKind::Mod).into_iter().filter(|i| i.pinned).map(|i| i.name).collect()
+}
+
+/// Закрепление держало версию под прежнюю игру — под новую его нет.
+fn unpin_all(index: &mut ContentIndex) {
+    index.items.retain(|_, r| !r.is_pin_only());
+    index.items.values_mut().for_each(|r| r.pinned = false);
 }
 
 /// Всё скачано и проверено; `mods/` ещё не менялась.
@@ -467,6 +482,7 @@ pub fn apply<T>(game_dir: &Path, ready: Ready, commit: impl FnOnce() -> ApiResul
     let result: ApiResult<(T, usize, Vec<String>)> = (|| {
         moves.save()?;
         let (updated, disabled) = swap(game_dir, &ready, &mut index, &mut moves)?;
+        unpin_all(&mut index);
         if index != moves.journal.before {
             index.save(game_dir)?;
         }
@@ -745,6 +761,26 @@ mod tests {
             assert!(failed.is_err());
             assert_eq!(contents(&mods), files);
             assert_eq!(ContentIndex::load(d.path()), index);
+        }
+    }
+
+    #[test]
+    fn a_version_change_reports_and_removes_pins() {
+        for fail in [false, true] {
+            let (d, _mods, ready) = profile();
+            let mut index = ContentIndex::load(d.path());
+            index.items.get_mut("mods/a.jar").unwrap().pinned = true;
+            index.items.insert("mods/off.jar".into(), ContentRecord { pinned: true, ..Default::default() });
+            index.save(d.path()).unwrap();
+            assert_eq!(pinned_names(d.path()), ["A", "off"]);
+            let done = apply(d.path(), ready, || if fail { Err(ApiError::invalid_input("нет")) } else { Ok(()) });
+            let after = ContentIndex::load(d.path());
+            if fail {
+                assert!(done.is_err() && after == index);
+            } else {
+                assert!(done.is_ok() && after.items.values().all(|r| !r.pinned));
+                assert!(!after.items.contains_key("mods/off.jar"));
+            }
         }
     }
 }

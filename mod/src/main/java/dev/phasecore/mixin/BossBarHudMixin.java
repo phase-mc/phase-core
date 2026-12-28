@@ -19,7 +19,11 @@ public abstract class BossBarHudMixin {
     @Final
     private Minecraft minecraft;
 
+    //? if >=26.1 {
+    /*@Inject(method = "extractBar(Lnet/minecraft/client/gui/GuiGraphics;IILnet/minecraft/world/BossEvent;)V",
+    *///?} else {
     @Inject(method = "drawBar(Lnet/minecraft/client/gui/GuiGraphics;IILnet/minecraft/world/BossEvent;)V",
+    //?}
             at = @At("HEAD"), cancellable = true)
     private void phasecore$glass(GuiGraphics context, int x, int y, BossEvent bar, CallbackInfo ci) {
         if (Features.glass.bossBarOn()) {

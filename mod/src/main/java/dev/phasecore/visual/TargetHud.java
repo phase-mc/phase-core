@@ -159,7 +159,7 @@ public final class TargetHud extends HudModule {
     }
 
     private static float fraction(LivingEntity e) {
-        return e.getMaxHealth() <= 0f ? 0f : Mth.clamp(e.getHealth() / e.getMaxHealth(), 0f, 1f);
+        return e.getMaxHealth() <= 0f ? 0f : Math.clamp(e.getHealth() / e.getMaxHealth(), 0f, 1f);
     }
 
     private void refresh(LocalPlayer player) {
@@ -274,7 +274,7 @@ public final class TargetHud extends HudModule {
                 shown.set(present);
             }
             float nameW = ownFace ? Txt.measureBold(name, 1f) : Txt.font().width(name);
-            textW = Mth.clamp(Math.max(nameW, Txt.measureMono(info, INFO, Weight.MEDIUM)), MIN_TEXT, MAX_TEXT);
+            textW = Math.clamp(Math.max(nameW, Txt.measureMono(info, INFO, Weight.MEDIUM)), MIN_TEXT, MAX_TEXT);
         }
 
         /** The editor shows the player's own card. */

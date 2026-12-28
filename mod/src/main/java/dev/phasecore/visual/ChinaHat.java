@@ -82,7 +82,7 @@ public final class ChinaHat extends Module {
 
     private void world(WorldDraw.Frame context) {
         Minecraft client = Minecraft.getInstance();
-        if (client.level == null || client.player == null || hideHud.on() && client.options.hideGui) {
+        if (client.level == null || client.player == null || hideHud.on() && GameCompat.hudHidden(client)) {
             return;
         }
         hats(context, client, WorldLayers.QUADS);

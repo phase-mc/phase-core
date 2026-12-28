@@ -154,7 +154,7 @@ async fn ensure_file(
 /// Файл игрока под именем нашего: его нет в индексе и содержимое не то, что ставим мы.
 /// Такой не перезаписываем и не удаляем, в том числе выключенный (`.disabled`).
 pub(crate) fn player_file(index: &ContentIndex, dir: &Path, name: &str, ours: impl Fn(&[u8]) -> bool) -> Option<String> {
-    if index.record(ContentKind::Mod, name).is_some() {
+    if index.record(ContentKind::Mod, name).is_some_and(|r| !r.is_players()) {
         return None;
     }
     [name.to_string(), format!("{name}{DISABLED_SUFFIX}")].into_iter().find(|n| {
@@ -200,6 +200,13 @@ pub(crate) fn managed_disabled(index: &ContentIndex, dir: &Path, slug: &str) -> 
 }
 
 type Resolved = (content::MrVersion, content::MrFile);
+
+/// Закреплённый мод ядра, чей файл на месте и подходит игре `mc`: его имя. Такой не обновляется.
+fn pinned_file(index: &ContentIndex, dir: &Path, slug: &str, mc: &str) -> Option<String> {
+    let (base, rec) = index.find(ContentKind::Mod, Some(slug), None)?;
+    let (path, _) = existing_path(dir, &base).filter(|_| rec.pinned)?;
+    fabric_meta::read_jar(&path).is_none_or(|m| supports_game(&m, mc)).then_some(base)
+}
 
 fn has_local_copy(index: &ContentIndex, dir: &Path, slug: &str) -> bool {
     index
@@ -346,6 +353,7 @@ async fn resolve_family(
     mods_dir: &Path,
     slugs: &[String],
     mc: &str,
+    pinned: HashMap<String, FabricMeta>,
 ) -> (HashMap<String, Result<Resolved>>, HashMap<String, Vec<u8>>) {
     let lists: Vec<(String, Result<Vec<content::MrVersion>>)> = stream::iter(slugs.to_vec())
         .map(|slug| async move {
@@ -382,6 +390,16 @@ async fn resolve_family(
         }
         return (out, HashMap::new());
     };
+    // Закреплённый слаг не перебирается: на диске остаётся его файл, и остальные подбираются по метаданным этого файла,
+    // а запись с Modrinth служит только ключом, под которым эти метаданные лежат.
+    let mut known = HashMap::new();
+    for (slug, meta) in pinned {
+        if let Some(list) = cands.get_mut(&slug) {
+            list.truncate(1);
+            known.insert(list[0].0.id.clone(), Some(meta));
+        }
+    }
+    let sodium_count = sodium_count.min(cands[SODIUM_SLUG].len());
     let deps: Vec<(String, usize)> = CORE_MODS
         .iter()
         .map(|(s, _)| *s)
@@ -393,7 +411,7 @@ async fn resolve_family(
         cache_dir,
         mods_dir,
         cands,
-        known: HashMap::new(),
+        known,
         fetched: HashMap::new(),
     };
     let dep_refs: Vec<(&str, usize)> = deps.iter().map(|(s, n)| (s.as_str(), *n)).collect();
@@ -668,7 +686,15 @@ pub async fn sync(
         .buffer_unordered(6)
         .collect()
         .await;
-    let (family_resolved, fetched) = resolve_family(client, cache_dir, &dir, &family, mc).await;
+    let pinned_family: HashMap<String, FabricMeta> = family
+        .iter()
+        .filter_map(|slug| {
+            let base = pinned_file(&index, &dir, slug, mc)?;
+            let (path, _) = existing_path(&dir, &base)?;
+            Some((slug.clone(), fabric_meta::read_jar(&path)?))
+        })
+        .collect();
+    let (family_resolved, fetched) = resolve_family(client, cache_dir, &dir, &family, mc, pinned_family).await;
     resolved.extend(family_resolved);
     let core_projects: HashSet<String> = resolved
         .values()
@@ -710,6 +736,11 @@ pub async fn sync(
         } else {
             existing.as_ref().map(|(_, en)| *en).unwrap_or(true)
         };
+        if let Some(base) = pinned_file(&index, &dir, slug, mc) {
+            set_file_state(&dir, &base, want_enabled)?;
+            index.unavailable.remove(slug);
+            continue;
+        }
         if let Some(Ok((_, file))) = resolved.get(slug) {
             if let Some(theirs) = player_copy_of(&index, &dir, file) {
                 yield_to_player(game_dir, &mut index, slug, &theirs);
@@ -749,6 +780,7 @@ pub async fn sync(
                             version: Some(version.version_number.clone()).filter(|s| !s.is_empty()),
                             icon_url: None,
                             core: true,
+                            pinned: false,
                         },
                     );
                     Ok(())
@@ -865,6 +897,11 @@ pub async fn sync_fabric_api(
     }
     let dir = ContentKind::Mod.dir(game_dir);
     std::fs::create_dir_all(&dir).context("Не удалось создать папку модов")?;
+    // Закреплённый Fabric API только включаем: без него моды не запустятся.
+    if let Some(base) = pinned_file(&ContentIndex::load(game_dir), &dir, FABRIC_API_SLUG, mc) {
+        set_file_state(&dir, &base, true)?;
+        return Ok(Vec::new());
+    }
     rep.report(STAGE, 0, 1, "Моды: Fabric API");
     let (_, resolved) = resolve_core(client, FABRIC_API_SLUG.to_string(), mc).await;
     if let Ok((_, file)) = &resolved {
@@ -892,6 +929,7 @@ pub async fn sync_fabric_api(
                     version: Some(version.version_number.clone()).filter(|s| !s.is_empty()),
                     icon_url: None,
                     core: true,
+                    pinned: false,
                 },
             );
             index.unavailable.remove(FABRIC_API_SLUG);
@@ -1387,6 +1425,14 @@ mod tests {
         assert_eq!(player_file(&idx, d.path(), "a.jar", ours).as_deref(), Some("a.jar.disabled"));
         idx.items.insert(index_key(ContentKind::Mod, "a.jar"), ContentRecord::default());
         assert_eq!(player_file(&idx, d.path(), "a.jar", ours), None);
+        // Закрепление не делает файл игрока нашим.
+        let pin = ContentRecord { pinned: true, ..Default::default() };
+        idx.items.insert(index_key(ContentKind::Mod, "a.jar"), pin);
+        assert_eq!(player_file(&idx, d.path(), "a.jar", ours).as_deref(), Some("a.jar.disabled"));
+        // Брошенный игроком файл записан с названием, но остаётся его.
+        let dropped = ContentRecord { name: Some("A".into()), version: Some("1".into()), ..Default::default() };
+        idx.items.insert(index_key(ContentKind::Mod, "a.jar"), dropped);
+        assert_eq!(player_file(&idx, d.path(), "a.jar", ours).as_deref(), Some("a.jar.disabled"));
     }
 
     #[test]
@@ -1541,5 +1587,30 @@ mod tests {
         assert_eq!(items[0].name, "Phase Core");
         remove_managed(game.path(), LOCAL_MOD_SLUG).unwrap();
         assert!(content::list_items(game.path(), ContentKind::Mod).is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_pinned_core_mod_stays_while_it_fits_the_game() {
+        let d = TempDir::new("corepin");
+        let mods = d.path().join("mods");
+        std::fs::create_dir_all(&mods).unwrap();
+        let jar = fabric_meta::test_jar(r#"{"id":"fabric-api","version":"1","depends":{"minecraft":"1.21.1"}}"#);
+        std::fs::write(mods.join("fabric-api-1.jar.disabled"), &jar).unwrap();
+        let mut idx = ContentIndex::default();
+        let rec = ContentRecord { slug: Some(FABRIC_API_SLUG.into()), core: true, pinned: true, ..Default::default() };
+        idx.items.insert("mods/fabric-api-1.jar".into(), rec);
+        idx.save(d.path()).unwrap();
+        assert_eq!(pinned_file(&idx, &mods, FABRIC_API_SLUG, "1.21.1").as_deref(), Some("fabric-api-1.jar"));
+        assert!(pinned_file(&idx, &mods, FABRIC_API_SLUG, "1.21.11").is_none());
+
+        struct Silent;
+        impl Reporter for Silent {
+            fn report(&self, _: &str, _: u64, _: u64, _: &str) {}
+        }
+        // Без сети: закреплённый файл только включается.
+        let client = net::client().unwrap();
+        assert!(sync_fabric_api(&client, d.path(), "1.21.1", &Silent).await.unwrap().is_empty());
+        assert_eq!(std::fs::read(mods.join("fabric-api-1.jar")).unwrap(), jar);
+        assert!(ContentIndex::load(d.path()) == idx);
     }
 }

@@ -110,14 +110,12 @@ public final class UiScale {
 
     /** The display scaling of the monitor the window is on (1.0 at 100 %, 1.5 at 150 %). */
     private static float contentScale(long handle) {
-        float[] x = new float[1];
-        float[] y = new float[1];
+        float s;
         try {
-            GLFW.glfwGetWindowContentScale(handle, x, y);
+            s = GameCompat.contentScale(handle);
         } catch (Throwable e) {
             return 1f;
         }
-        float s = Math.max(x[0], y[0]);
         return Float.isFinite(s) && s > 0f ? Math.min(s, 4f) : 1f;
     }
 

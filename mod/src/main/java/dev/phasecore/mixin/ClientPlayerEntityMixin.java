@@ -1,5 +1,6 @@
 package dev.phasecore.mixin;
 
+//? if <26.1 {
 import dev.phasecore.Features;
 import net.minecraft.client.player.LocalPlayer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,3 +18,4 @@ public abstract class ClientPlayerEntityMixin {
         }
     }
 }
+//?}

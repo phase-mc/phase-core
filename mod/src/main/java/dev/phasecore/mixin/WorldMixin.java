@@ -1,5 +1,6 @@
 package dev.phasecore.mixin;
 
+//? if <26.1 {
 import dev.phasecore.Features;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.level.Level;
@@ -25,3 +26,4 @@ public abstract class WorldMixin {
         }
     }
 }
+//?}

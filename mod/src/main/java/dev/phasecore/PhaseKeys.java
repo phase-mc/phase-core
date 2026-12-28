@@ -8,6 +8,7 @@ import dev.phasecore.config.StartDefaults;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
 import net.minecraft.sounds.SoundSource;
 import org.lwjgl.glfw.GLFW;
@@ -76,12 +77,13 @@ public final class PhaseKeys {
             return;
         }
         Options o = client.options;
-        boolean rawSupported = InputConstants.isRawMouseInputSupported();
+        OptionInstance<Boolean> raw = Keys.rawMouse(o);
+        boolean rawSupported = raw != null;
         StartDefaults.Options options = new StartDefaults.Options() {
             @Override
             public double get(String key) {
                 return switch (key) {
-                    case StartDefaults.RAW_INPUT -> o.rawMouseInput().get() ? 1 : 0;
+                    case StartDefaults.RAW_INPUT -> raw == null || raw.get() ? 1 : 0;
                     case StartDefaults.AUTO_JUMP -> o.autoJump().get() ? 1 : 0;
                     case StartDefaults.BRIGHTNESS -> o.gamma().get();
                     case StartDefaults.FOV -> o.fov().get();
@@ -98,7 +100,11 @@ public final class PhaseKeys {
             @Override
             public void set(String key, double v) {
                 switch (key) {
-                    case StartDefaults.RAW_INPUT -> o.rawMouseInput().set(v > 0.5);
+                    case StartDefaults.RAW_INPUT -> {
+                        if (raw != null) {
+                            raw.set(v > 0.5);
+                        }
+                    }
                     case StartDefaults.AUTO_JUMP -> o.autoJump().set(v > 0.5);
                     case StartDefaults.BRIGHTNESS -> o.gamma().set(v);
                     case StartDefaults.FOV -> o.fov().set((int) Math.round(v));
@@ -154,14 +160,15 @@ public final class PhaseKeys {
         }
         applyStartDefaults(client, configManager);
         if (!configManager.data().rawInputInitialized) {
-            boolean supported = InputConstants.isRawMouseInputSupported();
-            boolean current = client.options.rawMouseInput().get();
+            OptionInstance<Boolean> raw = Keys.rawMouse(client.options);
+            boolean supported = raw != null;
+            boolean current = raw == null || raw.get();
             applyInitialRawInput(
                     configManager.data(),
                     supported,
                     current,
                     () -> {
-                        client.options.rawMouseInput().set(true);
+                        raw.set(true);
                         client.options.save();
                     },
                     configManager::save

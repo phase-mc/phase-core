@@ -5,6 +5,8 @@
   import Header from "./components/Header.svelte";
   import Logo from "./components/Logo.svelte";
   import LogsModal from "./components/LogsModal.svelte";
+  import BringDialog from "./components/BringDialog.svelte";
+  import DropZone from "./components/DropZone.svelte";
   import ChangeVersionDialog from "./components/ChangeVersionDialog.svelte";
   import ExportDialog from "./components/ExportDialog.svelte";
   import NewProfileDialog from "./components/NewProfileDialog.svelte";
@@ -129,6 +131,8 @@
 <NewProfileDialog />
 <ExportDialog />
 <ChangeVersionDialog />
+<BringDialog />
+<DropZone />
 <TextMenu bind:this={textMenu} />
 
 <style>

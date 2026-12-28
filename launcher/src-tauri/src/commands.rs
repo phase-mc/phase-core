@@ -1,6 +1,8 @@
 //! Команды Tauri. Все возвращают `Result<T, ApiError>`.
 
 use crate::accounts;
+use crate::bring::{self, BringResult, BringSource};
+use crate::dropin::{self, DropItem, DropResult};
 use crate::backups::{self, BackupKind, BackupProgress, WorldBackup};
 use crate::capes::{self, CapeLibrary};
 use crate::configs::{self, ConfigInfo};
@@ -18,7 +20,7 @@ use crate::profiles::{self, FpsPreset, ProfileBase, ProfileLog, ProfileOverview,
 use crate::screenshots::{self, ScreenshotInfo};
 use crate::updates::{self, UpdateItem};
 use crate::worlds::{self, ContinueItem, ServerInfo, WorldInfo};
-use crate::progress::{TauriContentSink, TauriPackSink};
+use crate::progress::{TauriContentSink, TauriPackSink, TauriReporter};
 use crate::culprit::{self, CulpritSearch};
 use crate::pack_export::{self, ExportOptions, PackExportResult};
 use crate::selfupdate::{self, LauncherUpdate};
@@ -366,6 +368,52 @@ pub async fn world_backup_delete(
     .await?
 }
 
+// ---------- перенос из других установок ----------
+
+#[tauri::command]
+pub async fn bring_sources(state: S<'_>, profile_id: String, folder: Option<String>) -> ApiResult<Vec<BringSource>> {
+    let mc = mc_of(&state, &profile_id)?;
+    blocking(move || bring::sources(&bring::Roots::system(), folder.as_deref(), &mc)).await?
+}
+
+#[tauri::command]
+pub async fn bring_copy(
+    app: AppHandle,
+    state: S<'_>,
+    profile_id: String,
+    source: String,
+    worlds: Vec<String>,
+    servers: bool,
+) -> ApiResult<BringResult> {
+    let dir = game_dir_of(&state, &profile_id)?;
+    blocking(move || {
+        let _op = backup_op(&app, &profile_id)?;
+        let reporter = TauriReporter { app: app.clone(), profile_id };
+        bring::copy(&bring::Roots::system(), &source, &dir, &worlds, servers, &reporter)
+    })
+    .await?
+}
+
+// ---------- файлы, брошенные на окно ----------
+
+#[tauri::command]
+pub async fn drop_inspect(state: S<'_>, profile_id: String, paths: Vec<String>) -> ApiResult<Vec<DropItem>> {
+    let mc = mc_of(&state, &profile_id)?;
+    blocking(move || dropin::inspect(&paths, &mc)).await?
+}
+
+#[tauri::command]
+pub async fn drop_install(app: AppHandle, state: S<'_>, profile_id: String, paths: Vec<String>) -> ApiResult<DropResult> {
+    let dir = game_dir_of(&state, &profile_id)?;
+    let backup = state.settings_snapshot().backup_worlds;
+    blocking(move || {
+        let _op = backup_op(&app, &profile_id)?;
+        // Новая версия мода может изменить мир: как и при обновлении, без копии не заменяем.
+        dropin::install(&dir, &paths, &mut || !backup || backup_outdated(&app, &profile_id, &dir).is_ok())
+    })
+    .await?
+}
+
 #[tauri::command]
 pub async fn profile_servers(state: S<'_>, profile_id: String) -> ApiResult<Vec<ServerInfo>> {
     let dir = game_dir_of(&state, &profile_id)?;
@@ -581,6 +629,19 @@ pub async fn content_delete(
 }
 
 #[tauri::command]
+pub async fn content_set_pinned(
+    state: S<'_>,
+    profile_id: String,
+    file_name: String,
+    pinned: bool,
+) -> ApiResult<Vec<InstalledItem>> {
+    not_running(&state, &profile_id)?;
+    let dir = game_dir_of(&state, &profile_id)?;
+    content::set_pinned(&dir, &file_name, pinned)?;
+    Ok(content::list_items(&dir, ContentKind::Mod))
+}
+
+#[tauri::command]
 pub async fn content_updates(state: S<'_>, profile_id: String) -> ApiResult<Vec<UpdateItem>> {
     let dir = game_dir_of(&state, &profile_id)?;
     let mc = mc_of(&state, &profile_id)?;
@@ -611,7 +672,7 @@ async fn change_target(state: &AppState, id: &str, mc: &str) -> ApiResult<PathBu
 pub async fn profile_version_check(state: S<'_>, id: String, mc_version: String) -> ApiResult<VersionChange> {
     let dir = change_target(&state, &id, &mc_version).await?;
     let steps = version_change::check(&state.client, &dir, &mc_version).await?;
-    Ok(VersionChange { mods: steps.into_iter().map(|s| s.item).collect() })
+    Ok(VersionChange { mods: steps.into_iter().map(|s| s.item).collect(), unpinned: version_change::pinned_names(&dir) })
 }
 
 #[tauri::command]
@@ -633,11 +694,12 @@ pub async fn profile_set_version(app: AppHandle, state: S<'_>, id: String, mc_ve
             let _ = app.emit(version_change::VERSION_EVENT, ev);
         };
         let ready = runtime.block_on(version_change::prepare(&state.client, &dir, &mc_version, &progress))?;
+        let unpinned = version_change::pinned_names(&dir);
         let (profiles, updated, disabled) = version_change::apply(&dir, ready, || {
             let ((), profiles) = state.update_profiles(|p| p.set_mc_version(&id, &mc_version))?;
             Ok(profiles)
         })?;
-        Ok(VersionChangeResult { profiles, updated, disabled })
+        Ok(VersionChangeResult { profiles, updated, disabled, unpinned })
     })
     .await?
 }
@@ -654,6 +716,7 @@ pub async fn content_update(
     }
     let dir = game_dir_of(&state, &profile_id)?;
     let mc = mc_of(&state, &profile_id)?;
+    updates::ensure_unpinned(&dir, &file)?;
     if state.settings_snapshot().backup_worlds {
         // Новая версия мода может изменить мир. Без копии не обновляем.
         let dir = dir.clone();

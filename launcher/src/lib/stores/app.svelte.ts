@@ -111,7 +111,7 @@ const EMPTY_SETTINGS: Settings = {
 };
 
 const EMPTY_SYSTEM: SystemInfo = {
-  appVersion: "0.6.0",
+  appVersion: "0.6.1",
   os: "",
   arch: "",
   totalMemoryMb: 0,
@@ -154,6 +154,9 @@ class AppStore {
   /** Профиль, которому меняют версию Minecraft, и ход замены модов. */
   versionProfile = $state<string | null>(null);
   versionProgress = $state<VersionProgress | null>(null);
+  /** Профиль, в который переносят миры и серверы, и ход копирования. */
+  bringProfile = $state<string | null>(null);
+  bringProgress = $state<InstallProgress | null>(null);
   /** Новый выпуск лаунчера и проценты его загрузки. */
   update = $state<LauncherUpdate | null>(null);
   updatePercent = $state<number | null>(null);
@@ -265,7 +268,8 @@ class AppStore {
     this.unlisten.forEach((u) => u());
     this.unlisten = await Promise.all([
       on("install://progress", (p) => {
-        if (this.game.phase !== "running") this.progress = p;
+        if (p.stage === "bring") this.bringProgress = p;
+        else if (this.game.phase !== "running") this.progress = p;
       }),
       on("content://progress", (p) => {
         this.contentProgress = { ...this.contentProgress, [p.projectId]: p };

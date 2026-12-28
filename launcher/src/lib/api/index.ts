@@ -23,6 +23,10 @@ import type {
   LanStatus,
   LauncherUpdate,
   PackExportResult,
+  BringResult,
+  BringSource,
+  DropItem,
+  DropResult,
   VersionChange,
   VersionChangeResult,
   Mascot,
@@ -154,6 +158,16 @@ export const api = {
     call<InstalledItem[]>("content_set_enabled", { profileId, kind, fileName, enabled }),
   contentDelete: (profileId: string, kind: ContentKind, fileName: string) =>
     call<InstalledItem[]>("content_delete", { profileId, kind, fileName }),
+  contentSetPinned: (profileId: string, fileName: string, pinned: boolean) =>
+    call<InstalledItem[]>("content_set_pinned", { profileId, fileName, pinned }),
+  bringSources: (profileId: string, folder: string | null = null) =>
+    call<BringSource[]>("bring_sources", { profileId, folder }),
+  bringCopy: (profileId: string, source: string, worlds: string[], servers: boolean) =>
+    call<BringResult>("bring_copy", { profileId, source, worlds, servers }),
+  /** Только читает: что это за файлы. */
+  dropInspect: (profileId: string, paths: string[]) => call<DropItem[]>("drop_inspect", { profileId, paths }),
+  /** Ставит моды, паки, шейдеры и миры; модпаки и скины — своими командами. */
+  dropInstall: (profileId: string, paths: string[]) => call<DropResult>("drop_install", { profileId, paths }),
   contentUpdates: (profileId: string) => call<UpdateItem[]>("content_updates", { profileId }),
   contentUpdate: (profileId: string, file: string) => call<InstalledItem[]>("content_update", { profileId, file }),
   catalogSearch: (query: CatalogQuery, profileId: string | null, mcVersion: string | null = null) =>
@@ -226,6 +240,14 @@ export async function pickOgg(title: string): Promise<string | null> {
   return typeof picked === "string" ? picked : null;
 }
 
+/** Выбор папки через системный диалог. В предпросмотре в браузере — условный путь. */
+export async function pickFolder(title: string): Promise<string | null> {
+  if (!isTauri) return "D:\\Minecraft";
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const picked = await open({ title, multiple: false, directory: true });
+  return typeof picked === "string" ? picked : null;
+}
+
 /** Выбор модпака .mrpack через системный диалог. В предпросмотре в браузере — null. */
 export async function pickMrpack(title: string): Promise<string | null> {
   if (!isTauri) return null;
@@ -241,9 +263,29 @@ export async function saveMrpack(title: string, fileName: string): Promise<strin
   return save({ title, defaultPath: fileName, filters: [{ name: "Modrinth", extensions: ["mrpack"] }] });
 }
 
-/** Файлы, перетащенные на окно (Tauri): пути и фаза перетаскивания. В браузере — без событий. */
+/** Файлы, перетащенные на окно (Tauri): пути и фаза перетаскивания. */
 export async function onFileDrop(cb: (e: { kind: "over" | "drop" | "leave"; paths: string[] }) => void): Promise<() => void> {
-  if (!isTauri) return () => {};
+  if (!isTauri) {
+    // Предпросмотр: обычное перетаскивание браузера, вместо путей — имена файлов.
+    const names = (e: DragEvent) => [...(e.dataTransfer?.files ?? [])].map((f) => f.name);
+    const over = (e: DragEvent) => {
+      e.preventDefault();
+      cb({ kind: "over", paths: [] });
+    };
+    const leave = (e: DragEvent) => !e.relatedTarget && cb({ kind: "leave", paths: [] });
+    const drop = (e: DragEvent) => {
+      e.preventDefault();
+      cb({ kind: "drop", paths: names(e) });
+    };
+    addEventListener("dragover", over);
+    addEventListener("dragleave", leave);
+    addEventListener("drop", drop);
+    return () => {
+      removeEventListener("dragover", over);
+      removeEventListener("dragleave", leave);
+      removeEventListener("drop", drop);
+    };
+  }
   const { getCurrentWebview } = await import("@tauri-apps/api/webview");
   return getCurrentWebview().onDragDropEvent((e) => {
     const p = e.payload;

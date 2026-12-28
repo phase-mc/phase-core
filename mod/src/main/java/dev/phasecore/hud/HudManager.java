@@ -1,6 +1,7 @@
 package dev.phasecore.hud;
 
 import dev.phasecore.Features;
+import dev.phasecore.compat.GameCompat;
 import dev.phasecore.compat.GuiPose;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.ModuleManager;
@@ -8,7 +9,13 @@ import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Txt;
 import dev.phasecore.ui.screen.HudEditorScreen;
 import dev.phasecore.visual.PhaseIsland;
+//? if >=26.1 {
+/*import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.minecraft.resources.Identifier;
+*///?} else {
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+//?}
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
@@ -53,14 +60,20 @@ public final class HudManager {
     }
 
     public void register() {
+        //? if >=26.1 {
+        /*// not addLast: with a screen open the game draws its last layer, the subtitles, over that screen
+        HudElementRegistry.attachElementAfter(VanillaHudElements.PLAYER_LIST, Identifier.fromNamespaceAndPath("phase-core", "hud"),
+                this::render);
+        *///?} else {
         HudRenderCallback.EVENT.register((context, tickCounter) -> render(context));
+        //?}
     }
 
     private void render(GuiGraphics context) {
         long now = System.nanoTime();
         frames.frame(now);
         Minecraft client = Minecraft.getInstance();
-        if (client.options.hideGui || client.player == null || client.screen instanceof HudEditorScreen) {
+        if (GameCompat.hudHidden(client) || client.player == null || client.screen instanceof HudEditorScreen) {
             return;
         }
         int sw = context.guiWidth();

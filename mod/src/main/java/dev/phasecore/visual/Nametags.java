@@ -6,6 +6,7 @@ import dev.phasecore.module.ModuleCategory;
 import dev.phasecore.module.ModuleIds;
 import dev.phasecore.module.setting.BoolSetting;
 import dev.phasecore.module.setting.FloatSetting;
+import dev.phasecore.compat.GameCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.world.entity.Entity;
@@ -40,7 +41,7 @@ public final class Nametags extends Module {
             return false;
         }
         Minecraft client = Minecraft.getInstance();
-        return entity == client.player && entity == client.getCameraEntity() && Minecraft.renderNames()
+        return entity == client.player && entity == client.getCameraEntity() && !GameCompat.hudHidden(client)
                 && !client.options.getCameraType().isFirstPerson() && !entity.isInvisible() && !entity.isVehicle()
                 && (client.screen == null || client.screen instanceof ChatScreen);
     }

@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 const API: &str = "https://api.modrinth.com/v2";
 const MAX_MODS: usize = 400;
-const MAX_JAR_BYTES: u64 = 200 << 20;
+pub(crate) const MAX_JAR_BYTES: u64 = 200 << 20;
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -113,8 +113,8 @@ pub fn build_updates(
             continue;
         }
         let rec = index.record(ContentKind::Mod, file);
-        // Ядро лаунчер обновляет сам при запуске — совместимой связкой.
-        if rec.is_some_and(|r| r.core) {
+        // Ядро лаунчер обновляет сам при запуске — совместимой связкой. Закреплённое не предлагаем.
+        if rec.is_some_and(|r| r.core || r.pinned) {
             continue;
         }
         seen_projects.push(&new.project_id);
@@ -219,10 +219,19 @@ pub fn swap_in(game_dir: &Path, old_file: &str, new_name: &str, downloaded: &Pat
     Ok(final_name)
 }
 
+/// Закреплённый мод не обновляется.
+pub fn ensure_unpinned(game_dir: &Path, file: &str) -> Result<(), ApiError> {
+    if content::is_pinned(game_dir, file) {
+        return Err(ApiError::invalid_input("Версия мода закреплена. Открепите, чтобы обновить"));
+    }
+    Ok(())
+}
+
 pub async fn apply(client: &reqwest::Client, paths: &Paths, game_dir: &Path, file: &str, mc: &str) -> Result<()> {
     if !is_safe_file_name(file) || !content::base_name(file).ends_with(".jar") {
         bail!(ApiError::invalid_input("Недопустимое имя файла"));
     }
+    ensure_unpinned(game_dir, file)?;
     let old = ContentKind::Mod.dir(game_dir).join(file);
     let old_meta = std::fs::symlink_metadata(&old).map_err(|_| ApiError::not_found("Мод не найден"))?;
     if !old_meta.is_file() || old_meta.len() > MAX_JAR_BYTES {
@@ -393,5 +402,19 @@ mod tests {
         }
         let names: Vec<_> = mod_files(d.path()).into_iter().map(|f| f.0).collect();
         assert_eq!(names, ["a.jar", "b.jar.disabled"]);
+    }
+
+    #[test]
+    fn pinned_mods_are_neither_offered_nor_updated() {
+        let latest: HashMap<String, MrVersion> = serde_json::from_str(RESPONSE).unwrap();
+        let current: HashMap<String, MrVersion> = serde_json::from_str(CURRENT).unwrap();
+        let mut idx = ContentIndex::default();
+        idx.items.insert("mods/sodium-0.5.0.jar".into(), ContentRecord { pinned: true, ..Default::default() });
+        let local = vec![("sodium-0.5.0.jar".to_string(), "aaaa1111".to_string())];
+        assert!(build_updates(&local, &latest, &current, &idx, &HashMap::new(), "1.21.1").is_empty());
+        let d = TempDir::new("updpin");
+        idx.save(d.path()).unwrap();
+        assert_eq!(ensure_unpinned(d.path(), "sodium-0.5.0.jar").unwrap_err().code, ErrorCode::InvalidInput);
+        assert!(ensure_unpinned(d.path(), "other.jar").is_ok());
     }
 }

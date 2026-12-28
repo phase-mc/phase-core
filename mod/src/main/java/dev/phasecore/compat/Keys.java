@@ -108,16 +108,56 @@ public final class Keys {
     // ---- the game's own bindings ----------------------------------------------------------------
 
     public static boolean matches(KeyMapping binding, int keyCode, int scanCode) {
-        //? if >=1.21.11 {
+        //? if >=26.1 {
+        /*return binding.matches(new KeyEvent(InputCodes.gameKey(keyCode), scanCode, 0, false));
+        *///?} else if >=1.21.11 {
         /*return binding.matches(new KeyEvent(keyCode, scanCode, 0));
         *///?} else {
         return binding.matches(keyCode, scanCode);
         //?}
     }
 
+    /** The code of a key the game speaks of. */
+    public static int fromGame(int key) {
+        //? if >=26.1 {
+        /*return InputCodes.phaseKey(key);
+        *///?} else {
+        return key;
+        //?}
+    }
+
+    /** The button the game speaks of: 0 left, 1 right, 2 middle. */
+    public static int buttonFromGame(int button) {
+        //? if >=26.1 {
+        /*return InputCodes.phaseButton(button);
+        *///?} else {
+        return button;
+        //?}
+    }
+
+    /** The game's own key for a code. */
+    public static InputConstants.Key key(int keyCode) {
+        //? if >=26.1 {
+        /*return InputConstants.Type.KEYBOARD.getOrCreate(InputCodes.gameKey(keyCode));
+        *///?} else {
+        return InputConstants.Type.KEYSYM.getOrCreate(keyCode);
+        //?}
+    }
+
+    /** The game's own key for a mouse button: 0 left, 1 right, 2 middle. */
+    public static InputConstants.Key mouse(int button) {
+        //? if >=26.1 {
+        /*return InputConstants.Type.MOUSE.getOrCreate(InputCodes.gameButton(button));
+        *///?} else {
+        return InputConstants.Type.MOUSE.getOrCreate(button);
+        //?}
+    }
+
     /** The key a press belongs to, by its code or, without one, by its place on the keyboard. */
     public static InputConstants.Key pressed(int keyCode, int scanCode) {
-        //? if >=1.21.11 {
+        //? if >=26.1 {
+        /*return key(keyCode);
+        *///?} else if >=1.21.11 {
         /*return InputConstants.getKey(new KeyEvent(keyCode, scanCode, 0));
         *///?} else {
         return InputConstants.getKey(keyCode, scanCode);
@@ -135,10 +175,21 @@ public final class Keys {
 
     /** Whether a key is held now, also while a screen is open. */
     public static boolean down(int keyCode) {
-        //? if >=1.21.11 {
+        //? if >=26.1 {
+        /*return InputConstants.isKeyDown(InputCodes.gameKey(keyCode));
+        *///?} else if >=1.21.11 {
         /*return InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), keyCode);
         *///?} else {
         return InputConstants.isKeyDown(GameCompat.window(Minecraft.getInstance().getWindow()), keyCode);
+        //?}
+    }
+
+    /** Mouse movement straight from the device; null where the game always takes it so and has no option. */
+    public static OptionInstance<Boolean> rawMouse(Options o) {
+        //? if >=26.1 {
+        /*return null;
+        *///?} else {
+        return InputConstants.isRawMouseInputSupported() ? o.rawMouseInput() : null;
         //?}
     }
 
@@ -173,8 +224,8 @@ public final class Keys {
 
     /** A binding in the Phase group of the controls. */
     public static KeyMapping create(String id, int keyCode) {
-        //? if >=1.21.11 {
-        /*return new KeyMapping(id, InputConstants.Type.KEYSYM, keyCode, PHASE);
+        //? if >=26.1 {
+        /*return new KeyMapping(id, InputCodes.gameKey(keyCode), PHASE);
         *///?} else {
         return new KeyMapping(id, InputConstants.Type.KEYSYM, keyCode, PHASE);
         //?}

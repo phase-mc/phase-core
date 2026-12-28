@@ -2,6 +2,7 @@ package dev.phasecore.mixin;
 
 import dev.phasecore.PhaseCoreClient;
 import dev.phasecore.compat.GameCompat;
+import dev.phasecore.compat.Keys;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
 //? if >=1.21.11
@@ -18,7 +19,7 @@ public abstract class KeyboardMixin {
     //? if >=1.21.11 {
     /*@Inject(method = "keyPress", at = @At("HEAD"))
     private void phasecore$moduleKeys(long window, int action, KeyEvent event, CallbackInfo ci) {
-        int key = event.key();
+        int key = Keys.fromGame(event.key());
     *///?} else {
     @Inject(method = "keyPress", at = @At("HEAD"))
     private void phasecore$moduleKeys(long window, int key, int scancode, int action, int modifiers, CallbackInfo ci) {

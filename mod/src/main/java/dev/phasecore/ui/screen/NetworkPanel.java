@@ -10,13 +10,21 @@ import dev.phasecore.ui.render.Icons.Icon;
 import dev.phasecore.ui.render.Txt;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
+//? if >=26.1 {
+/*import net.minecraft.client.gui.screens.WorldOptionsScreen;
+*///?} else {
 import net.minecraft.client.gui.screens.ShareToLanScreen;
+//?}
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.commands.PublishCommand;
 import net.minecraft.util.HttpUtil;
+//? if >=26.1 {
+/*import net.minecraft.server.MinecraftServer;
+*///?} else {
 import net.minecraft.world.level.GameType;
+//?}
 
 import java.util.List;
 import java.util.Optional;
@@ -120,14 +128,22 @@ public final class NetworkPanel {
         float by = y + h - W.BUTTON_H - 10;
         W.primary(ui, g, "world#open", x + 40, by, btnW, W.BUTTON_H, open, null, true, () -> publish(client, server));
         W.secondary(ui, g, "world#more", x + 40 + btnW + 6, by, moreW, W.BUTTON_H, more, null, true,
+                //? if >=26.1 {
+                /*() -> client.gui.setScreen(new WorldOptionsScreen(screen, client.level)));
+                *///?} else {
                 () -> client.setScreen(new ShareToLanScreen(screen)));
+                //?}
         return h;
     }
 
     private void publish(Minecraft client, IntegratedServer server) {
         int port = HttpUtil.getAvailablePort();
+        //? if >=26.1 {
+        /*boolean ok = server.publishServer(MinecraftServer.MultiplayerScope.LAN, false, port);
+        *///?} else {
         GameType mode = client.gameMode != null ? client.gameMode.getPlayerMode() : GameType.SURVIVAL;
         boolean ok = server.publishServer(mode, false, port);
+        //?}
         Component text = ok ? PublishCommand.getSuccessMessage(port) : Component.translatable("commands.publish.failed");
         client.gui.getChat().addMessage(text);
         client.updateTitle();
@@ -163,7 +179,11 @@ public final class NetworkPanel {
                     : "phase-core.network.desktop.failed"));
         } else if (state == LanStatus.Desktop.NOT_INSTALLED || state == LanStatus.Desktop.UNSUPPORTED) {
             label = Txt.tr("phase-core.network.desktop.site");
+            //? if >=26.1 {
+            /*action = () -> ConfirmLinkScreen.confirmLinkNow(screen, java.net.URI.create(SITE));
+            *///?} else {
             action = () -> ConfirmLinkScreen.confirmLinkNow(screen, SITE);
+            //?}
         }
         float bw = label == null ? 0 : W.labelWidth(g, label, null, Txt.BODY) + 24;
         List<String> body = Txt.wrap(g, Txt.tr("phase-core.network.desktop.hint"), Txt.SMALL, w - 60 - bw, 2);

@@ -1,6 +1,6 @@
 # Phase Core
 
-Клиент Minecraft на Fabric: лаунчер для Windows запускает любую версию от 1.16.5, внутриигровой мод — для 1.21.1 и 1.21.11.
+Клиент Minecraft на Fabric: лаунчер для Windows запускает любую версию от 1.16.5, внутриигровой мод — для 1.21.1, 1.21.11 и 26.4.1.
 Бесплатно, без подписки и магазина, код открыт под GPL-3.0.
 
 Сайт: https://core.phase.yeskendir.com · Скачать: [Releases](https://github.com/phase-mc/phase-core/releases)
@@ -20,7 +20,7 @@
   Modrinth), «Профили» (сборки, смена версии, разбор краша и поиск виновного мода, копии миров,
   импорт и экспорт `.mrpack`), «Гардероб», «Сеть» (Phase LAN) и
   «Настройки». Оффлайн-ник без аккаунта Microsoft.
-- **Мод** (`mod/`, Fabric 1.21.1 и 1.21.11, Java 21): лобби, Пульт по Right Shift, HUD в трёх стилях и Островок,
+- **Мод** (`mod/`, Fabric 1.21.1, 1.21.11 и 26.4.1): лобби, Пульт по Right Shift, HUD в трёх стилях и Островок,
   редакторы HUD и рук, визуалы боя и мира, облик из гардероба. Русский и английский.
 - **Сайт** (`site/`): статические страницы на GitHub Pages.
 
@@ -91,7 +91,7 @@ Phase Core — неофициальный продукт для Minecraft, не 
 
 Phase Core is a Minecraft client on Fabric: a Windows launcher (Tauri 2, Svelte 5, Rust) that installs the right
 Java, any Minecraft from 1.16.5 to the latest, Fabric and a compatible set of performance mods, backs up worlds
-and finds the mod that breaks the game, plus an in-game mod for 1.21.1 and 1.21.11 with a lobby, a control panel on Right
+and finds the mod that breaks the game, plus an in-game mod for 1.21.1, 1.21.11 and 26.4.1 with a lobby, a control panel on Right
 Shift, HUD styles, combat and world visuals and a wardrobe. Free, no telemetry, code under GPL-3.0-only. The
 name, the moon mark and the mascots are not licensed for forks (see `NOTICE.md`). Build steps are above;
 official builds come from GitHub Actions with `SHA256SUMS.txt`. Not an official Minecraft product, not

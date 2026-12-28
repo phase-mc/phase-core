@@ -104,7 +104,7 @@ fn parse_id(id: &str) -> Option<(i64, BackupKind)> {
 }
 
 /// Имена, которые Windows понимает иначе, чем записано: `CON`, `NUL.x`, `мир.` = `мир`.
-fn is_windows_special(name: &str) -> bool {
+pub(crate) fn is_windows_special(name: &str) -> bool {
     let stem = name.split('.').next().unwrap_or(name).trim_end().to_ascii_uppercase();
     let numbered = |p: &str| stem.strip_prefix(p).is_some_and(|n| matches!(n.as_bytes(), [b'1'..=b'9']));
     name.ends_with('.') || matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL") || numbered("COM") || numbered("LPT")
@@ -173,7 +173,9 @@ pub fn recover(game_dir: &Path) {
                     // Замена успела пройти, а прежнее состояние уже лежит копией `restore`.
                     let _ = std::fs::remove_dir_all(&path);
                 }
-            } else if name.strip_prefix(FRESH_PREFIX).is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit())) {
+            } else if name.strip_prefix(FRESH_PREFIX).is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit()))
+                || crate::bring::is_leftover(&name)
+            {
                 let _ = std::fs::remove_dir_all(&path);
             }
         }
@@ -224,15 +226,15 @@ fn in_use(world: &Path) -> bool {
     }
 }
 
-struct Entry {
-    path: PathBuf,
+pub(crate) struct Entry {
+    pub(crate) path: PathBuf,
     /// Относительный путь через `/`.
-    name: String,
-    len: u64,
+    pub(crate) name: String,
+    pub(crate) len: u64,
 }
 
 /// Файлы мира. Ссылки и junction не раскрываются: они вели бы за пределы мира.
-fn walk(dir: &Path, prefix: &str, out: &mut Vec<Entry>) -> Result<()> {
+pub(crate) fn walk(dir: &Path, prefix: &str, out: &mut Vec<Entry>) -> Result<()> {
     for e in std::fs::read_dir(dir).with_context(|| dir.display().to_string())? {
         let e = e?;
         let name = e

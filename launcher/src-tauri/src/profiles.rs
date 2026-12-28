@@ -544,13 +544,14 @@ mod tests {
         std::fs::write(src.join("mods/a.jar"), b"x").unwrap();
         std::fs::write(src.join("saves/world/level.dat"), b"x").unwrap();
         std::fs::write(src.join("options.txt"), b"lang:ru_ru\n").unwrap();
-        std::fs::write(src.join(".phase/content.json"), b"{}").unwrap();
+        std::fs::write(src.join(".phase/content.json"), br#"{"items":{"mods/a.jar":{"pinned":true}}}"#).unwrap();
         s.set_preset("default", FpsPreset::Max).unwrap();
         let copy = s.duplicate(&paths, "default", "Копия", 9).unwrap();
         let dst = Path::new(&copy.game_dir);
         assert!(dst.join("mods/a.jar").is_file());
         assert!(dst.join("options.txt").is_file());
         assert!(dst.join(".phase/content.json").is_file());
+        assert!(crate::content::is_pinned(&dst, "a.jar"));
         assert!(!dst.join("saves").exists());
         assert_eq!(copy.fps_preset, FpsPreset::Max);
         assert_eq!(s.active_id, copy.id);

@@ -7,7 +7,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.Sheets;
 
-//? if >=1.21.11
+//? if >=1.21.11 && <26.1
 /*import it.unimi.dsi.fastutil.objects.Object2ObjectSortedMaps;*/
 
 import java.util.IdentityHashMap;
@@ -18,7 +18,9 @@ import java.util.Map;
  * through the tint, and solid layers of blocks in hand become their see-through twin. One provider and one wrapper per
  * layer, made once and reused, so drawing the hand allocates nothing. Used only on the render thread.
  */
-//? if >=1.21.11 {
+//? if >=26.1 {
+/*public final class HandTint {
+*///?} else if >=1.21.11 {
 /*public final class HandTint extends MultiBufferSource.BufferSource {
 *///?} else {
 public final class HandTint implements MultiBufferSource {
@@ -27,7 +29,9 @@ public final class HandTint implements MultiBufferSource {
     private static boolean seeThrough;
 
     private final Map<RenderType, Tinted> wrappers = new IdentityHashMap<>();
-    //? if >=1.21.11 {
+    //? if >=26.1 {
+    /*private boolean tinting;
+    *///?} else if >=1.21.11 {
     /*private MultiBufferSource.BufferSource base;
     private boolean tinting;
     *///?} else {
@@ -40,11 +44,44 @@ public final class HandTint implements MultiBufferSource {
     private float alpha = 1f;
 
     private HandTint() {
-        //? if >=1.21.11
+        //? if >=1.21.11 && <26.1
         /*super(null, Object2ObjectSortedMaps.emptyMap());*/
     }
 
-    //? if >=1.21.11 {
+    //? if >=26.1 {
+    /*/^* The game collects both hands and makes their vertices at once; from here to {@link #end} they are tinted. ^/
+    public static void start() {
+        INSTANCE.tinting = prepare();
+    }
+
+    /^* The layer to draw with in place of {@code layer}. ^/
+    public static RenderType layer(RenderType layer) {
+        if (!INSTANCE.tinting || !seeThrough) {
+            return layer;
+        }
+        if (layer == Sheets.cutoutItemSheet()) {
+            return Sheets.translucentItemSheet();
+        }
+        if (layer == Sheets.cutoutItemGlintSheet()) {
+            return Sheets.translucentItemGlintSheet();
+        }
+        if (layer == Sheets.cutoutItemGlintSpecialSheet()) {
+            return Sheets.translucentItemGlintSpecialSheet();
+        }
+        if (layer == Sheets.cutoutBlockItemSheet()) {
+            return Sheets.translucentBlockItemSheet();
+        }
+        if (layer == Sheets.cutoutBlockItemGlintSheet()) {
+            return Sheets.translucentBlockItemGlintSheet();
+        }
+        return layer == Sheets.cutoutBlockItemGlintSpecialSheet() ? Sheets.translucentBlockItemGlintSpecialSheet() : layer;
+    }
+
+    /^* The vertices of a layer through the tint: the game's own when nothing is tinted. ^/
+    public static VertexConsumer through(RenderType layer, VertexConsumer vertices) {
+        return INSTANCE.tinting ? INSTANCE.wrap(layer, vertices) : vertices;
+    }
+    *///?} else if >=1.21.11 {
     /*/^* The game collects both hands and draws them at once; from here to {@link #end} its provider is wrapped. ^/
     public static void start() {
         INSTANCE.tinting = prepare();
@@ -93,6 +130,7 @@ public final class HandTint implements MultiBufferSource {
     /** After a hand: the next one decides again. */
     public static void end() {
         seeThrough = false;
+        //? if <26.1
         INSTANCE.base = null;
         //? if >=1.21.11
         /*INSTANCE.tinting = false;*/
@@ -103,22 +141,28 @@ public final class HandTint implements MultiBufferSource {
         return seeThrough;
     }
 
+    //? if <26.1 {
     @Override
     public VertexConsumer getBuffer(RenderType layer) {
         RenderType use = layer;
         if (seeThrough && (layer == Sheets.solidBlockSheet() || layer == Sheets.cutoutBlockSheet())) {
             use = Sheets.translucentItemSheet();
         }
-        Tinted t = wrappers.get(use);
+        return wrap(use, base.getBuffer(use));
+    }
+    //?}
+
+    private Tinted wrap(RenderType layer, VertexConsumer vertices) {
+        Tinted t = wrappers.get(layer);
         if (t == null) {
             t = new Tinted();
-            wrappers.put(use, t);
+            wrappers.put(layer, t);
         }
-        t.delegate = base.getBuffer(use);
+        t.delegate = vertices;
         return t;
     }
 
-    //? if >=1.21.11 {
+    //? if >=1.21.11 && <26.1 {
     /*@Override
     public void endLastBatch() {
         base.endLastBatch();
@@ -181,6 +225,14 @@ public final class HandTint implements MultiBufferSource {
         @Override
         public VertexConsumer setLineWidth(float width) {
             delegate.setLineWidth(width);
+            return this;
+        }
+        *///?}
+
+        //? if >=26.1 {
+        /*@Override
+        public VertexConsumer setUv3(float u, float v) {
+            delegate.setUv3(u, v);
             return this;
         }
         *///?}

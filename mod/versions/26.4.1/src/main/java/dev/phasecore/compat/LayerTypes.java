@@ -1,0 +1,106 @@
+package dev.phasecore.compat;
+
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.BindGroupLayouts;
+import net.minecraft.client.renderer.oit.OitStage;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.LayeringTransform;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
+
+import java.util.Optional;
+import java.util.function.Function;
+
+/**
+ * The render layers of {@code WorldLayers}, where each one is described. Nearer is greater in the depth buffer here. With
+ * the better transparency of the game every see-through layer is drawn in three stages, each with a pipeline of its own.
+ */
+public final class LayerTypes {
+    private static final DepthStencilState TESTED = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false);
+    private static final DepthStencilState WRITTEN = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true);
+    private static final DepthStencilState IGNORED = new DepthStencilState(CompareOp.ALWAYS_PASS, false);
+    private static final ColorTargetState BLENDED = new ColorTargetState(BlendFunction.TRANSLUCENT);
+
+    public static final RenderType QUADS = quads("quads", staged("quads", TESTED), true);
+    /** Blended in name only, so that it goes right after the shape itself; no colour is written. */
+    public static final RenderType QUADS_DEPTH = quads("quads_depth",
+            once(quadPipeline("quads_depth").withColorTargetState(new ColorTargetState(Optional.of(BlendFunction.TRANSLUCENT), 0))
+                    .withDepthStencilState(WRITTEN)), false);
+    public static final RenderType QUADS_WALLS = quads("quads_walls", staged("quads_walls", IGNORED), true);
+    public static final RenderType SOLID = RenderType.create("phase_core_solid", RenderSetup.builder(
+            once(quadPipeline("solid").withColorTargetState(ColorTargetState.DEFAULT).withDepthStencilState(WRITTEN))).createRenderSetup());
+
+    private LayerTypes() {
+    }
+
+    /** Flat colours over the world, seen from both sides. */
+    private static RenderPipeline.Builder quadPipeline(String name) {
+        return RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+                .withLocation(Identifier.fromNamespaceAndPath("phase-core", "pipeline/" + name))
+                .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+                .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+                .withVertexShader("core/position_color")
+                .withFragmentShader("core/position_color")
+                .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
+                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withCull(false);
+    }
+
+    /** A layer without the stages of the better transparency. */
+    private static Function<OitStage, RenderPipeline> once(RenderPipeline.Builder builder) {
+        RenderPipeline pipeline = ShaderPrograms.basic(builder.build());
+        return stage -> stage == null ? pipeline : null;
+    }
+
+    private static Function<OitStage, RenderPipeline> staged(String name, DepthStencilState depth) {
+        RenderPipeline plain = ShaderPrograms.basic(quadPipeline(name).withColorTargetState(BLENDED).withDepthStencilState(depth).build());
+        RenderPipeline bounds = stage(name + "_bounds", RenderPipelines.OIT_DEPTH_BOUNDS_SNIPPET, depth);
+        RenderPipeline transmittance = stage(name + "_transmittance", RenderPipelines.OIT_TRANSMITTANCE_SNIPPET, depth);
+        RenderPipeline accumulate = stage(name + "_accumulate", RenderPipelines.OIT_ACCUMULATE_SNIPPET, depth);
+        return stage -> stage == null ? plain : switch (stage) {
+            case DEPTH_BOUNDS -> bounds;
+            case TRANSMITTANCE -> transmittance;
+            case ACCUMULATE -> accumulate;
+        };
+    }
+
+    private static RenderPipeline stage(String name, RenderPipeline.Snippet snippet, DepthStencilState depth) {
+        return quadPipeline(name).withSnippet(snippet).withDepthStencilState(depth).build();
+    }
+
+    private static RenderType quads(String name, Function<OitStage, RenderPipeline> pipelines, boolean sorted) {
+        RenderSetup.RenderSetupBuilder setup = RenderSetup.builder(pipelines).setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING);
+        return RenderType.create("phase_core_" + name, (sorted ? setup.sortOnUpload() : setup).createRenderSetup());
+    }
+
+    /** The bare depth has no place among the stages of the better transparency. */
+    static boolean skipped(RenderType layer, Minecraft client) {
+        return layer == QUADS_DEPTH && client.gameRenderer.useImprovedTransparency();
+    }
+
+    static boolean isLines(RenderType layer) {
+        return layer == lines(1f);
+    }
+
+    /** The game's own line layer. The width belongs to every vertex here. */
+    public static RenderType lines(float pixels) {
+        return RenderTypes.linesTranslucentNoDepthWrite();
+    }
+
+    /** One end of a line, {@code pixels} physical pixels wide. */
+    public static void lineVertex(VertexConsumer v, PoseStack.Pose e, float x, float y, float z, float dx, float dy, float dz, float pixels,
+                                  int color) {
+        v.addVertex(e, x, y, z).setColor(color).setNormal(e, dx, dy, dz).setLineWidth(pixels);
+    }
+}

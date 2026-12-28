@@ -1,5 +1,6 @@
 package dev.phasecore.ui.settings;
 
+import dev.phasecore.compat.GameCompat;
 import dev.phasecore.engine.ShaderEngine;
 import dev.phasecore.ui.Ui;
 import dev.phasecore.ui.W;
@@ -10,7 +11,6 @@ import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Icons;
 import dev.phasecore.ui.render.Icons.Icon;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 
 import java.nio.file.Path;
@@ -98,7 +98,7 @@ final class ShaderList implements Form.Block {
     private void openFolder() {
         Minecraft mc = Minecraft.getInstance();
         Path dir = ShaderEngine.ensureShaderpacksDir(mc != null ? mc.gameDirectory.toPath() : null);
-        Util.getPlatform().openFile(dir.toFile());
+        GameCompat.openFolder(dir);
     }
 
     private List<String> filtered() {

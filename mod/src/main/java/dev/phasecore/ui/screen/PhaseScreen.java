@@ -94,7 +94,11 @@ public abstract class PhaseScreen extends GameScreen {
             g.flush();
             GuiPose.push(context);
             GuiPose.scale(context, 1f / scale.toGuiX, 1f / scale.toGuiY);
+            //? if >=26.1 {
+            /*extractPanorama(context);
+            *///?} else {
             renderPanorama(context, delta);
+            //?}
             if (!Motion.instant()) {
                 blurBehind(context, delta);
             }
@@ -112,12 +116,7 @@ public abstract class PhaseScreen extends GameScreen {
     protected abstract void renderUi(Gfx g, float mouseX, float mouseY, float delta);
 
     @Override
-    public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {
-        // drawn in render()
-    }
-
-    @Override
-    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    protected void frame(GuiGraphics context, int mouseX, int mouseY, float delta) {
         if (scale == null || !scale.matchesCurrent()) {
             scale = UiScale.current();
             uw = scale.width;

@@ -1,6 +1,12 @@
 plugins {
-    id 'net.fabricmc.fabric-loom-remap' version '1.19.7'
+    id 'net.fabricmc.fabric-loom-remap' version '1.19.7' apply false
+    id 'net.fabricmc.fabric-loom' version '1.19.7' apply false
 }
+
+// From 26.1 on the game comes with its real names: nothing is remapped, and it runs on Java 25.
+def realNames = stonecutter.current.parsed.matches('>=26.1')
+def javaVersion = realNames ? 25 : 21
+apply plugin: realNames ? 'net.fabricmc.fabric-loom' : 'net.fabricmc.fabric-loom-remap'
 
 version = project.mod_version
 group = project.maven_group
@@ -13,7 +19,7 @@ repositories {
     mavenCentral()
 }
 
-// Classes that only got another name or package in 1.21.11. Everything else that differs between versions sits in
+// Names that only changed or moved, by the version that did it. Everything else that differs between versions sits in
 // dev.phasecore.compat, in the mixins and in versions/<minecraft>/src/.
 stonecutter {
     replacements.string(current.parsed.matches('>=1.21.11')) {
@@ -23,13 +29,41 @@ stonecutter {
         replace 'net.minecraft.client.resources.PlayerSkin;', 'net.minecraft.world.entity.player.PlayerSkin;'
         replace 'EditServerScreen', 'ManageServerScreen'
     }
+    replacements.string(current.parsed.matches('>=26.1')) {
+        replace 'GuiGraphics', 'GuiGraphicsExtractor'
+        replace 'org.lwjgl.glfw.GLFW;', 'dev.phasecore.compat.GLFW;'
+        replace 'net.minecraft.client.renderer.MultiBufferSource;', 'dev.phasecore.compat.MultiBufferSource;'
+        replace 'net.minecraft.client.renderer.texture.DynamicTexture;', 'dev.phasecore.compat.DynamicTexture;'
+        replace 'net.minecraft.client.GuiMessage;', 'net.minecraft.client.multiplayer.chat.GuiMessage;'
+        replace 'ClickType', 'ContainerInput'
+        replace 'm.mulPose(', 'm.rotate('
+        replace 'minecraft.setScreen(', 'minecraft.gui.setScreen('
+        replace 'client.setScreen(', 'client.gui.setScreen('
+        replace 'mc.setScreen(', 'mc.gui.setScreen('
+        replace 'client.screen ', 'client.gui.screen() '
+        replace 'client.gui.get', 'client.gui.hud.get'
+        replace 'context.drawString(', 'context.text('
+        replace 'context.renderItem(', 'context.item('
+        replace 'context.renderItemDecorations(', 'context.itemDecorations('
+        replace 'ctx().drawString(', 'ctx().text('
+        replace 'ctx().renderItem(', 'ctx().item('
+        replace 'ctx().renderItemDecorations(', 'ctx().itemDecorations('
+        replace 'difficulty." + d.getKey()', 'difficulty." + d.getSerializedName()'
+        replace 'Chat().addMessage(', 'Chat().addClientSystemMessage('
+        replace 'contents.stream().count()', 'contents.size()'
+        replace 'net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper', 'net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper'
+        replace 'KeyBindingHelper.registerKeyBinding(', 'KeyMappingHelper.registerKeyMapping('
+    }
 }
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings loom.officialMojangMappings()
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    if (!realNames) {
+        mappings loom.officialMojangMappings()
+    }
+    def mod = realNames ? 'implementation' : 'modImplementation'
+    add(mod, "net.fabricmc:fabric-loader:${project.loader_version}")
+    add(mod, "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}")
 
     testImplementation 'com.google.code.gson:gson:2.11.0'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.3'
@@ -75,14 +109,15 @@ processResources {
     exclude 'assets/phase-core/font/inter/**'
     inputs.property 'version', project.version
     inputs.property 'minecraft_version', project.minecraft_version
+    inputs.property 'java_version', javaVersion
     filesMatching('fabric.mod.json') {
-        expand 'version': project.version, 'minecraft_version': project.minecraft_version
+        expand 'version': project.version, 'minecraft_version': project.minecraft_version, 'java_version': javaVersion
     }
 }
 
 // Gradle runs on JDK 25 (gradle/gradle-daemon-jvm.properties), but the game starts on the Java its players have.
 tasks.withType(JavaExec).configureEach {
-    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(javaVersion) }
 }
 
 loom {
@@ -92,7 +127,7 @@ loom {
 
 // The mod jars of all versions land in mod/build/libs/, where the launcher's release script and CI take them. The jar
 // for 1.21.1 has the plain name, the others name their Minecraft version.
-tasks.named('remapJar') {
+tasks.named(realNames ? 'jar' : 'remapJar') {
     destinationDirectory = rootProject.layout.buildDirectory.dir('libs')
     if (project.minecraft_version != '1.21.1') {
         archiveClassifier = "mc${project.minecraft_version}"
@@ -100,13 +135,13 @@ tasks.named('remapJar') {
 }
 
 tasks.withType(JavaCompile).configureEach {
-    it.options.release = 21
+    it.options.release = javaVersion
     it.options.encoding = 'UTF-8'
 }
 
 java {
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+    sourceCompatibility = JavaVersion.toVersion(javaVersion)
+    targetCompatibility = JavaVersion.toVersion(javaVersion)
 }
 
 test {

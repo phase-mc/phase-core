@@ -319,7 +319,7 @@ public final class PhaseIsland extends HudModule {
             int key;
             if (world) {
                 // the server's own time, also while the atmosphere shows another one
-                long server = client.level.getLevelData().getDayTime();
+                long server = GameCompat.serverDayTime(client.level);
                 int t = (int) Math.floorMod(server, 24000L);
                 key = t * 60 / 1000 | 1 << 20;
                 moonPhase = GameCompat.moonPhase(client.level, server);

@@ -73,6 +73,16 @@ pub fn is_valid_id(id: &str) -> bool {
     parse(id).is_some()
 }
 
+/// Мир, записанный игрой `world` (имя версии из `level.dat`), новее релиза `profile`.
+/// Снимки (`25w14a`) номера релиза не имеют — о них предупреждаем всегда.
+pub fn world_is_newer(world: &str, profile: &str) -> bool {
+    let number: String = world.chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+    match (parse(&number), parse(profile)) {
+        (Some(w), Some(p)) => w > p,
+        _ => world.as_bytes().get(2) == Some(&b'w'),
+    }
+}
+
 /// Корректный номер релиза не старше 1.16.5 (есть ли он в списке — `ensure_supported`).
 pub fn in_range(id: &str) -> bool {
     parse(id).is_some_and(|v| v >= MIN)
@@ -204,6 +214,14 @@ pub async fn ensure_supported(client: &reqwest::Client, paths: &Paths, id: &str)
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn newer_worlds() {
+        use super::world_is_newer as newer;
+        assert!(newer("1.21.4", "1.21.1") && newer("26.1", "1.21.11") && newer("25w14a", "1.21.1"));
+        assert!(!newer("1.21.1", "1.21.1") && !newer("1.20.4", "1.21.1") && !newer("1.21.1-rc1", "1.21.1"));
+        assert!(!newer("1.21 Pre-Release 1", "1.21") && !newer("что-то", "1.21.1"));
+    }
+
     use super::*;
     use crate::error::ErrorCode;
     use crate::util::TempDir;

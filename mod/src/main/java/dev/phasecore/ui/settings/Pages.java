@@ -1,6 +1,5 @@
 package dev.phasecore.ui.settings;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import dev.phasecore.Features;
 import dev.phasecore.compat.GameCompat;
 import dev.phasecore.compat.GraphicsOptions;
@@ -24,6 +23,7 @@ import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.network.chat.Component;
@@ -431,8 +431,9 @@ final class Pages {
         f.slider("controls.sensitivity", tr("sensitivity"), 0, 1, 0.005, () -> o.sensitivity().get(),
                 v -> o.sensitivity().set(v), v -> Math.round(v * 200) + "%", true)
                 .hint(tr("sensitivity.hint")).context("mouse sensitivity мышь чувствительность");
-        if (InputConstants.isRawMouseInputSupported()) {
-            f.toggle("controls.raw", tr("raw_input"), () -> o.rawMouseInput().get(), v -> o.rawMouseInput().set(v))
+        OptionInstance<Boolean> raw = Keys.rawMouse(o);
+        if (raw != null) {
+            f.toggle("controls.raw", tr("raw_input"), raw::get, raw::set)
                     .hint(tr("raw_input.hint")).context("raw input прямой ввод мышь");
         }
         f.toggle("controls.invert", tr("invert_mouse"), () -> Keys.invertMouse(o).get(), v -> Keys.invertMouse(o).set(v))

@@ -1,5 +1,6 @@
 package dev.phasecore.ui.settings;
 
+import dev.phasecore.compat.Keys;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.phasecore.ui.KeyLabels;
 import dev.phasecore.ui.Ui;
@@ -147,7 +148,7 @@ final class KeyboardMap implements Form.Block {
             float ry = oy + r * rowStep + (r == 0 ? 0f : u * 0.15f);
             for (Cap c : MAIN[r]) {
                 if (c.code != Integer.MIN_VALUE) {
-                    key(g, ui, InputConstants.Type.KEYSYM.getOrCreate(c.code), c.label, cx, ry, c.w * u, u, text, tooltip);
+                    key(g, ui, Keys.key(c.code), c.label, cx, ry, c.w * u, u, text, tooltip);
                 }
                 cx += c.w * u;
             }
@@ -159,7 +160,7 @@ final class KeyboardMap implements Form.Block {
             for (Cap c : NAV[r]) {
                 if (c.code != Integer.MIN_VALUE) {
                     // one-unit keys with four-letter names (Home, PgUp) get a size smaller in the compact map
-                    key(g, ui, InputConstants.Type.KEYSYM.getOrCreate(c.code), c.label, cx, ry, u, u, compact ? 0.62f : text, tooltip);
+                    key(g, ui, Keys.key(c.code), c.label, cx, ry, u, u, compact ? 0.62f : text, tooltip);
                 }
                 cx += c.w * u;
             }
@@ -251,17 +252,17 @@ final class KeyboardMap implements Form.Block {
         float bh = h * 0.40f;
         float half = (bw - in * 2f - wheelW - 4f) / 2f;
         float br = Math.min(r - in, 10f);
-        button(g, ui, InputConstants.Type.MOUSE.getOrCreate(GLFW.GLFW_MOUSE_BUTTON_LEFT), "L", bx + in, y + in, half, bh, br, tooltip);
-        button(g, ui, InputConstants.Type.MOUSE.getOrCreate(GLFW.GLFW_MOUSE_BUTTON_RIGHT), "R", bx + bw - in - half, y + in, half, bh, br,
+        button(g, ui, Keys.mouse(GLFW.GLFW_MOUSE_BUTTON_LEFT), "L", bx + in, y + in, half, bh, br, tooltip);
+        button(g, ui, Keys.mouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT), "R", bx + bw - in - half, y + in, half, bh, br,
                 tooltip);
-        button(g, ui, InputConstants.Type.MOUSE.getOrCreate(GLFW.GLFW_MOUSE_BUTTON_MIDDLE), "", bx + (bw - wheelW) / 2f, y + in + bh * 0.18f,
+        button(g, ui, Keys.mouse(GLFW.GLFW_MOUSE_BUTTON_MIDDLE), "", bx + (bw - wheelW) / 2f, y + in + bh * 0.18f,
                 wheelW, bh * 0.5f, wheelW / 2f, tooltip);
         g.hline(bx + in, y + in + bh + 3f, bw - in * 2f, Colors.LINE);
         float sw = Math.max(6f, bw * 0.16f);
         float sh = h * 0.12f;
         float sy = y + in + bh + 10f;
-        button(g, ui, InputConstants.Type.MOUSE.getOrCreate(GLFW.GLFW_MOUSE_BUTTON_5), "5", bx - sw * 0.6f, sy, sw, sh, 2.5f, tooltip);
-        button(g, ui, InputConstants.Type.MOUSE.getOrCreate(GLFW.GLFW_MOUSE_BUTTON_4), "4", bx - sw * 0.6f, sy + sh + 3f, sw, sh, 2.5f,
+        button(g, ui, Keys.mouse(GLFW.GLFW_MOUSE_BUTTON_5), "5", bx - sw * 0.6f, sy, sw, sh, 2.5f, tooltip);
+        button(g, ui, Keys.mouse(GLFW.GLFW_MOUSE_BUTTON_4), "4", bx - sw * 0.6f, sy + sh + 3f, sw, sh, 2.5f,
                 tooltip);
         Txt.drawCenter(g, Txt.tr("phase-core.settings.controls.mouse"), bx + bw / 2f, y + h - 16f, Txt.SMALL, Colors.ASH);
     }

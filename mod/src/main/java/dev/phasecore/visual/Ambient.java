@@ -100,7 +100,7 @@ public final class Ambient extends Module {
 
     /** Fireflies come out between dusk and dawn of the time the player sees. */
     private static boolean night(ClientLevel world) {
-        long t = Math.floorMod(world.getDayTime(), 24000L);
+        long t = Math.floorMod(GameCompat.dayTime(world), 24000L);
         return t >= 12600L && t <= 23400L;
     }
 

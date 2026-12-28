@@ -44,7 +44,6 @@ import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Icons;
 import dev.phasecore.ui.render.Icons.Icon;
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.Util;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
@@ -1044,7 +1043,7 @@ final class VisualsScreen {
         Features.hitSounds.folders();
         java.nio.file.Path dir = Features.hitSounds.folder(false);
         if (dir != null) {
-            Util.getPlatform().openFile(dir.getParent().toFile());
+            GameCompat.openFolder(dir.getParent());
         }
     }
 

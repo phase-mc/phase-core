@@ -1,5 +1,6 @@
 package dev.phasecore.engine;
 
+import dev.phasecore.compat.GameCompat;
 import dev.phasecore.compat.GraphicsOptions;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.CloudStatus;
@@ -100,7 +101,7 @@ public final class GraphicsEngine {
 
     public static void reloadWorld(Minecraft mc) {
         if (mc != null && mc.levelRenderer != null) {
-            mc.levelRenderer.allChanged();
+            GameCompat.rebuildWorld(mc);
         }
     }
 

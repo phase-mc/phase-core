@@ -1,10 +1,11 @@
 <script lang="ts">
   // Логи профиля: во время игры — живой вывод, иначе — хвост logs/latest.log последнего запуска.
-  import { Check, Copy, FolderOpen, RefreshCw, ScrollText } from "@lucide/svelte";
+  import { Check, CircleAlert, Copy, FolderOpen, RefreshCw, ScrollText, Search } from "@lucide/svelte";
   import { tick } from "svelte";
   import { api, type Profile, type ProfileLog } from "../../lib/api";
   import { formatAgo, formatNumber } from "../../lib/format";
   import { t } from "../../lib/i18n/index.svelte";
+  import { errorStarts, findLines, lineKind, nextOf } from "../../lib/logs";
   import { app, errorText } from "../../lib/stores/app.svelte";
 
   let { profile }: { profile: Profile } = $props();
@@ -15,6 +16,8 @@
   let copied = $state(false);
   let box = $state<HTMLDivElement | null>(null);
   let follow = true;
+  let query = $state("");
+  let at = $state<number | null>(null);
 
   const live = $derived(app.game.phase === "running" && app.game.profileId === profile.id);
   const lines = $derived(live ? app.logs.map((l) => l.line) : (saved?.lines ?? []));
@@ -58,10 +61,16 @@
     }
   }
 
-  function kind(line: string) {
-    if (/\b(ERROR|FATAL)\b|Exception|Caused by/.test(line)) return "err";
-    if (/\bWARN\b/.test(line)) return "warn";
-    return "";
+  const errors = $derived(errorStarts(lines));
+  const found = $derived(findLines(lines, query));
+
+  /** К следующей строке списка: лог перестаёт прокручиваться сам, пока его не вернут в самый низ. */
+  function jump(list: number[], back = false) {
+    const next = nextOf(list, at, back);
+    if (next === null || !box) return;
+    at = next;
+    follow = false;
+    box.querySelector(`[data-i="${next}"]`)?.scrollIntoView({ block: "center" });
   }
 </script>
 
@@ -78,6 +87,29 @@
     </span>
     {#if lines.length}<span class="caption num">{t("profiles.logs.lines", { n: formatNumber(lines.length) })}</span>{/if}
     <span class="grow"></span>
+    {#if errors.length}
+      <button class="btn btn-secondary btn-sm" title={t("profiles.logs.toError")} onclick={() => jump(errors)}><CircleAlert size={14} />{t("profiles.logs.errors", { n: errors.length })}</button>
+    {/if}
+    {#if lines.length}
+      <div class="field-icon find">
+        <Search size={14} />
+        <input
+          class="field"
+          placeholder={t("profiles.logs.find")}
+          aria-label={t("profiles.logs.find")}
+          spellcheck="false"
+          bind:value={query}
+          oninput={() => {
+            at = null;
+            jump(found);
+          }}
+          onkeydown={(e) => {
+            if (e.key === "Enter") jump(found, e.shiftKey);
+          }}
+        />
+        {#if query.trim()}<span class="hits caption num" aria-live="polite">{found.length && at !== null ? found.indexOf(at) + 1 : 0}/{found.length}</span>{/if}
+      </div>
+    {/if}
     {#if !live}
       <button class="btn btn-secondary btn-sm" disabled={loading} onclick={load}><RefreshCw size={14} />{t("profiles.logs.refresh")}</button>
     {/if}
@@ -100,7 +132,7 @@
       </div>
     {:else}
       {#each lines as line, i (i)}
-        <div class="line {kind(line)}">{line}</div>
+        <div class="line {lineKind(line)}" class:at={i === at} data-i={i}>{line}</div>
       {/each}
     {/if}
   </div>
@@ -129,6 +161,42 @@
   }
   .grow {
     flex: 1;
+  }
+  .pl {
+    container-type: inline-size;
+  }
+  /* Узкий лист-инспектор: кнопки в две строки, поиск забирает остаток. */
+  @container (max-width: 640px) {
+    .toolbar {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .grow {
+      flex: 1 0 100%;
+      height: 0;
+    }
+    .toolbar .find {
+      flex: 1;
+      min-width: 150px;
+    }
+  }
+  .find {
+    position: relative;
+    width: 190px;
+  }
+  .find .field {
+    height: 32px;
+    padding-right: 52px;
+    font-size: 13px;
+  }
+  .hits {
+    position: absolute;
+    top: 50%;
+    right: 10px;
+    transform: translateY(-50%);
+  }
+  .line.at {
+    background: var(--acc-tint);
   }
   .out {
     flex: 1;

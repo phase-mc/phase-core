@@ -9,7 +9,6 @@ import dev.phasecore.ui.render.Txt;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.Mth;
 
 /**
  * Look around 360° without turning the player: while the key is held (or toggled) the camera
@@ -88,7 +87,7 @@ public final class FreelookModule extends ActionKeyModule {
     /** Mouse movement while active; same scale as vanilla look input. */
     public void look(double dx, double dy) {
         yaw += (float) dx * 0.15f;
-        pitch = Mth.clamp(pitch + (float) dy * 0.15f, -90f, 90f);
+        pitch = Math.clamp(pitch + (float) dy * 0.15f, -90f, 90f);
     }
 
     @Override

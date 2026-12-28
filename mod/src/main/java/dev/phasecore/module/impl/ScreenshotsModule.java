@@ -13,7 +13,6 @@ import dev.phasecore.ui.render.Txt;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import org.lwjgl.glfw.GLFWNativeWin32;
 
 import java.nio.file.Path;
 import java.util.function.Consumer;
@@ -39,7 +38,7 @@ public final class ScreenshotsModule extends Module {
                 return;
             }
             Minecraft client = Minecraft.getInstance();
-            boolean copied = copy.active() && ClipboardImage.copy(file, GLFWNativeWin32.glfwGetWin32Window(GameCompat.window(client.getWindow())));
+            boolean copied = copy.active() && ClipboardImage.copy(file, GameCompat.windowsHandle(client.getWindow()));
             if (chat.on()) {
                 receiver.accept(message);
             }

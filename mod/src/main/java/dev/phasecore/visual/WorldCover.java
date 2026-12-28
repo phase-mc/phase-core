@@ -45,12 +45,12 @@ public final class WorldCover {
             return;
         }
         lastTry = now;
-        if (client.levelRenderer.countRenderedSections() <= 10 || !client.levelRenderer.hasRenderedAllSections()) {
+        if (!GameCompat.worldDrawn(client)) {
             return;
         }
         try {
             Path target = server.getWorldPath(LevelResource.ROOT).normalize().resolve(FILE);
-            GameCompat.screenshot(client.getMainRenderTarget(), frame -> Util.ioPool().execute(() -> write(frame, target)));
+            GameCompat.screenshot(GameCompat.frame(client), frame -> Util.ioPool().execute(() -> write(frame, target)));
         } catch (RuntimeException e) {
             LOGGER.warn("Phase Core: could not capture the world cover", e);
             return;

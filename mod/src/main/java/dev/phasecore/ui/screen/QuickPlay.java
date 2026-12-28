@@ -152,7 +152,7 @@ public final class QuickPlay {
 
     private void closeCover() {
         if (coverTexture != null) {
-            client.getTextureManager().release(COVER_ID);
+            GameCompat.release(COVER_ID);
             coverTexture.close();
             coverTexture = null;
         }
@@ -198,7 +198,7 @@ public final class QuickPlay {
                 }
                 closeCover();
                 coverTexture = GameCompat.texture("Phase Core world cover", square, true);
-                client.getTextureManager().register(COVER_ID, coverTexture);
+                GameCompat.register(COVER_ID, coverTexture);
             }
         } catch (Exception e) {
             closeCover();

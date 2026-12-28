@@ -331,7 +331,7 @@ public final class ModulesScreen extends PhaseScreen implements ModuleList.Host,
                 g.flush();
                 GuiPose.push(context);
                 GuiPose.scale(context, 1f / scale.toGuiX, 1f / scale.toGuiY);
-                lobby.render(context, -1, -1, delta);
+                lobby.frame(context, -1, -1, delta);
                 GuiPose.pop(context);
                 // the lobby's text and icons wrote depth: without this they would show through the window
                 GuiPose.cut(context);

@@ -550,7 +550,7 @@ public final class SettingsScreen extends PhaseScreen {
         float y = scale.toUnitsY(mouseY);
         if (capture != null) {
             // any mouse button can be bound, like in the vanilla controls
-            bind(capture, InputConstants.Type.MOUSE.getOrCreate(button));
+            bind(capture, Keys.mouse(button));
             return true;
         }
         focus = inside(navField, x, y) ? Focus.NAV : inside(pageField, x, y) && pageVisibleField() ? Focus.PAGE : Focus.NONE;

@@ -1,5 +1,6 @@
 package dev.phasecore.ui;
 
+import dev.phasecore.compat.Keys;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import org.lwjgl.glfw.GLFW;
@@ -176,7 +177,7 @@ public final class KeyLabels {
         if (latin != null) {
             return latin;
         }
-        return of(InputConstants.Type.KEYSYM.getOrCreate(keyCode));
+        return of(Keys.key(keyCode));
     }
 
     public static String keystroke(KeyMapping binding) {

@@ -10,7 +10,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** "Fast screens": menus skip the full-screen blur pass. */
 @Mixin(Screen.class)
 public abstract class ScreenMixin {
+    //? if >=26.1 {
+    /*@Inject(method = "extractBlurredBackground", at = @At("HEAD"), cancellable = true)
+    *///?} else {
     @Inject(method = "renderBlurredBackground", at = @At("HEAD"), cancellable = true)
+    //?}
     private void phasecore$skipBlur(CallbackInfo ci) {
         if (Features.on(Features.fastScreens) && Features.fastScreens.noBlur.on()) {
             ci.cancel();

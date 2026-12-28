@@ -101,14 +101,14 @@ public final class PlayerPreview {
         float wantYaw = (float) Math.toDegrees(Math.atan((cx - mouseX) / (height * 0.9f))) * 0.9f;
         float wantPitch = (float) Math.toDegrees(Math.atan((headY - mouseY) / (height * 0.9f))) * -0.6f;
         float rel = Mth.wrapDegrees(wantYaw - spin);
-        rel = Mth.clamp(rel, -45f, 45f);
+        rel = Math.clamp(rel, -45f, 45f);
         if (Motion.reduced()) {
             rel = 0f;
             wantPitch = 0f;
         }
         float k = 1f - (float) Math.exp(-dt * 10f);
         headYaw += (rel - headYaw) * k;
-        headPitch += (Mth.clamp(wantPitch, -25f, 25f) - headPitch) * k;
+        headPitch += (Math.clamp(wantPitch, -25f, 25f) - headPitch) * k;
 
         g.flush();
         float raise = 0f;

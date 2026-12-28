@@ -1,5 +1,6 @@
 package dev.phasecore.mixin;
 
+//? if <26.1 {
 import dev.phasecore.Features;
 import dev.phasecore.compat.Keys;
 import net.minecraft.client.Minecraft;
@@ -51,3 +52,4 @@ public abstract class HandledScreenMixin {
         }
     }
 }
+//?}

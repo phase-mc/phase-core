@@ -11,6 +11,7 @@
   let version = $state("");
   let versions = $state<GameVersion[]>([]);
   let mods = $state<VersionChangeItem[] | null>(null);
+  let unpinned = $state<string[]>([]);
   let error = $state<string | null>(null);
   let working = $state(false);
   let asked = 0;
@@ -49,7 +50,9 @@
     error = null;
     try {
       const r = await api.profileVersionCheck(id, v);
-      if (n === asked) mods = r.mods;
+      if (n !== asked) return;
+      mods = r.mods;
+      unpinned = r.unpinned;
     } catch (e) {
       if (n === asked) error = errorText(e);
     }
@@ -122,6 +125,7 @@
               {#each off as m (m.file)}<li class="truncate-1">{m.name}</li>{/each}
             </ul>
           {/if}
+          {#if unpinned.length}<p class="caption offt">{t("profiles.change.unpinned", { list: unpinned.join(", ") })}</p>{/if}
         {/if}
       </div>
 

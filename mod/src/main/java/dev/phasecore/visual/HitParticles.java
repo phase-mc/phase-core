@@ -71,7 +71,7 @@ public final class HitParticles extends Module {
         double now = Motion.millis();
         float base = size.value() * (boost ? 1.25f : 1f);
         // the burst leans toward the one who hit, so it isn't swallowed by the target's body
-        Vec3 eye = GameCompat.position(Minecraft.getInstance().gameRenderer.getMainCamera());
+        Vec3 eye = GameCompat.position(GameCompat.camera(Minecraft.getInstance()));
         double dx = eye.x - at.x;
         double dy = eye.y - at.y;
         double dz = eye.z - at.z;

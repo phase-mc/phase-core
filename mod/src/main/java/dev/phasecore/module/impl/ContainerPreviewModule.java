@@ -7,7 +7,11 @@ import dev.phasecore.module.ModuleCategory;
 import dev.phasecore.module.ModuleIds;
 import dev.phasecore.module.setting.ChoiceSetting;
 import dev.phasecore.ui.ContainerTooltip;
+//? if >=26.1 {
+/*import net.fabricmc.fabric.api.client.rendering.v1.ClientTooltipComponentCallback;
+*///?} else {
 import net.fabricmc.fabric.api.client.rendering.v1.TooltipComponentCallback;
+//?}
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
@@ -39,7 +43,11 @@ public final class ContainerPreviewModule extends Module {
     }
 
     public static void register() {
+        //? if >=26.1 {
+        /*ClientTooltipComponentCallback.EVENT.register(data -> data instanceof Contents contents ? grid(contents) : null);
+        *///?} else {
         TooltipComponentCallback.EVENT.register(data -> data instanceof Contents contents ? grid(contents) : null);
+        //?}
     }
 
     private static ContainerTooltip grid(Contents contents) {

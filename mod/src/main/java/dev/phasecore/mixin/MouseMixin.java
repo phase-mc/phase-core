@@ -3,6 +3,7 @@ package dev.phasecore.mixin;
 import dev.phasecore.Features;
 import dev.phasecore.PhaseCoreClient;
 import dev.phasecore.compat.GameCompat;
+import dev.phasecore.compat.Keys;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 //? if >=1.21.11
@@ -19,7 +20,7 @@ public abstract class MouseMixin {
     //? if >=1.21.11 {
     /*@Inject(method = "onButton", at = @At("HEAD"))
     private void phasecore$clicks(long window, MouseButtonInfo info, int action, CallbackInfo ci) {
-        int button = info.button();
+        int button = Keys.buttonFromGame(info.button());
     *///?} else {
     @Inject(method = "onPress", at = @At("HEAD"))
     private void phasecore$clicks(long window, int button, int action, int mods, CallbackInfo ci) {

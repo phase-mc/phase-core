@@ -1,0 +1,18 @@
+package dev.phasecore.mixin;
+
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import dev.phasecore.Features;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.level.biome.Biome;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+
+/** Atmosphere: snow instead of rain, with no splashes and no sound of drops. Dry biomes stay dry. */
+@Mixin(ClientLevel.class)
+public abstract class WeatherMixin {
+    @ModifyReturnValue(method = "getPrecipitationAt", at = @At("RETURN"))
+    private Biome.Precipitation phasecore$snow(Biome.Precipitation precipitation) {
+        return precipitation == Biome.Precipitation.RAIN && Features.on(Features.atmosphere) && Features.atmosphere.snow()
+                ? Biome.Precipitation.SNOW : precipitation;
+    }
+}

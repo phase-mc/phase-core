@@ -65,6 +65,8 @@ pub struct InstalledItem {
     pub project_id: Option<String>,
     pub icon_url: Option<String>,
     pub size_bytes: u64,
+    /// Версия закреплена: мод не обновляется.
+    pub pinned: bool,
 }
 
 // ---------- индекс .phase/content.json ----------
@@ -79,6 +81,21 @@ pub struct ContentRecord {
     pub icon_url: Option<String>,
     /// Часть ядра Phase (ядро оптимизации, свой мод, Companion).
     pub core: bool,
+    /// Игрок закрепил версию: обновления этот файл не трогают.
+    pub pinned: bool,
+}
+
+impl ContentRecord {
+    /// Запись заведена только ради закрепления и об источнике файла не говорит: файл остаётся игрока.
+    pub fn is_pin_only(&self) -> bool {
+        *self == ContentRecord { pinned: true, ..Default::default() }
+    }
+
+    /// Файл игрока: только закрепление или название брошенного им файла, без источника.
+    pub fn is_players(&self) -> bool {
+        self.is_pin_only()
+            || (!self.core && self.name.is_some() && self.project_id.is_none() && self.slug.is_none() && self.icon_url.is_none())
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq)]
@@ -279,6 +296,7 @@ pub fn list_items(game_dir: &Path, kind: ContentKind) -> Vec<InstalledItem> {
         items.push(InstalledItem {
             enabled: !file_name.ends_with(DISABLED_SUFFIX),
             managed: rec.map(|r| r.core).unwrap_or(false),
+            pinned: rec.is_some_and(|r| r.pinned),
             project_id: rec.and_then(|r| r.project_id.clone()),
             icon_url: rec.and_then(|r| r.icon_url.clone()),
             file_name,
@@ -345,6 +363,32 @@ pub fn delete_item(game_dir: &Path, kind: ContentKind, file_name: &str) -> ApiRe
     if index.items.remove(&index_key(kind, file_name)).is_some() {
         index.save(game_dir)?;
     }
+    Ok(())
+}
+
+/// Есть ли закрепление у мода с этим именем файла.
+pub fn is_pinned(game_dir: &Path, file_name: &str) -> bool {
+    ContentIndex::load(game_dir).record(ContentKind::Mod, file_name).is_some_and(|r| r.pinned)
+}
+
+/// Закрепляет или открепляет версию мода.
+pub fn set_pinned(game_dir: &Path, file_name: &str, pinned: bool) -> ApiResult<()> {
+    let path = checked_target(game_dir, ContentKind::Mod, file_name)?;
+    if !base_name(file_name).ends_with(".jar") || !path.is_file() {
+        return Err(ApiError::invalid_input("Закрепить можно только мод"));
+    }
+    let mut index = ContentIndex::load(game_dir);
+    let key = index_key(ContentKind::Mod, file_name);
+    let slug = index.items.get(&key).and_then(|r| r.slug.as_deref());
+    if pinned && matches!(slug, Some(crate::core::LOCAL_MOD_SLUG | crate::core::COMPANION_SLUG)) {
+        return Err(ApiError::invalid_input("Этот мод обновляется вместе с лаунчером, закрепить его нельзя"));
+    }
+    let rec = index.items.entry(key.clone()).or_default();
+    rec.pinned = pinned;
+    if *rec == ContentRecord::default() {
+        index.items.remove(&key);
+    }
+    index.save(game_dir)?;
     Ok(())
 }
 
@@ -915,6 +959,10 @@ async fn install_inner(
     let dir = kind.dir(game_dir);
     std::fs::create_dir_all(&dir)?;
     let mut index = ContentIndex::load(game_dir);
+    let pinned = index.find(kind, None, Some(project_id)).is_some_and(|(base, r)| r.pinned && existing_path(&dir, &base).is_some());
+    if pinned {
+        return Err(ApiError::invalid_input("Версия мода закреплена. Открепите, чтобы поставить другую").into());
+    }
     let installed = installed_project_ids(game_dir);
     let planned = plan(client, project_id, kind, &installed, mc).await?;
 
@@ -940,6 +988,7 @@ async fn install_inner(
             version: Some(p.version.version_number.clone()).filter(|s| !s.is_empty()),
             icon_url: info.and_then(|i| i.icon_url),
             core: false,
+            pinned: false,
         };
         drop_other_versions(game_dir, kind, &mut index, None, Some(&p.project_id), &p.file.filename);
         index.items.insert(index_key(kind, &p.file.filename), rec);
@@ -1218,5 +1267,39 @@ mod tests {
         assert!(!d.path().join("mods/old-1.jar").exists());
         assert!(d.path().join("mods/new-2.jar").exists());
         assert!(idx.items.is_empty());
+    }
+
+    #[test]
+    fn pinning_keeps_an_old_index_and_leaves_no_trace_when_removed() {
+        let d = TempDir::new("pin");
+        let mods = d.path().join("mods");
+        std::fs::create_dir_all(&mods).unwrap();
+        std::fs::create_dir_all(d.path().join(".phase")).unwrap();
+        // Индекс прежней версии лаунчера: поля `pinned` в нём нет.
+        let old = r#"{"items":{"mods/a.jar":{"projectId":"P","core":false}}}"#;
+        std::fs::write(d.path().join(".phase/content.json"), old).unwrap();
+        for n in ["a.jar", "own.jar.disabled", "pack.txt"] {
+            std::fs::write(mods.join(n), b"x").unwrap();
+        }
+        assert!(list_items(d.path(), ContentKind::Mod).iter().all(|i| !i.pinned));
+        set_pinned(d.path(), "a.jar", true).unwrap();
+        set_pinned(d.path(), "own.jar.disabled", true).unwrap();
+        assert!(is_pinned(d.path(), "a.jar") && is_pinned(d.path(), "own.jar"));
+        let items = list_items(d.path(), ContentKind::Mod);
+        assert!(items.iter().all(|i| i.pinned && !i.managed));
+        assert!(ContentIndex::load(d.path()).record(ContentKind::Mod, "own.jar").unwrap().is_pin_only());
+        assert_eq!(serde_json::to_value(&items[0]).unwrap()["pinned"], true);
+        set_pinned(d.path(), "a.jar", false).unwrap();
+        set_pinned(d.path(), "own.jar.disabled", false).unwrap();
+        let index = ContentIndex::load(d.path());
+        assert!(index.record(ContentKind::Mod, "own.jar").is_none());
+        assert_eq!(index.record(ContentKind::Mod, "a.jar").unwrap().project_id.as_deref(), Some("P"));
+        for bad in ["../a.jar", "pack.txt", "nope.jar"] {
+            assert!(set_pinned(d.path(), bad, true).is_err(), "{bad}");
+        }
+        let mut index = index;
+        index.items.insert("mods/a.jar".into(), ContentRecord { slug: Some("phase-core".into()), core: true, ..Default::default() });
+        index.save(d.path()).unwrap();
+        assert!(set_pinned(d.path(), "a.jar", true).is_err());
     }
 }

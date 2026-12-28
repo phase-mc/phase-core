@@ -1,5 +1,6 @@
 package dev.phasecore.mixin;
 
+//? if <26.1 {
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import org.spongepowered.asm.mixin.Mixin;
@@ -10,3 +11,4 @@ public interface OverlayTextureAccessor {
     @Accessor("texture")
     DynamicTexture phasecore$texture();
 }
+//?}

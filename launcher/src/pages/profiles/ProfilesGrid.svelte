@@ -2,10 +2,9 @@
   // «Профили»: сетка карточек с обложками из скриншотов профиля (нет снимков — луна) и лист-инспектор справа.
   // Плитка «Перетащите сюда .mrpack» — настоящий импорт модпака новым профилем.
   import { Download, Ellipsis, Plus } from "@lucide/svelte";
-  import { onMount } from "svelte";
   import ProfileArt from "../../components/ProfileArt.svelte";
   import Popover from "../../components/ui/Popover.svelte";
-  import { isTauri, onFileDrop, pickMrpack, type Profile } from "../../lib/api";
+  import { isTauri, pickMrpack, type Profile } from "../../lib/api";
   import { formatAgo, formatDuration } from "../../lib/format";
   import { t, tk } from "../../lib/i18n/index.svelte";
   import { coverOf } from "../../lib/shots";
@@ -35,29 +34,6 @@
       if (!(p.id in covers)) covers = { ...covers, [p.id]: null };
       void coverOf(p.id, 640).then((url) => (covers = { ...covers, [p.id]: url ?? covers[p.id] ?? null }));
     }
-  });
-
-  onMount(() => {
-    let off: (() => void) | undefined;
-    let alive = true;
-    void onFileDrop((e) => {
-      // Раздел живёт и скрытым: файл, брошенный на другой раздел, модпаком не становится.
-      if (app.page !== "profiles" || app.profileOpen) {
-        dragging = false;
-        return;
-      }
-      if (e.kind === "over") dragging = true;
-      else if (e.kind === "leave") dragging = false;
-      else {
-        dragging = false;
-        const path = e.paths.find((p) => p.toLowerCase().endsWith(".mrpack")) ?? e.paths[0];
-        if (path) void runImport(path);
-      }
-    }).then((u) => (alive ? (off = u) : u()));
-    return () => {
-      alive = false;
-      off?.();
-    };
   });
 
   async function runImport(path: string) {
