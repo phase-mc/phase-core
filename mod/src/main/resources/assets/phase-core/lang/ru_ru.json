@@ -1158,5 +1158,19 @@
   "phase-core.choice.speed": "Ускорить",
   "phase-core.choice.edges": "Только грани",
   "phase-core.choice.cube": "Полный куб",
-  "phase-core.hand.shaders_tint_only": "С шейдерами — только оттенок: прозрачность рук шейдеры ломают"
+  "phase-core.hand.shaders_tint_only": "С шейдерами — только оттенок: прозрачность рук шейдеры ломают",
+  "phase-core.module.search": "Поиск",
+  "phase-core.module.search.desc": "Ctrl+F в инвентаре и чате",
+  "phase-core.module.search.long": "Ctrl+F открывает поиск. В контейнере подходящие слоты остаются яркими: имя, чары, зелья, id и содержимое шалкера. В чате видны только сообщения с запросом. Esc закрывает поиск.",
+  "phase-core.setting.search_inventory": "Инвентарь",
+  "phase-core.setting.search_chat": "Чат",
+  "phase-core.setting.search_dim": "Затемнять остальное",
+  "phase-core.search.hint": "Поиск",
+  "phase-core.search.none": "Ничего нет",
+  "phase-core.search.slots.one": "%s слот",
+  "phase-core.search.slots.few": "%s слота",
+  "phase-core.search.slots.many": "%s слотов",
+  "phase-core.search.messages.one": "%s сообщение",
+  "phase-core.search.messages.few": "%s сообщения",
+  "phase-core.search.messages.many": "%s сообщений"
 }

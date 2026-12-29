@@ -1158,5 +1158,19 @@
   "phase-core.choice.speed": "Speed up",
   "phase-core.choice.edges": "Edges only",
   "phase-core.choice.cube": "Full cube",
-  "phase-core.hand.shaders_tint_only": "With shaders, tint only: shaders break see-through hands"
+  "phase-core.hand.shaders_tint_only": "With shaders, tint only: shaders break see-through hands",
+  "phase-core.module.search": "Search",
+  "phase-core.module.search.desc": "Ctrl+F in inventory and chat",
+  "phase-core.module.search.long": "Ctrl+F opens the search. In a container matching slots stay bright: name, enchantments, potions, id and the contents of a shulker box. The chat shows matching messages only. Esc closes the search.",
+  "phase-core.setting.search_inventory": "Inventories",
+  "phase-core.setting.search_chat": "Chat",
+  "phase-core.setting.search_dim": "Dim the rest",
+  "phase-core.search.hint": "Search",
+  "phase-core.search.none": "Nothing found",
+  "phase-core.search.slots.one": "%s slot",
+  "phase-core.search.slots.few": "%s slots",
+  "phase-core.search.slots.many": "%s slots",
+  "phase-core.search.messages.one": "%s message",
+  "phase-core.search.messages.few": "%s messages",
+  "phase-core.search.messages.many": "%s messages"
 }

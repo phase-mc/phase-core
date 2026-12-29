@@ -8,6 +8,7 @@
   import { formatBytes } from "../../lib/format";
   import { t } from "../../lib/i18n/index.svelte";
   import { app, errorText } from "../../lib/stores/app.svelte";
+  import ModGroups from "./ModGroups.svelte";
 
   // compact — в узком листе-инспекторе: без колонки размера, кнопки панели — иконками.
   // onsearch — «Найти на Modrinth»; по умолчанию открывает поиск раздела «Моды» для этого профиля.
@@ -207,6 +208,8 @@
   </div>
   {#if updError}<p class="uerr">{updError}</p>{/if}
   {#if locked}<p class="caption lockline">{t("profiles.updates.locked")}</p>{/if}
+
+  {#if kind === "mod" && !compact && items}<ModGroups {profile} {items} {locked} />{/if}
 
   <div class="list">
     {#if !items && error}

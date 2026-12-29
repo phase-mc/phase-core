@@ -144,10 +144,12 @@ public final class MoonParticles {
         by = ax;
         float l = size * (0.9f + Math.min(2.2f, len * 0.6f));
         float t = size * 0.26f;
-        put(v, e, l * 0.6f, 0f, color);
-        put(v, e, 0f, t, Colors.withAlpha(color, Colors.alpha(color) / 255f * 0.7f));
+        int side = Colors.withAlpha(color, Colors.alpha(color) / 255f * 0.7f);
+        // a side closes both triangles, never the clear tail: some shader packs paint a triangle with the colour of its last corner
+        put(v, e, 0f, t, side);
         put(v, e, -l, 0f, Colors.withAlpha(color, 0f));
-        put(v, e, 0f, -t, Colors.withAlpha(color, Colors.alpha(color) / 255f * 0.7f));
+        put(v, e, 0f, -t, side);
+        put(v, e, l * 0.6f, 0f, color);
     }
 
     /** A soft ring that rises; in the last fifth of its life it widens, thins and is gone. */

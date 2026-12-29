@@ -5,12 +5,13 @@ use crate::error::{ApiError, ApiResult};
 use crate::net::{self, Hash};
 use crate::paths::is_safe_file_name;
 use crate::progress::{ContentProgress, ContentSink};
+use crate::state::lock;
 use crate::versions;
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 pub const DISABLED_SUFFIX: &str = ".disabled";
@@ -18,6 +19,37 @@ const API: &str = "https://api.modrinth.com/v2";
 const MAX_PLAN: usize = 12;
 const SEARCH_TTL: Duration = Duration::from_secs(300);
 const SEARCH_CACHE_MAX: usize = 64;
+
+/// Замок на замену, переименование и удаление файлов контента вместе с записью индекса.
+/// Держится только на время операции с диском, не на время скачивания.
+static FILES: Mutex<()> = Mutex::new(());
+
+pub fn lock_files() -> MutexGuard<'static, ()> {
+    lock(&FILES)
+}
+
+/// Скачанный файл, который ещё не встал на своё место; в списках не виден.
+pub const STAGED_PREFIX: &str = ".phase-new-";
+const STAGED_KEEP: Duration = Duration::from_secs(3600);
+
+/// Остатки прерванных установок. Свежие не трогаем: рядом может качаться другой мод.
+fn sweep_staged(dir: &Path, keep: Duration) {
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let ours = e.file_name().to_string_lossy().starts_with(STAGED_PREFIX);
+        let old = || e.metadata().ok().and_then(|m| m.modified().ok()?.elapsed().ok()).is_some_and(|age| age >= keep);
+        if ours && old() {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
+/// Как файл называется сейчас: пока качалась замена, его могли выключить, включить или удалить.
+pub fn current_name(dir: &Path, file_name: &str) -> Option<String> {
+    let exists = |name: &str| std::fs::symlink_metadata(dir.join(name)).is_ok();
+    let base = base_name(file_name);
+    let other = if base == file_name { format!("{base}{DISABLED_SUFFIX}") } else { base.to_string() };
+    [file_name.to_string(), other].into_iter().find(|n| exists(n))
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[serde(rename_all = "lowercase")]
@@ -339,6 +371,7 @@ fn checked_target(game_dir: &Path, kind: ContentKind, file_name: &str) -> ApiRes
 }
 
 pub fn set_enabled(game_dir: &Path, kind: ContentKind, file_name: &str, enabled: bool) -> ApiResult<()> {
+    let _files = lock_files();
     let path = checked_target(game_dir, kind, file_name)?;
     let base = base_name(file_name);
     let target = if enabled {
@@ -357,6 +390,7 @@ pub fn set_enabled(game_dir: &Path, kind: ContentKind, file_name: &str, enabled:
 }
 
 pub fn delete_item(game_dir: &Path, kind: ContentKind, file_name: &str) -> ApiResult<()> {
+    let _files = lock_files();
     let path = checked_target(game_dir, kind, file_name)?;
     remove_path(&path)?;
     let mut index = ContentIndex::load(game_dir);
@@ -373,6 +407,7 @@ pub fn is_pinned(game_dir: &Path, file_name: &str) -> bool {
 
 /// Закрепляет или открепляет версию мода.
 pub fn set_pinned(game_dir: &Path, file_name: &str, pinned: bool) -> ApiResult<()> {
+    let _files = lock_files();
     let path = checked_target(game_dir, ContentKind::Mod, file_name)?;
     if !base_name(file_name).ends_with(".jar") || !path.is_file() {
         return Err(ApiError::invalid_input("Закрепить можно только мод"));
@@ -572,6 +607,7 @@ struct MrProject {
 }
 
 /// Скачивает файл версии в `dir` (пропускает, если уже совпадает по хэшу).
+#[cfg(test)]
 pub async fn download_file(
     client: &reqwest::Client,
     dir: &Path,
@@ -915,6 +951,55 @@ async fn plan(
     Ok(out)
 }
 
+/// Базовые имена файлов проекта, которые есть на диске.
+fn project_files(game_dir: &Path, kind: ContentKind, project_id: &str) -> Vec<String> {
+    let dir = kind.dir(game_dir);
+    let prefix = format!("{}/", kind.dir_name());
+    ContentIndex::load(game_dir)
+        .items
+        .iter()
+        .filter(|(_, r)| r.project_id.as_deref() == Some(project_id))
+        .filter_map(|(k, _)| k.strip_prefix(&prefix))
+        .filter(|base| is_safe_file_name(base) && existing_path(&dir, base).is_some())
+        .map(String::from)
+        .collect()
+}
+
+/// Ставит версию из каталога вместо прежних: выключенная заменяется выключенной. `staged` — только что
+/// скачанный файл, `None` — нужный уже лежит в папке. `had` — до скачивания проект был установлен.
+fn place_download(
+    game_dir: &Path,
+    kind: ContentKind,
+    staged: Option<&Path>,
+    file_name: &str,
+    rec: ContentRecord,
+    had: bool,
+) -> Result<()> {
+    let _files = lock_files();
+    let dir = kind.dir(game_dir);
+    let project = rec.project_id.clone().unwrap_or_default();
+    let old = project_files(game_dir, kind, &project);
+    if had && old.is_empty() {
+        bail!(ApiError::not_found("Пока качалась новая версия, старую удалили — ничего не установлено"));
+    }
+    let disabled = !old.is_empty() && old.iter().all(|base| existing_path(&dir, base).is_some_and(|(_, on)| !on));
+    let off = format!("{file_name}{DISABLED_SUFFIX}");
+    let (target, other) = if disabled { (off.as_str(), file_name) } else { (file_name, off.as_str()) };
+    match staged {
+        Some(part) => std::fs::rename(part, dir.join(target))?,
+        None if dir.join(target).exists() => {}
+        None => std::fs::rename(dir.join(other), dir.join(target)).context("Файл удалили, пока шла установка")?,
+    }
+    // Копия той же версии в другом состоянии — наша же: вторая не нужна.
+    if old.iter().any(|base| base == file_name) && dir.join(other).exists() {
+        std::fs::remove_file(dir.join(other))?;
+    }
+    let mut index = ContentIndex::load(game_dir);
+    drop_other_versions(game_dir, kind, &mut index, None, Some(&project), file_name);
+    index.items.insert(index_key(kind, file_name), rec);
+    index.save(game_dir)
+}
+
 fn emit(sink: &dyn ContentSink, profile_id: &str, project_id: &str, stage: &str, cur: u64, total: u64, msg: Option<String>) {
     sink.emit(ContentProgress {
         profile_id: profile_id.to_string(),
@@ -958,7 +1043,8 @@ async fn install_inner(
     }
     let dir = kind.dir(game_dir);
     std::fs::create_dir_all(&dir)?;
-    let mut index = ContentIndex::load(game_dir);
+    sweep_staged(&dir, STAGED_KEEP);
+    let index = ContentIndex::load(game_dir);
     let pinned = index.find(kind, None, Some(project_id)).is_some_and(|(base, r)| r.pinned && existing_path(&dir, &base).is_some());
     if pinned {
         return Err(ApiError::invalid_input("Версия мода закреплена. Открепите, чтобы поставить другую").into());
@@ -978,7 +1064,17 @@ async fn install_inner(
                 emit(sink, profile_id, pid, "download", got, total, None);
             }
         };
-        download_file(client, &dir, &p.file, &on_progress).await?;
+        // Качаем под скрытым именем: на место файл встаёт под замком, вместе с уборкой старой версии.
+        let hash = p.file.hash()?;
+        let had = !project_files(game_dir, kind, pid).is_empty();
+        let mut staged = None;
+        let present = dir.join(&p.file.filename);
+        let off = dir.join(format!("{}{DISABLED_SUFFIX}", p.file.filename));
+        if !net::file_matches(&present, &hash).await && !net::file_matches(&off, &hash).await {
+            let part = dir.join(format!("{STAGED_PREFIX}{}", p.file.filename));
+            net::download(client, &p.file.url, &part, Some(&hash), &on_progress).await?;
+            staged = Some(part);
+        }
         let info: Option<MrProject> = net::get_json(client, &format!("{API}/project/{pid}")).await.ok();
         let slug = info.as_ref().map(|i| i.slug.clone()).filter(|s| !s.is_empty());
         let rec = ContentRecord {
@@ -990,9 +1086,11 @@ async fn install_inner(
             core: false,
             pinned: false,
         };
-        drop_other_versions(game_dir, kind, &mut index, None, Some(&p.project_id), &p.file.filename);
-        index.items.insert(index_key(kind, &p.file.filename), rec);
-        index.save(game_dir)?;
+        let placed = place_download(game_dir, kind, staged.as_deref(), &p.file.filename, rec, had);
+        if let Some(part) = staged.filter(|_| placed.is_err()) {
+            let _ = std::fs::remove_file(part);
+        }
+        placed?;
         if pid != project_id {
             emit(sink, profile_id, pid, "done", 1, 1, None);
         }
@@ -1005,8 +1103,44 @@ mod tests {
     use super::*;
     use crate::util::TempDir;
 
+    #[test]
+    fn leftovers_of_a_broken_install_are_swept_but_fresh_ones_stay() {
+        let tmp = TempDir::new("staged");
+        for f in [".phase-new-a.jar", ".phase-new-b.jar.part", "a.jar", ".phase-drop-1-0.part"] {
+            std::fs::write(tmp.path().join(f), b"x").unwrap();
+        }
+        sweep_staged(tmp.path(), STAGED_KEEP);
+        assert!(tmp.path().join(".phase-new-a.jar").exists());
+        sweep_staged(tmp.path(), Duration::ZERO);
+        let mut left: Vec<_> = std::fs::read_dir(tmp.path()).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
+        left.sort();
+        assert_eq!(left, [".phase-drop-1-0.part", "a.jar"]);
+    }
+
     fn fixture() -> Vec<MrVersion> {
         serde_json::from_str(include_str!("../tests/fixtures/modrinth_versions.json")).unwrap()
+    }
+
+    #[test]
+    fn a_catalog_version_takes_the_state_of_the_one_it_replaces() {
+        let d = TempDir::new("catalog-place");
+        let mods = d.path().join("mods");
+        std::fs::create_dir_all(&mods).unwrap();
+        let rec = || ContentRecord { project_id: Some("P1".into()), ..Default::default() };
+        let staged = mods.join(".phase-new-a-2.jar");
+        std::fs::write(mods.join("a-1.jar.disabled"), b"old").unwrap();
+        let mut index = ContentIndex::default();
+        index.items.insert("mods/a-1.jar".into(), rec());
+        index.save(d.path()).unwrap();
+        std::fs::write(&staged, b"new").unwrap();
+        place_download(d.path(), ContentKind::Mod, Some(&staged), "a-2.jar", rec(), true).unwrap();
+        assert!(mods.join("a-2.jar.disabled").is_file());
+        assert!(!mods.join("a-2.jar").exists() && !mods.join("a-1.jar.disabled").exists());
+
+        delete_item(d.path(), ContentKind::Mod, "a-2.jar.disabled").unwrap();
+        std::fs::write(&staged, b"new").unwrap();
+        assert!(place_download(d.path(), ContentKind::Mod, Some(&staged), "a-3.jar", rec(), true).is_err());
+        assert!(!mods.join("a-3.jar").exists() && !mods.join("a-3.jar.disabled").exists());
     }
 
     #[test]

@@ -24,6 +24,8 @@ import type {
   LanStatus,
   LaunchIntent,
   LauncherUpdate,
+  ModGroup,
+  ModGroupToggle,
   PackExportResult,
   BringResult,
   BringSource,
@@ -162,6 +164,13 @@ export const api = {
     call<InstalledItem[]>("content_delete", { profileId, kind, fileName }),
   contentSetPinned: (profileId: string, fileName: string, pinned: boolean) =>
     call<InstalledItem[]>("content_set_pinned", { profileId, fileName, pinned }),
+  modGroups: (profileId: string) => call<ModGroup[]>("mod_groups", { profileId }),
+  /** `id === null` — новый набор; состав заменяется целиком. */
+  modGroupSave: (profileId: string, id: string | null, name: string, files: string[]) =>
+    call<ModGroup[]>("mod_group_save", { profileId, id, name, files }),
+  modGroupDelete: (profileId: string, id: string) => call<ModGroup[]>("mod_group_delete", { profileId, id }),
+  modGroupSetEnabled: (profileId: string, id: string, enabled: boolean) =>
+    call<ModGroupToggle>("mod_group_set_enabled", { profileId, id, enabled }),
   bringSources: (profileId: string, folder: string | null = null) =>
     call<BringSource[]>("bring_sources", { profileId, folder }),
   bringCopy: (profileId: string, source: string, worlds: string[], servers: boolean) =>

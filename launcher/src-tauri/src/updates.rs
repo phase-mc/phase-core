@@ -198,6 +198,12 @@ pub fn swap_in(game_dir: &Path, old_file: &str, new_name: &str, downloaded: &Pat
         bail!(ApiError::invalid_input("Недопустимое имя файла"));
     }
     let dir = ContentKind::Mod.dir(game_dir);
+    let _files = content::lock_files();
+    // Пока качали, мод могли выключить (тогда новый тоже выключен) или удалить.
+    let Some(old_file) = content::current_name(&dir, old_file) else {
+        bail!(ApiError::not_found("Пока качалось обновление, мод удалили — новая версия не установлена"));
+    };
+    let old_file = old_file.as_str();
     let old = dir.join(old_file);
     let disabled = old_file.ends_with(DISABLED_SUFFIX);
     let final_name = if disabled { format!("{new_name}{DISABLED_SUFFIX}") } else { new_name.to_string() };
@@ -206,11 +212,21 @@ pub fn swap_in(game_dir: &Path, old_file: &str, new_name: &str, downloaded: &Pat
         bail!(ApiError::invalid_input("Файл с таким именем уже существует"));
     }
     if std::fs::rename(downloaded, &target).is_err() {
-        std::fs::copy(downloaded, &target)?;
+        // Другой диск: копия идёт под скрытым именем, чтобы обрыв не оставил в папке недописанный мод.
+        let part = dir.join(format!("{}{new_name}", content::STAGED_PREFIX));
+        let placed = std::fs::copy(downloaded, &part).and_then(|_| std::fs::rename(&part, &target));
+        if let Err(e) = placed {
+            let _ = std::fs::remove_file(&part);
+            bail!(ApiError::new(ErrorCode::Io, format!("Не удалось поставить новую версию мода: {e}")));
+        }
         let _ = std::fs::remove_file(downloaded);
     }
     if target != old {
-        let _ = std::fs::remove_file(&old);
+        // Старый файл занят: две версии одного мода уронили бы запуск.
+        if let Err(e) = std::fs::remove_file(&old) {
+            let _ = std::fs::remove_file(&target);
+            bail!(ApiError::new(ErrorCode::Io, format!("Не удалось убрать старую версию мода: {e}")));
+        }
     }
     let mut index = ContentIndex::load(game_dir);
     index.items.remove(&content::index_key(ContentKind::Mod, old_file));
@@ -267,14 +283,19 @@ pub async fn apply(client: &reqwest::Client, paths: &Paths, game_dir: &Path, fil
         }
     }
 
-    let index = ContentIndex::load(game_dir);
-    let prev = index.record(ContentKind::Mod, file).cloned().unwrap_or_default();
-    let rec = ContentRecord {
-        project_id: Some(version.project_id.clone()),
-        version: Some(version.version_number.clone()).filter(|v| !v.is_empty()),
-        ..prev
-    };
-    let result = swap_in(game_dir, file, &new_file.filename, &tmp, rec);
+    // Замки и диск — в блокирующем потоке: замок наборов бывает занят чтением всех модов.
+    let (gd, old, new_name, staged) = (game_dir.to_path_buf(), file.to_string(), new_file.filename.clone(), tmp.clone());
+    let result = tokio::task::spawn_blocking(move || {
+        crate::mod_groups::learn(&gd, &old, &version.project_id);
+        let prev = ContentIndex::load(&gd).record(ContentKind::Mod, &old).cloned().unwrap_or_default();
+        let rec = ContentRecord {
+            project_id: Some(version.project_id.clone()),
+            version: Some(version.version_number.clone()).filter(|v| !v.is_empty()),
+            ..prev
+        };
+        swap_in(&gd, &old, &new_name, &staged, rec)
+    })
+    .await?;
     if result.is_err() {
         let _ = std::fs::remove_file(&tmp);
     }

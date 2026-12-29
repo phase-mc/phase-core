@@ -230,13 +230,16 @@ public final class Ambient extends Module {
                 (float) (cz + right.z * u + up.z * w)).setColor(color);
     }
 
-    /** A soft round mote: full in the middle, clear at the edge. */
+    /**
+     * A soft round mote: full in the middle, clear at the edge. The middle closes every visible triangle: some shader packs paint
+     * a triangle flat with the colour of its last corner, and with a clear one there the whole mote disappears.
+     */
     private void dot(VertexConsumer v, PoseStack.Pose e, float r, int color) {
         int clear = color & 0x00FFFFFF;
         for (int s = 0; s < RING; s++) {
-            put(v, e, 0f, 0f, color);
             put(v, e, RING_COS[s] * r, RING_SIN[s] * r, clear);
             put(v, e, RING_COS[s + 1] * r, RING_SIN[s + 1] * r, clear);
+            put(v, e, 0f, 0f, color);
             put(v, e, 0f, 0f, color);
         }
     }

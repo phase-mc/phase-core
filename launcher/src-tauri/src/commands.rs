@@ -15,6 +15,7 @@ use crate::game::{self, GameState, PlayResult};
 use crate::lan::{self, LanStatus};
 use crate::lan_session::{self, LanSession};
 use crate::launch::QuickPlay;
+use crate::mod_groups::{self, ModGroup, ModGroupToggle};
 use crate::paths::Paths;
 use crate::mrpack::{self, PackImportResult};
 use crate::profiles::{self, FpsPreset, ProfileBase, ProfileLog, ProfileOverview, ProfilesState};
@@ -658,6 +659,42 @@ pub async fn content_set_pinned(
     let dir = game_dir_of(&state, &profile_id)?;
     content::set_pinned(&dir, &file_name, pinned)?;
     Ok(content::list_items(&dir, ContentKind::Mod))
+}
+
+#[tauri::command]
+pub async fn mod_groups(state: S<'_>, profile_id: String) -> ApiResult<Vec<ModGroup>> {
+    let dir = game_dir_of(&state, &profile_id)?;
+    blocking(move || mod_groups::list(&dir)).await?
+}
+
+#[tauri::command]
+pub async fn mod_group_save(
+    state: S<'_>,
+    profile_id: String,
+    id: Option<String>,
+    name: String,
+    files: Vec<String>,
+) -> ApiResult<Vec<ModGroup>> {
+    let dir = game_dir_of(&state, &profile_id)?;
+    blocking(move || mod_groups::save(&dir, id.as_deref(), &name, &files)).await?
+}
+
+#[tauri::command]
+pub async fn mod_group_delete(state: S<'_>, profile_id: String, id: String) -> ApiResult<Vec<ModGroup>> {
+    let dir = game_dir_of(&state, &profile_id)?;
+    blocking(move || mod_groups::delete(&dir, &id)).await?
+}
+
+/// Переименовывает файлы, поэтому под тем же замком, что запуск и копии миров.
+#[tauri::command]
+pub async fn mod_group_set_enabled(
+    app: AppHandle,
+    state: S<'_>,
+    profile_id: String,
+    id: String,
+    enabled: bool,
+) -> ApiResult<ModGroupToggle> {
+    culprit_op(app, state, profile_id, move |d| mod_groups::set_enabled(d, &id, enabled)).await
 }
 
 #[tauri::command]

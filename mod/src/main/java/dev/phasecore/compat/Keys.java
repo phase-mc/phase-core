@@ -128,6 +128,15 @@ public final class Keys {
         //?}
     }
 
+    /** Shift, Ctrl, Alt and Win of a game event as the GLFW bits. */
+    public static int modifiersFromGame(int modifiers) {
+        //? if >=26.1 {
+        /*return InputCodes.phaseModifiers(modifiers);
+        *///?} else {
+        return modifiers;
+        //?}
+    }
+
     /** The button the game speaks of: 0 left, 1 right, 2 middle. */
     public static int buttonFromGame(int button) {
         //? if >=26.1 {

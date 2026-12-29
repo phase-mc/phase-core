@@ -168,6 +168,23 @@ export interface InstalledItem {
   pinned: boolean;
 }
 
+/** Набор модов: переключается целиком. Моды лаунчера (`InstalledItem.managed`) в него не входят. */
+export interface ModGroup {
+  id: string;
+  name: string;
+  /** Имена файлов в `mods/`, какие они сейчас (выключенные — с `.disabled`). */
+  files: string[];
+  /** Сколько участников нет в `mods/`. */
+  missing: number;
+  /** Сколько из `files` включено. */
+  enabled: number;
+}
+
+export interface ModGroupToggle {
+  items: InstalledItem[];
+  groups: ModGroup[];
+}
+
 export type CatalogSort = "relevance" | "downloads" | "follows" | "updated" | "newest";
 
 export interface CatalogQuery {

@@ -19,6 +19,7 @@ mod lan;
 mod lan_session;
 mod launch;
 mod mc;
+mod mod_groups;
 mod msauth;
 mod mrpack;
 mod nbt;
@@ -124,6 +125,10 @@ pub fn run() {
             content_set_enabled,
             content_delete,
             content_set_pinned,
+            mod_groups,
+            mod_group_save,
+            mod_group_delete,
+            mod_group_set_enabled,
             content_updates,
             bring_sources,
             bring_copy,

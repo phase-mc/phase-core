@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 //?}
 
-/** Locked slots in containers: the mark. */
+/** Slots of containers: the marks of the search and of locked slots. */
 //? if >=26.4 {
 /*@Mixin(SlotWidget.class)
 public abstract class SlotMarkMixin {
@@ -35,6 +35,7 @@ public abstract class SlotMarkMixin {
         AbstractWidget widget = (AbstractWidget) (Object) this;
         GuiPose.push(context);
         GuiPose.translate(context, widget.getX() + 1 - slot.x, widget.getY() + 1 - slot.y);
+        Features.search.slot(context, Minecraft.getInstance(), slot);
         Features.lockSlot.slot(context, Minecraft.getInstance(), slot);
         GuiPose.pop(context);
     }
@@ -44,6 +45,7 @@ public abstract class SlotMarkMixin {
 public abstract class SlotMarkMixin {
     @Inject(method = "extractSlot", at = @At("TAIL"))
     private void phasecore$mark(GuiGraphics context, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
+        Features.search.slot(context, Minecraft.getInstance(), slot);
         Features.lockSlot.slot(context, Minecraft.getInstance(), slot);
     }
 }

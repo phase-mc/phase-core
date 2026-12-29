@@ -27,6 +27,7 @@ public final class ModuleIds {
     public static final String SOUNDS = "sounds";
     public static final String CONTAINER_PREVIEW = "container_preview";
     public static final String SCREENSHOTS = "screenshots";
+    public static final String SEARCH = "search";
     /** Sprint status on the HUD; its widget has the same id. */
     public static final String SPRINT_STATUS = "sprint_status";
 
@@ -62,7 +63,7 @@ public final class ModuleIds {
             ZOOM, FREELOOK, FULLBRIGHT, HITBOX,
             CPS, KEYSTROKES, ARMOR, POTIONS, COOLDOWNS, ITEM_COUNTER,
             FPS, PING, COORDINATES, SATURATION, SPRINT_STATUS,
-            TOGGLE_SPRINT, LOCK_SLOT, CONTAINER_PREVIEW, SCREENSHOTS, SOUNDS, STREAMER,
+            TOGGLE_SPRINT, LOCK_SLOT, CONTAINER_PREVIEW, SEARCH, SCREENSHOTS, SOUNDS, STREAMER,
             QUIET_BACKGROUND, FAST_SCREENS);
 
     /** Modules of the look: styles switch exactly these, presets never touch them. */

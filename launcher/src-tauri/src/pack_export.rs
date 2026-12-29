@@ -265,6 +265,7 @@ mod tests {
         put(&game, "config/phase-core/skin.json", "secret");
         put(&game, "servers.dat", "secret");
         put(&game, "options.txt", "x");
+        put(&game, ".phase/mod-groups.json", "{}");
         let known = HashMap::from([
             on_modrinth("sodium", "https://cdn.modrinth.com/data/AANobbMI/versions/abc/sodium.jar"),
             on_modrinth("pack", "https://example.com/pack.zip"),
@@ -286,7 +287,7 @@ mod tests {
         for yes in ["mods/own.jar", "resourcepacks/Пак.zip", "resourcepacks/folder/pack.mcmeta", "config/sodium.json", "config/phase-core/configs/pvp.json"] {
             assert!(back.join(yes).is_file(), "{yes}");
         }
-        for no in ["mods/sodium.jar", "mods/off.jar.disabled", "mods/notes.txt", "config/phase-core/friends.json", "config/phase-core/skin.json", "config/sodium-fingerprint.json", "servers.dat", "options.txt"] {
+        for no in ["mods/sodium.jar", "mods/off.jar.disabled", "mods/notes.txt", "config/phase-core/friends.json", "config/phase-core/skin.json", "config/sodium-fingerprint.json", "servers.dat", "options.txt", ".phase/mod-groups.json"] {
             assert!(!back.join(no).exists(), "{no}");
         }
         assert!(!d.path().join("out.mrpack.part").exists());

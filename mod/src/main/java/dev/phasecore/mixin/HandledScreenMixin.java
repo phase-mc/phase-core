@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Locked slots in containers: the mark, and the key that locks the slot under the cursor. */
+/** Slots of containers: the marks of the search and of locked slots, and the key that locks the slot under the cursor. */
 @Mixin(AbstractContainerScreen.class)
 public abstract class HandledScreenMixin {
     @Shadow
@@ -30,6 +30,7 @@ public abstract class HandledScreenMixin {
     *///?} else {
     private void phasecore$mark(GuiGraphics context, Slot slot, CallbackInfo ci) {
     //?}
+        Features.search.slot(context, Minecraft.getInstance(), slot);
         Features.lockSlot.slot(context, Minecraft.getInstance(), slot);
     }
 

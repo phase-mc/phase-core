@@ -356,9 +356,6 @@ impl Batch<'_> {
         if !is_safe_file_name(&base) {
             return Err(UNSUPPORTED);
         }
-        // Выключенный мод заменяется выключенным.
-        let disabled = !old.is_empty() && old.iter().all(|f| f.ends_with(DISABLED_SUFFIX));
-        let name = if disabled { format!("{base}{DISABLED_SUFFIX}") } else { base };
         let part = dir.join(format!("{PART_PREFIX}{}-{n}.part", self.stamp));
         let copied = File::open(src).and_then(|mut from| {
             let mut to = File::create_new(&part)?;
@@ -374,10 +371,20 @@ impl Batch<'_> {
             return Err(BACKUP);
         }
 
+        // Пока копировали, старый мод могли выключить или удалить.
+        let _files = content::lock_files();
+        let Some(old) = old.iter().map(|f| content::current_name(&dir, f)).collect::<Option<Vec<_>>>() else {
+            let _ = std::fs::remove_file(&part);
+            return Err(IO);
+        };
+        // Выключенный мод заменяется выключенным.
+        let disabled = !old.is_empty() && old.iter().all(|f| f.ends_with(DISABLED_SUFFIX));
+        let name = if disabled { format!("{base}{DISABLED_SUFFIX}") } else { base };
+
         let mut held: Vec<(PathBuf, PathBuf)> = Vec::new();
         let target = dir.join(&name);
         let swapped = (|| -> anyhow::Result<()> {
-            for file in old {
+            for file in &old {
                 let from = dir.join(file);
                 let aside = dir.join(format!("{file}.{}.phase-old", self.stamp));
                 std::fs::rename(&from, &aside)?;
@@ -385,7 +392,7 @@ impl Batch<'_> {
             }
             std::fs::rename(&part, &target)?;
             let mut index = ContentIndex::load(self.game_dir);
-            for file in old {
+            for file in &old {
                 index.items.remove(&content::index_key(kind, file));
             }
             index.items.insert(content::index_key(kind, &name), rec);

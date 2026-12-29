@@ -475,6 +475,13 @@ fn drop_launcher_files(dir: &Path, old_dir: &Path, index: &mut ContentIndex, jou
 
 /// Меняет `mods/` и индекс, затем `commit` (запись профиля). Сбой на любом шаге возвращает всё назад.
 pub fn apply<T>(game_dir: &Path, ready: Ready, commit: impl FnOnce() -> ApiResult<T>) -> ApiResult<(T, usize, Vec<String>)> {
+    // Наборы модов запоминают проект: после смены версии файл называется иначе.
+    for step in &ready.steps {
+        if let Some((version, _)) = &step.new {
+            crate::mod_groups::learn(game_dir, &step.item.file, &version.project_id);
+        }
+    }
+    let _files = content::lock_files();
     let before = ContentIndex::load(game_dir);
     let mut index = before.clone();
     let journal = Journal { mc: ready.mc.clone(), before, moves: Vec::new() };

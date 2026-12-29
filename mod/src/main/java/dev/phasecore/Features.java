@@ -12,6 +12,7 @@ import dev.phasecore.module.impl.SaturationModule;
 import dev.phasecore.module.impl.ScreenshotsModule;
 import dev.phasecore.module.impl.SimpleModules;
 import dev.phasecore.module.impl.SoundsModule;
+import dev.phasecore.module.impl.SearchModule;
 import dev.phasecore.module.impl.StreamerModule;
 import dev.phasecore.module.impl.ToggleSprintModule;
 import dev.phasecore.module.impl.WaypointsModule;
@@ -49,6 +50,7 @@ public final class Features {
     public static HitboxModule hitboxes;
     public static SaturationModule saturation;
     public static LockSlotModule lockSlot;
+    public static SearchModule search;
     public static StreamerModule streamer;
     public static SoundsModule sounds;
     public static ContainerPreviewModule containers;

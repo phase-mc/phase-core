@@ -47,7 +47,7 @@
   "profileId": "default",
   "profileName": "Основной",
   "fpsPreset": "balanced",
-  "launcherVersion": "0.8.0",
+  "launcherVersion": "0.9.0",
   "accent": "sun",
   "theme": "dark"
 }
@@ -134,6 +134,7 @@ PHASE1:eNodTUEKwkAM_IrkvIqCp31FwQfIuk27i9tsaVKxlII37_7Ff9QfmW0gGTIzzMzAPmDnwJ4M3
 <appData>/cache/                   временное (поиск Modrinth, загрузки .part)
 <gameDir>/.phase/content.json      что поставлено из Modrinth: projectId, файл, версия, иконка, core
 <gameDir>/.phase/play.json         { joins: { "<адрес в нижнем регистре>": мс }, lastOkAt: мс | null } — входы через quickPlay (≤ 100) и последний удачный запуск
+<gameDir>/.phase/mod-groups.json   { groups: [{ id, name, mods: [{ projectId | null, file }] }] } — наборы модов; file без .disabled, участник ищется по projectId, затем по имени; в .mrpack не входит
 <appData>/cache/screenshots/       уменьшенные JPEG-копии скриншотов (очищается cache_clear)
 ```
 - id профиля: `[a-z0-9-]{1,40}`. Его генерирует бэкенд.
@@ -343,6 +344,10 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 | `content_set_enabled` | `profileId, kind, fileName, enabled` | `InstalledItem[]` | суффикс `.disabled`; имя файла проверяется: без `/ \ ..` |
 | `content_set_pinned` | `profileId, fileName, pinned` | `InstalledItem[]` | закрепить версию мода; `game_running`, `not_found`, `invalid_input` (не мод, Phase Core, Phase Companion) |
 | `content_delete` | `profileId, kind, fileName` | `InstalledItem[]` | удаляет файл или папку пака из профиля |
+| `mod_groups` | `profileId` | `ModGroup[]` | наборы модов в порядке создания: `{ id, name, files, missing, enabled }`; `files` — нынешние имена файлов в `mods/`, `missing` — сколько участников удалено, `enabled` — сколько включено |
+| `mod_group_save` | `profileId, id: string \| null, name, files` | `ModGroup[]` | `id = null` — новый набор; состав заменяется целиком. Имя 1–32 символа, без повторов без учёта регистра; до 32 наборов по 256 модов; моды лаунчера (`managed`) не входят |
+| `mod_group_delete` | `profileId, id` | `ModGroup[]` | сами моды не трогает |
+| `mod_group_set_enabled` | `profileId, id, enabled` | `{ items: InstalledItem[], groups: ModGroup[] }` | все моды набора или ни одного: если файл не переименовался, уже переименованные возвращаются, а команда отдаёт `io`; `game_running`, `busy` (идёт поиск виновного мода) |
 | `catalog_search` | `query: CatalogQuery, profileId, mcVersion?: string` | `CatalogPage` | Modrinth `/v2/search`, фасеты из раздела 5; плохая `category` — `invalid_input` |
 | `catalog_install` | `profileId, projectId, kind` | `InstalledItem[]` | версия под Minecraft профиля (release → beta → alpha), обязательные зависимости модов, проверка хэша, события `content://progress`. Закреплённый мод — `invalid_input`. |
 | `catalog_install_modpack` | `projectId, name?: string \| null, mcVersion?: string` | `PackImportResult` | последняя версия под `mcVersion` (по умолчанию — версия активного профиля) + fabric, primary `.mrpack` только с `https://cdn.modrinth.com/`, проверка хэша, затем импорт как `profile_import_mrpack`; `pack.projectId = projectId`, `pack.version` — номер версии; `not_found`, если подходящей версии нет |
@@ -501,7 +506,7 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 - **Сеть.** Таймауты: подключение 15 с, чтение 30 с. Не больше 3 повторов. Бесконечных ожиданий нет.
 
 ### Обновление лаунчера
-- Описание выпуска — `https://github.com/phase-mc/phase-core/releases/latest/download/latest.json`: `{"version":"0.8.0","file":"Phase.Core_0.8.0_x64-setup.exe","sha256":"…","signature":"…"}`. Его пишет `launcher/scripts/update-manifest.mjs` в сборке выпуска. Проверка — один раз при старте; без сети ничего не показывается, данных о пользователе запрос не несёт.
+- Описание выпуска — `https://github.com/phase-mc/phase-core/releases/latest/download/latest.json`: `{"version":"0.9.0","file":"Phase.Core_0.9.0_x64-setup.exe","sha256":"…","signature":"…"}`. Его пишет `launcher/scripts/update-manifest.mjs` в сборке выпуска. Проверка — один раз при старте; без сети ничего не показывается, данных о пользователе запрос не несёт.
 - `signature` — подпись minisign с версией внутри: старый подписанный установщик под видом нового не проходит. Закрытый ключ — только в секрете репозитория `TAURI_SIGNING_PRIVATE_KEY`, открытый — в переменной `PHASE_UPDATE_PUBKEY` и попадает в сборку.
 - Нет ключа в сборке или подписи в выпуске — лаунчер ничего не ставит сам, только открывает страницу выпуска.
 

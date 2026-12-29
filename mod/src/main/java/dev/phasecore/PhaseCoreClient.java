@@ -24,6 +24,7 @@ import dev.phasecore.module.impl.SaturationModule;
 import dev.phasecore.module.impl.ScreenshotsModule;
 import dev.phasecore.module.impl.SimpleModules;
 import dev.phasecore.module.impl.SoundsModule;
+import dev.phasecore.module.impl.SearchModule;
 import dev.phasecore.module.impl.StreamerModule;
 import dev.phasecore.module.impl.ToggleSprintModule;
 import dev.phasecore.module.impl.WaypointsModule;
@@ -164,6 +165,7 @@ public final class PhaseCoreClient implements ClientModInitializer {
         Features.freelook = modules.register(new FreelookModule(PhaseKeys.freelook));
         Features.lockSlot = modules.register(new LockSlotModule(PhaseKeys.lockSlot));
         Features.containers = modules.register(new ContainerPreviewModule());
+        Features.search = modules.register(new SearchModule());
         Features.screenshots = modules.register(new ScreenshotsModule());
         Features.streamer = modules.register(new StreamerModule());
         Features.sounds = modules.register(new SoundsModule());
@@ -240,6 +242,7 @@ public final class PhaseCoreClient implements ClientModInitializer {
         Ambient.register();
         ContainerPreviewModule.register();
         StreamerModule.register();
+        Features.search.register();
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
             Minecraft client = Minecraft.getInstance();
             if (GameCompat.isClientSide(world) && player == client.player) {
@@ -262,6 +265,7 @@ public final class PhaseCoreClient implements ClientModInitializer {
             Features.zoom.tick(client);
             Features.freelook.tick(client);
             Features.lockSlot.tick(client);
+            Features.search.tick(client);
             Features.waypoints.tick(client);
             Features.hitColor.tick(client);
             Features.hitEffects.tick(client);

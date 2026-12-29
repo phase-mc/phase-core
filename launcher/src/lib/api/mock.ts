@@ -23,6 +23,7 @@ import type {
   GameState,
   GameVersion,
   InstalledItem,
+  ModGroup,
   InstallStage,
   LanSession,
   LanStatus,
@@ -359,7 +360,7 @@ function contentOf(pid: string) {
       }));
     if (pid === "default") {
       mods.push(
-        { fileName: "phase-core-0.8.0.jar", name: "Phase Core", version: "0.8.0", enabled: true, managed: true, projectId: null, iconUrl: null, sizeBytes: 412_000, pinned: false },
+        { fileName: "phase-core-0.9.0.jar", name: "Phase Core", version: "0.9.0", enabled: true, managed: true, projectId: null, iconUrl: null, sizeBytes: 412_000, pinned: false },
         { fileName: "appleskin-fabric-mc1.21-3.0.6.jar", name: "AppleSkin", version: "3.0.6", enabled: true, managed: false, projectId: "EsAfCjCV", iconUrl: null, sizeBytes: 96_000, pinned: false },
         { fileName: "xaeros-minimap-25.2.jar.disabled", name: "Xaero's Minimap", version: "25.2", enabled: false, managed: false, projectId: "1bokaNcj", iconUrl: null, sizeBytes: 2_640_000, pinned: false },
       );
@@ -378,6 +379,40 @@ function contentOf(pid: string) {
   }
   return content[pid];
 }
+
+// Наборы модов: участник — projectId и имя файла без `.disabled`.
+type GroupMember = { projectId: string | null; file: string };
+type GroupRecord = { id: string; name: string; mods: GroupMember[] };
+const GROUPS: Record<string, GroupRecord[]> = {
+  default: [
+    {
+      id: "g1",
+      name: "Карты и подсказки",
+      mods: [
+        { projectId: "EsAfCjCV", file: "appleskin-fabric-mc1.21-3.0.6.jar" },
+        { projectId: "1bokaNcj", file: "xaeros-minimap-25.2.jar" },
+      ],
+    },
+  ],
+};
+let groupIds = 1;
+const baseName = (file: string) => file.replace(/\.disabled$/, "");
+
+function groupFiles(pid: string, g: GroupRecord) {
+  const mods = contentOf(pid).mod;
+  const found = g.mods.map((m) => {
+    const same = m.projectId ? mods.filter((i) => i.projectId === m.projectId) : [];
+    return same.length ? same : mods.filter((i) => baseName(i.fileName) === m.file);
+  });
+  return { items: [...new Set(found.flat())].filter((i) => !i.managed), missing: found.filter((f) => !f.length).length };
+}
+
+const groupsOf = (pid: string): ModGroup[] =>
+  (GROUPS[pid] ?? []).map((g) => {
+    const { items, missing } = groupFiles(pid, g);
+    return { id: g.id, name: g.name, files: items.map((i) => i.fileName), missing, enabled: items.filter((i) => i.enabled).length };
+  });
+const findGroup = (pid: string, id: string) => (GROUPS[pid] ?? []).find((g) => g.id === id) ?? fail("not_found", "Набор не найден");
 
 // ---------------------------------------------------------------- конфиги, друзья, звуки
 type ConfigObject = Record<string, unknown> & { name: string; modules?: Record<string, { enabled?: boolean }> };
@@ -547,7 +582,7 @@ async function runGame(profileId: string) {
   emit("game://state", game);
   const lines = [
     "[main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.14",
-    "[main/INFO]: Loading 15 mods: phase-core 0.8.0, sodium 0.6.13, lithium 0.15.1, …",
+    "[main/INFO]: Loading 15 mods: phase-core 0.9.0, sodium 0.6.13, lithium 0.15.1, …",
     "[Render thread/INFO]: Setting user: Phase_Player",
     "[Render thread/INFO]: Backend library: LWJGL version 3.3.3",
     "[Render thread/WARN]: Missing sound for event: minecraft:item.goat_horn.play",
@@ -652,9 +687,9 @@ const handlers: Record<string, (a: never) => unknown> = {
   },
   profile_export_mrpack: async () => {
     await new Promise((r) => setTimeout(r, 900));
-    return { linked: 23, inside: ["phase-core-0.8.0.jar", "my-own-mod.jar"], skipped: [] };
+    return { linked: 23, inside: ["phase-core-0.9.0.jar", "my-own-mod.jar"], skipped: [] };
   },
-  launcher_update_check: () => (params.has("update") ? { version: "0.8.0", canInstall: params.get("update") !== "page" } : null),
+  launcher_update_check: () => (params.has("update") ? { version: "0.9.0", canInstall: params.get("update") !== "page" } : null),
   launcher_update_install: async () => {
     for (let i = 0; i <= 100; i += 5) {
       await new Promise((r) => setTimeout(r, 80));
@@ -670,7 +705,7 @@ const handlers: Record<string, (a: never) => unknown> = {
       skins,
       capes,
       system: {
-        appVersion: "0.8.0",
+        appVersion: "0.9.0",
         os: "windows",
         arch: "x86_64",
         totalMemoryMb: 16_384,
@@ -741,7 +776,7 @@ const handlers: Record<string, (a: never) => unknown> = {
     return {
       lines: [
         "[12:04:11] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.14",
-        "[12:04:12] [main/INFO]: Loading 15 mods: phase-core 0.8.0, sodium 0.6.13, lithium 0.15.1, …",
+        "[12:04:12] [main/INFO]: Loading 15 mods: phase-core 0.9.0, sodium 0.6.13, lithium 0.15.1, …",
         "[12:04:15] [Render thread/INFO]: Setting user: Phase_Player",
         "[12:04:16] [Render thread/WARN]: Missing sound for event: minecraft:item.goat_horn.play",
         "[12:04:18] [Render thread/INFO]: [Phase Core] skin.json: скин Phase, плащ Полумесяц",
@@ -929,6 +964,42 @@ const handlers: Record<string, (a: never) => unknown> = {
     const c = contentOf(profileId);
     c[kind] = c[kind].filter((i) => i.fileName !== fileName);
     return c[kind];
+  },
+  mod_groups: ({ profileId }: { profileId: string }) => groupsOf(profileId),
+  mod_group_save: ({ profileId, id, name, files }: { profileId: string; id: string | null; name: string; files: string[] }) => {
+    const title = name.trim();
+    if (!title || [...title].length > 32 || /\p{Cc}/u.test(title)) fail("invalid_input", "Название набора — от 1 до 32 символов");
+    const list = (GROUPS[profileId] ??= []);
+    if (list.some((g) => g.id !== id && g.name.toLowerCase() === title.toLowerCase())) fail("invalid_input", "Набор с таким названием уже есть");
+    const mods = files.map((file): GroupMember => {
+      const item = contentOf(profileId).mod.find((i) => i.fileName === file) ?? fail("not_found", `Мода ${file} нет в папке mods`);
+      if (item.managed) fail("invalid_input", `Модом «${item.name}» управляет лаунчер, добавить его в набор нельзя`);
+      return { projectId: item.projectId, file: baseName(file) };
+    });
+    if (!mods.length) fail("invalid_input", "Выбери хотя бы один мод");
+    if (mods.length > 256) fail("invalid_input", "В наборе не больше 256 модов");
+    if (id === null) {
+      if (list.length >= 32) fail("invalid_input", "Наборов может быть не больше 32");
+      list.push({ id: `g${++groupIds}`, name: title, mods });
+    } else {
+      Object.assign(findGroup(profileId, id), { name: title, mods });
+    }
+    return groupsOf(profileId);
+  },
+  mod_group_delete: ({ profileId, id }: { profileId: string; id: string }) => {
+    findGroup(profileId, id);
+    GROUPS[profileId] = GROUPS[profileId].filter((g) => g.id !== id);
+    return groupsOf(profileId);
+  },
+  mod_group_set_enabled: ({ profileId, id, enabled }: { profileId: string; id: string; enabled: boolean }) => {
+    const group = findGroup(profileId, id);
+    if (game.profileId === profileId && game.phase !== "idle") fail("game_running", "Сначала закройте игру");
+    if (culprit) fail("busy", "Сначала закончи поиск виновного мода");
+    for (const item of groupFiles(profileId, group).items) {
+      item.enabled = enabled;
+      item.fileName = enabled ? baseName(item.fileName) : `${baseName(item.fileName)}.disabled`;
+    }
+    return { items: contentOf(profileId).mod, groups: groupsOf(profileId) };
   },
   core_status: ({ profileId }: { profileId: string }) => coreFor(findProfile(profileId)),
   skins_list: () => skins,
