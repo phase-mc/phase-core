@@ -6,6 +6,8 @@ import dev.phasecore.PhaseKeys;
 import dev.phasecore.compat.GameCompat;
 import dev.phasecore.compat.Keys;
 import dev.phasecore.config.PhaseConfig;
+import dev.phasecore.lan.FriendInvite;
+import dev.phasecore.lan.LanRoom;
 import dev.phasecore.lan.LanStatus;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.impl.StreamerModule;
@@ -80,14 +82,11 @@ public final class PauseScreen extends PhaseScreen {
     }
 
     /**
-     * Label of the LAN tile: the host of a local world opens it to friends (or sees that it is open); everyone
+     * Label of the LAN tile: the host of a local world invites friends, an open world is told by the dot; everyone
      * else gets Phase LAN, the status of playing with friends.
      */
-    public static String lanTileKey(boolean host, int openPort) {
-        if (!host) {
-            return "phase-core.pause.tile.lan";
-        }
-        return isLanOpen(openPort) ? "phase-core.pause.tile.lan_open" : "phase-core.pause.tile.lan_share";
+    public static String lanTileKey(boolean host) {
+        return host ? "phase-core.pause.tile.invite" : "phase-core.pause.tile.lan";
     }
 
     /**
@@ -298,8 +297,10 @@ public final class PauseScreen extends PhaseScreen {
             boolean host = host();
             int port = LanStatus.openPort(minecraft);
             boolean open = host && isLanOpen(port);
-            list.add(new Tile("pause#lan", host ? Icon.PERSON_ADD : Icon.PEOPLE, Txt.tr(lanTileKey(host, port)),
-                    open ? Colors.OK : 0, open ? Integer.toString(port) : null, () -> minecraft.setScreen(new NetworkScreen(this))));
+            LanRoom room = FriendInvite.room(minecraft);
+            String corner = !open ? null : room != null && room.code() != null ? room.code() : Integer.toString(port);
+            list.add(new Tile("pause#lan", host ? Icon.PERSON_ADD : Icon.PEOPLE, Txt.tr(lanTileKey(host)),
+                    open ? Colors.OK : 0, corner, () -> minecraft.setScreen(new NetworkScreen(this))));
         }
         list.add(new Tile("pause#adv", Icon.TROPHY, Txt.tr("phase-core.pause.tile.advancements"), 0, null, () -> {
             if (minecraft.player != null) {

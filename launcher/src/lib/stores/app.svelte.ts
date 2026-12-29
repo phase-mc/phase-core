@@ -18,6 +18,7 @@ import {
   type GameState,
   type InstalledItem,
   type InstallProgress,
+  type LanSession,
   type LanStatus,
   type Language,
   type LaunchIntent,
@@ -33,6 +34,7 @@ import {
   type SystemInfo,
   type UpdateItem,
 } from "../api";
+import { friendProfile } from "../room";
 import { BUILTIN_CAPES, BUILTIN_SKIN, BUILTIN_SKIN_ID } from "../assets";
 import { i18n, t, tk, type TKey } from "../i18n/index.svelte";
 import { describeLaunchError, type LaunchErrorView } from "../launchError";
@@ -112,7 +114,7 @@ const EMPTY_SETTINGS: Settings = {
 };
 
 const EMPTY_SYSTEM: SystemInfo = {
-  appVersion: "0.6.2",
+  appVersion: "0.7.0",
   os: "",
   arch: "",
   totalMemoryMb: 0,
@@ -170,6 +172,8 @@ class AppStore {
   modsView = $state<ModsView>("installed");
   logsOpen = $state(false);
   newProfileOpen = $state(false);
+  /** Версия, с которой откроется мастер профиля; null — предложит сам. */
+  newProfileVersion = $state<string | null>(null);
   /** Палитра Ctrl+K. */
   paletteOpen = $state(false);
   /** Первый запуск: лист-онбординг (ник, акцент, готово). */
@@ -179,6 +183,8 @@ class AppStore {
   /** «Меньше движения» — выбор пользователя, хранится локально. */
   reducedMotion = $state(false);
   lan = $state<LanStatus | null>(null);
+  /** Комната Phase LAN: своя или друга. */
+  lanSession = $state<LanSession | null>(null);
   /** На «Играть» под интерфейсом скриншот: шапка переходит на светлый текст. */
   artBackdrop = $state(false);
   /** «Продолжить» активного профиля: миры и серверы. */
@@ -552,6 +558,32 @@ class AppStore {
     } catch {
       this.lan = null;
     }
+  }
+
+  /** Комната видна на «Играть» и в «Сети»: пока открыт другой раздел или окно скрыто, файл не читается. */
+  async refreshRoom() {
+    if (document.hidden || (this.page !== "network" && this.page !== "play")) return;
+    try {
+      const next = await api.lanSession();
+      if (JSON.stringify(next) !== JSON.stringify(this.lanSession)) this.lanSession = next;
+    } catch {
+      this.lanSession = null;
+    }
+  }
+
+  /** Войти в мир друга профилем с его версией; такого профиля нет — открыть мастер. */
+  playFriend() {
+    const room = this.lanSession;
+    if (room?.role !== "guest") return;
+    const profile = friendProfile(room, this.profiles.profiles, this.profiles.activeId);
+    if (!profile) return this.newProfile(room.mcVersion);
+    this.goto("play");
+    void this.play({ kind: "server", target: room.address }, profile.id);
+  }
+
+  newProfile(version: string | null = null) {
+    this.newProfileVersion = version;
+    this.newProfileOpen = true;
   }
 
   /** Миры и серверы активного профиля; `force` — перечитать после игры. */

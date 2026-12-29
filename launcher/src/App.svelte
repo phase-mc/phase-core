@@ -51,6 +51,15 @@
   let textMenu: TextMenu;
   const art = $derived(app.page === "play" && app.artBackdrop);
 
+  // Комната Phase LAN: файл маленький, читается раз в две секунды, пока раздел с ней на экране.
+  $effect(() => {
+    if (!app.ready) return;
+    void app.page;
+    void app.refreshRoom();
+    const timer = setInterval(() => void app.refreshRoom(), 2000);
+    return () => clearInterval(timer);
+  });
+
   onMount(() => {
     requestAnimationFrame(() => (bootPhase = 0.68));
     void app.init();

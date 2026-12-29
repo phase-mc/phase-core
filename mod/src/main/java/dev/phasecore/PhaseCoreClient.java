@@ -10,6 +10,7 @@ import dev.phasecore.config.PresetMigration;
 import dev.phasecore.hud.HudLook;
 import dev.phasecore.hud.HudManager;
 import dev.phasecore.hud.Notices;
+import dev.phasecore.lan.FriendInvite;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.ModuleManager;
 import dev.phasecore.module.impl.ContainerPreviewModule;
@@ -267,6 +268,7 @@ public final class PhaseCoreClient implements ClientModInitializer {
             Features.island.tick(client);
             Features.jumpCircles.tick(client);
             Features.mascot.tick(client);
+            FriendInvite.tick(client);
             LanguageSync.tick(client);
             while (PhaseKeys.modules.consumeClick()) {
                 if (client.screen == null) {

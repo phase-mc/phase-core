@@ -1,9 +1,12 @@
 package dev.phasecore.ui.screen;
 
+import dev.phasecore.lan.FriendInvite;
+import dev.phasecore.lan.LanRoom;
 import dev.phasecore.lan.LanStatus;
 import dev.phasecore.ui.Ui;
 import dev.phasecore.ui.W;
 import dev.phasecore.ui.core.Colors;
+import dev.phasecore.ui.core.ThemeAccent;
 import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Icons;
 import dev.phasecore.ui.render.Icons.Icon;
@@ -17,14 +20,6 @@ import net.minecraft.client.gui.screens.ShareToLanScreen;
 //?}
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.server.IntegratedServer;
-import net.minecraft.network.chat.Component;
-import net.minecraft.server.commands.PublishCommand;
-import net.minecraft.util.HttpUtil;
-//? if >=26.1 {
-/*import net.minecraft.server.MinecraftServer;
-*///?} else {
-import net.minecraft.world.level.GameType;
-//?}
 
 import java.util.List;
 import java.util.Optional;
@@ -86,11 +81,9 @@ public final class NetworkPanel {
         IntegratedServer server = client.getSingleplayerServer();
         int port = LanStatus.openPort(client);
         String title = Txt.tr("phase-core.network.world");
-        float bw = 0;
         String status;
         int dot;
         List<String> body;
-        float btnW = 0;
         if (client.level == null) {
             status = Txt.tr("phase-core.network.world.none");
             dot = Colors.ASH;
@@ -98,7 +91,7 @@ public final class NetworkPanel {
             float h = cardHeight(body);
             card(g, ui, "world", x, y, w, h, Icon.WORLD, title, dot, status, body);
             String label = Txt.tr("phase-core.network.world.choose");
-            bw = W.labelWidth(g, label, null, Txt.BODY) + 24;
+            float bw = W.labelWidth(g, label, null, Txt.BODY) + 24;
             W.secondary(ui, g, "world#choose", x + w - bw - 10, y + (h - W.SMALL_H) / 2f, bw, W.SMALL_H, label, null, true, chooseWorld);
             return h;
         }
@@ -110,44 +103,62 @@ public final class NetworkPanel {
             body = Txt.wrap(g, Txt.tr("phase-core.network.world.remote_hint", name), Txt.SMALL, w - 60, 2);
             return card(g, ui, "world", x, y, w, cardHeight(body), Icon.WORLD, title, dot, status, body);
         }
-        if (port > 0) {
-            status = Txt.tr("phase-core.network.world.open", port);
-            dot = Colors.OK;
-            body = Txt.wrap(g, Txt.tr("phase-core.network.world.open_hint"), Txt.SMALL, w - 60, 2);
-            return card(g, ui, "world", x, y, w, cardHeight(body), Icon.WORLD, title, dot, status, body);
-        }
-        status = Txt.tr("phase-core.network.world.closed");
-        dot = Colors.ASH;
-        String open = Txt.tr("phase-core.network.world.open_now");
-        String more = Txt.tr("phase-core.network.world.options");
-        btnW = W.labelWidth(g, open, null, Txt.BODY) + 28;
-        float moreW = W.labelWidth(g, more, null, Txt.BODY) + 24;
-        body = Txt.wrap(g, Txt.tr("phase-core.network.world.closed_hint"), Txt.SMALL, w - 60, 2);
-        float h = cardHeight(body) + W.BUTTON_H + 10;
+        boolean open = port > 0;
+        LanRoom room = FriendInvite.room(client);
+        FriendInvite.Step step = FriendInvite.step(client);
+        dot = !open ? Colors.ASH : step == FriendInvite.Step.KNOCKING ? ThemeAccent.current() : Colors.OK;
+        status = !open ? Txt.tr("phase-core.network.world.closed")
+                : room == null || room.code() == null ? Txt.tr("phase-core.network.world.open", port)
+                : Txt.tr("phase-core.invite.status", room.code(), room.players(), Math.max(room.players(), room.maxPlayers()));
+        body = Txt.wrap(g, Txt.tr(switch (step) {
+            case LOCAL_ONLY -> open ? "phase-core.network.world.open_hint" : "phase-core.network.world.closed_hint";
+            case READY_TO_INVITE -> "phase-core.invite.hint";
+            case PREPARING -> FriendInvite.awaited() ? "phase-core.invite.preparing" : "phase-core.invite.soon";
+            case NO_ROOM -> "phase-core.invite.no_room";
+            case NO_CODE -> "phase-core.invite.no_code";
+            case THIS_PC_ONLY -> "phase-core.invite.this_pc";
+            case SHARED -> "phase-core.invite.shared";
+            case KNOCKING -> "phase-core.invite.knock";
+        }), Txt.SMALL, w - 60, 2);
+        String label = switch (step) {
+            case LOCAL_ONLY -> open ? null : "phase-core.network.world.open_now";
+            case READY_TO_INVITE -> "phase-core.invite.start";
+            case PREPARING -> null;
+            case NO_ROOM, NO_CODE, THIS_PC_ONLY, KNOCKING -> "phase-core.invite.show";
+            case SHARED -> "phase-core.invite.copy";
+        };
+        Runnable action = switch (step) {
+            case LOCAL_ONLY -> () -> screen.toast(FriendInvite.publish(client, server)
+                    ? Txt.tr("phase-core.network.world.opened", LanStatus.openPort(client)) : Txt.tr("phase-core.network.world.failed"));
+            case READY_TO_INVITE -> () -> screen.toast(Txt.tr(FriendInvite.start(client)));
+            case SHARED -> () -> screen.toast(Txt.tr(FriendInvite.copy(client) ? "phase-core.invite.copied" : "phase-core.invite.preparing"));
+            default -> () -> {
+                if (!LanStatus.launchDesktop()) {
+                    screen.toast(Txt.tr("phase-core.network.desktop.failed"));
+                }
+            };
+        };
+        boolean buttons = label != null || !open;
+        float h = cardHeight(body) + (buttons ? W.BUTTON_H + 10 : 0);
         card(g, ui, "world", x, y, w, h, Icon.WORLD, title, dot, status, body);
+        float bx = x + 40;
         float by = y + h - W.BUTTON_H - 10;
-        W.primary(ui, g, "world#open", x + 40, by, btnW, W.BUTTON_H, open, null, true, () -> publish(client, server));
-        W.secondary(ui, g, "world#more", x + 40 + btnW + 6, by, moreW, W.BUTTON_H, more, null, true,
-                //? if >=26.1 {
-                /*() -> client.gui.setScreen(new WorldOptionsScreen(screen, client.level)));
-                *///?} else {
-                () -> client.setScreen(new ShareToLanScreen(screen)));
-                //?}
+        if (label != null) {
+            String text = Txt.tr(label);
+            float bw = W.labelWidth(g, text, null, Txt.BODY) + 28;
+            W.primary(ui, g, "world#open", bx, by, bw, W.BUTTON_H, text, null, true, action);
+            bx += bw + 6;
+        }
+        if (!open) {
+            String more = Txt.tr("phase-core.network.world.options");
+            W.secondary(ui, g, "world#more", bx, by, W.labelWidth(g, more, null, Txt.BODY) + 24, W.BUTTON_H, more, null, true,
+                    //? if >=26.1 {
+                    /*() -> client.gui.setScreen(new WorldOptionsScreen(screen, client.level)));
+                    *///?} else {
+                    () -> client.setScreen(new ShareToLanScreen(screen)));
+                    //?}
+        }
         return h;
-    }
-
-    private void publish(Minecraft client, IntegratedServer server) {
-        int port = HttpUtil.getAvailablePort();
-        //? if >=26.1 {
-        /*boolean ok = server.publishServer(MinecraftServer.MultiplayerScope.LAN, false, port);
-        *///?} else {
-        GameType mode = client.gameMode != null ? client.gameMode.getPlayerMode() : GameType.SURVIVAL;
-        boolean ok = server.publishServer(mode, false, port);
-        //?}
-        Component text = ok ? PublishCommand.getSuccessMessage(port) : Component.translatable("commands.publish.failed");
-        client.gui.getChat().addMessage(text);
-        client.updateTitle();
-        screen.toast(ok ? Txt.tr("phase-core.network.world.opened", port) : Txt.tr("phase-core.network.world.failed"));
     }
 
     private float companionCard(Gfx g, Ui ui, float x, float y, float w) {

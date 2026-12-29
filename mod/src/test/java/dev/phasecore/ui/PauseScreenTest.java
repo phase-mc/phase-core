@@ -11,7 +11,6 @@ import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The pause sheet: the LAN tile for closed and open worlds, who may change the difficulty, its texts. */
@@ -24,17 +23,13 @@ class PauseScreenTest {
         assertFalse(PauseScreen.isLanOpen(0));
         assertTrue(PauseScreen.isLanOpen(25565));
 
-        assertEquals("phase-core.pause.tile.lan_share", PauseScreen.lanTileKey(true, -1), "host, world closed");
-        assertEquals("phase-core.pause.tile.lan_share", PauseScreen.lanTileKey(true, 0));
-        assertEquals("phase-core.pause.tile.lan_open", PauseScreen.lanTileKey(true, 51234), "host, world open");
-        assertEquals("phase-core.pause.tile.lan", PauseScreen.lanTileKey(false, -1), "a server or a joined LAN world");
-        assertEquals("phase-core.pause.tile.lan", PauseScreen.lanTileKey(false, 25565));
+        assertEquals("phase-core.pause.tile.invite", PauseScreen.lanTileKey(true), "host of a local world");
+        assertEquals("phase-core.pause.tile.lan", PauseScreen.lanTileKey(false), "a server or a joined LAN world");
 
         JsonObject ru = JsonParser.parseString(Files.readString(LANG.resolve("ru_ru.json"), StandardCharsets.UTF_8)).getAsJsonObject();
         JsonObject en = JsonParser.parseString(Files.readString(LANG.resolve("en_us.json"), StandardCharsets.UTF_8)).getAsJsonObject();
-        assertEquals("Для друзей", ru.get("phase-core.pause.tile.lan_share").getAsString());
-        assertEquals("Мир открыт", ru.get("phase-core.pause.tile.lan_open").getAsString());
-        assertNotEquals(en.get("phase-core.pause.tile.lan_share").getAsString(), en.get("phase-core.pause.tile.lan_open").getAsString());
+        assertEquals("Позвать друга", ru.get("phase-core.pause.tile.invite").getAsString());
+        assertEquals("Invite a friend", en.get("phase-core.pause.tile.invite").getAsString());
     }
 
     @Test

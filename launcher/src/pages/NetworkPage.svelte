@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { Check, Download, ExternalLink, Gamepad2, Globe, Play, Puzzle, RefreshCw, UsersRound } from "@lucide/svelte";
+  import { Check, Download, ExternalLink, Gamepad2, Play, Puzzle, RefreshCw, Send, UsersRound } from "@lucide/svelte";
   import { untrack } from "svelte";
   import FriendsCard from "../components/FriendsCard.svelte";
+  import RoomCard from "../components/RoomCard.svelte";
   import Switch from "../components/ui/Switch.svelte";
   import VoiceChatCard from "../components/VoiceChatCard.svelte";
   import { api, type LanStatus } from "../lib/api";
@@ -51,8 +52,10 @@
     return () => window.removeEventListener("focus", onFocus);
   });
 
-  const lanState = $derived(!status ? "loading" : status.running ? "running" : status.installed ? "installed" : "missing");
+  const lanState = $derived(!status ? "loading" : status.running || app.lanSession ? "running" : status.installed ? "installed" : "missing");
   const gameRunning = $derived(app.game.phase === "running");
+  const hosting = $derived(app.lanSession?.role === "host" && app.lanSession.worldOpen);
+  const joined = $derived(app.lanSession?.role === "host" && app.lanSession.players > 1);
 </script>
 
 <section class="net">
@@ -64,6 +67,7 @@
 
   <div class="cols">
   <div class="col">
+    <RoomCard />
 
     <div class="hero card" data-state={lanState}>
       <div class="orb" aria-hidden="true">
@@ -180,24 +184,23 @@
     <FriendsCard />
     <h3 class="section-title steps-title">{t("network.stepsTitle")}</h3>
     <ol class="steps">
-      <li class="card step" class:done={status?.running}>
-        <span class="sicon">{#if status?.running}<Check size={18} />{:else}<Globe size={18} />{/if}</span>
+      <li class="card step" class:done={hosting}>
+        <span class="sicon">{#if hosting}<Check size={18} />{:else}<Gamepad2 size={18} />{/if}</span>
         <div>
           <div class="stitle">{t("network.s1")}</div>
           <p class="caption">{t("network.s1d")}</p>
-          <span class="sstate" class:ok={status?.running}>{status?.running ? t("network.done") : t("network.waiting")}</span>
-        </div>
-      </li>
-      <li class="card step" class:done={gameRunning}>
-        <span class="sicon"><Gamepad2 size={18} /></span>
-        <div>
-          <div class="stitle">{t("network.s2")}</div>
-          <p class="caption">{t("network.s2d")}</p>
-          <span class="sstate" class:ok={gameRunning}>{gameRunning ? t("network.gameRunning") : t("network.gameIdle")}</span>
+          {#if hosting}<span class="sstate ok">{t("network.done")}</span>{/if}
         </div>
       </li>
       <li class="card step">
-        <span class="sicon"><UsersRound size={18} /></span>
+        <span class="sicon"><Send size={18} /></span>
+        <div>
+          <div class="stitle">{t("network.s2")}</div>
+          <p class="caption">{t("network.s2d")}</p>
+        </div>
+      </li>
+      <li class="card step" class:done={joined}>
+        <span class="sicon">{#if joined}<Check size={18} />{:else}<UsersRound size={18} />{/if}</span>
         <div>
           <div class="stitle">{t("network.s3")}</div>
           <p class="caption">{t("network.s3d")}</p>

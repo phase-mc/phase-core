@@ -232,14 +232,26 @@ public final class LanStatus {
         return desktopExe().isPresent() ? Desktop.STOPPED : Desktop.NOT_INSTALLED;
     }
 
-    /** Starts the installed Phase LAN app; only verified Phase.exe install locations are executed. */
+    /** Starts the installed Phase LAN app or brings its open window to the front. */
     public static boolean launchDesktop() {
+        return launchDesktop(false);
+    }
+
+    /**
+     * Only verified Phase.exe install locations are executed. {@code quiet} starts the app in the tray, as it starts
+     * with Windows, so its window does not cover the game.
+     */
+    public static boolean launchDesktop(boolean quiet) {
         Optional<Path> exe = desktopExe();
         if (exe.isEmpty()) {
             return false;
         }
         try {
-            new ProcessBuilder(exe.get().toString()).directory(exe.get().getParent().toFile()).start();
+            ProcessBuilder builder = new ProcessBuilder(exe.get().toString()).directory(exe.get().getParent().toFile());
+            if (quiet) {
+                builder.command().add("--autostart");
+            }
+            builder.redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start();
             checkedAt = 0;
             return true;
         } catch (IOException e) {

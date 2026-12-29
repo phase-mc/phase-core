@@ -24,6 +24,7 @@ import type {
   GameVersion,
   InstalledItem,
   InstallStage,
+  LanSession,
   LanStatus,
   Mascot,
   Profile,
@@ -89,6 +90,17 @@ function uuidFor(nick: string) {
   const hex = (h.toString(16) + "0".repeat(32)).slice(0, 32);
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-3${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
+
+const ROOM_LINK = "https://phase.yeskendir.com/join/#K7F-2QX";
+const ROOMS: Record<string, LanSession> = {
+  host: { role: "host", code: "K7F-2QX", link: ROOM_LINK, invite: "ready", worldOpen: true, players: 1, maxPlayers: 8, waiting: 0 },
+  wait: { role: "host", code: "K7F-2QX", link: ROOM_LINK, invite: "ready", worldOpen: true, players: 2, maxPlayers: 8, waiting: 1 },
+  pending: { role: "host", code: null, link: null, invite: "pending", worldOpen: true, players: 1, maxPlayers: 8, waiting: 0 },
+  closed: { role: "host", code: "K7F-2QX", link: ROOM_LINK, invite: "ready", worldOpen: false, players: 1, maxPlayers: 8, waiting: 0 },
+  guest: { role: "guest", online: true, address: "127.0.0.1:25570", world: "Остров у маяка", mcVersion: "1.21.1", hostName: "Mira" },
+  lost: { role: "guest", online: false, address: "127.0.0.1:25570", world: "Остров у маяка", mcVersion: "1.21.1", hostName: "Mira" },
+  oldguest: { role: "guest", online: true, address: "127.0.0.1:25570", world: "Остров у маяка", mcVersion: "1.20.4", hostName: "Mira" },
+};
 
 const settings: Settings = {
   language: params.get("lang") === "en" ? "en" : "ru",
@@ -347,7 +359,7 @@ function contentOf(pid: string) {
       }));
     if (pid === "default") {
       mods.push(
-        { fileName: "phase-core-0.6.2.jar", name: "Phase Core", version: "0.6.2", enabled: true, managed: true, projectId: null, iconUrl: null, sizeBytes: 412_000, pinned: false },
+        { fileName: "phase-core-0.7.0.jar", name: "Phase Core", version: "0.7.0", enabled: true, managed: true, projectId: null, iconUrl: null, sizeBytes: 412_000, pinned: false },
         { fileName: "appleskin-fabric-mc1.21-3.0.6.jar", name: "AppleSkin", version: "3.0.6", enabled: true, managed: false, projectId: "EsAfCjCV", iconUrl: null, sizeBytes: 96_000, pinned: false },
         { fileName: "xaeros-minimap-25.2.jar.disabled", name: "Xaero's Minimap", version: "25.2", enabled: false, managed: false, projectId: "1bokaNcj", iconUrl: null, sizeBytes: 2_640_000, pinned: false },
       );
@@ -535,7 +547,7 @@ async function runGame(profileId: string) {
   emit("game://state", game);
   const lines = [
     "[main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.14",
-    "[main/INFO]: Loading 15 mods: phase-core 0.6.2, sodium 0.6.13, lithium 0.15.1, …",
+    "[main/INFO]: Loading 15 mods: phase-core 0.7.0, sodium 0.6.13, lithium 0.15.1, …",
     "[Render thread/INFO]: Setting user: Phase_Player",
     "[Render thread/INFO]: Backend library: LWJGL version 3.3.3",
     "[Render thread/WARN]: Missing sound for event: minecraft:item.goat_horn.play",
@@ -640,7 +652,7 @@ const handlers: Record<string, (a: never) => unknown> = {
   },
   profile_export_mrpack: async () => {
     await new Promise((r) => setTimeout(r, 900));
-    return { linked: 23, inside: ["phase-core-0.6.2.jar", "my-own-mod.jar"], skipped: [] };
+    return { linked: 23, inside: ["phase-core-0.7.0.jar", "my-own-mod.jar"], skipped: [] };
   },
   launcher_update_check: () => (params.has("update") ? { version: "0.7.0", canInstall: params.get("update") !== "page" } : null),
   launcher_update_install: async () => {
@@ -658,7 +670,7 @@ const handlers: Record<string, (a: never) => unknown> = {
       skins,
       capes,
       system: {
-        appVersion: "0.6.2",
+        appVersion: "0.7.0",
         os: "windows",
         arch: "x86_64",
         totalMemoryMb: 16_384,
@@ -729,7 +741,7 @@ const handlers: Record<string, (a: never) => unknown> = {
     return {
       lines: [
         "[12:04:11] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.14",
-        "[12:04:12] [main/INFO]: Loading 15 mods: phase-core 0.6.2, sodium 0.6.13, lithium 0.15.1, …",
+        "[12:04:12] [main/INFO]: Loading 15 mods: phase-core 0.7.0, sodium 0.6.13, lithium 0.15.1, …",
         "[12:04:15] [Render thread/INFO]: Setting user: Phase_Player",
         "[12:04:16] [Render thread/WARN]: Missing sound for event: minecraft:item.goat_horn.play",
         "[12:04:18] [Render thread/INFO]: [Phase Core] skin.json: скин Phase, плащ Полумесяц",
@@ -977,13 +989,18 @@ const handlers: Record<string, (a: never) => unknown> = {
   lan_status: () =>
     ({
       installed: true,
-      running: false,
-      version: "1.0.4",
+      running: (params.get("room") ?? "") in ROOMS,
+      version: "1.0.5",
       exePath: "C:\\Users\\player\\AppData\\Local\\Programs\\Phase\\Phase.exe",
       companion: { available: true, version: "0.3.1", fileName: "phase-companion-fabric-1.21.1-0.3.1.jar", error: null },
       checkedAt: Date.now(),
     }) satisfies LanStatus,
   lan_launch: () => ({ ...(handlers.lan_status({} as never) as LanStatus), running: true }),
+  // ?room=host|wait|pending|closed|guest|lost|oldguest — комната Phase LAN в превью.
+  lan_session: () => ROOMS[params.get("room") ?? ""] ?? null,
+  lan_join: ({ invite }: { invite: string }) => {
+    if (!/[2-9A-Z]{3}-?[2-9A-Z]{3}$/i.test(invite)) fail("invalid_input");
+  },
   lan_open_site: () => window.open("https://phase.yeskendir.com", "_blank", "noopener"),
 };
 

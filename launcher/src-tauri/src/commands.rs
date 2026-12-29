@@ -13,6 +13,7 @@ use crate::error::{ApiError, ApiResult, ErrorCode};
 use crate::friends::{self, FriendList};
 use crate::game::{self, GameState, PlayResult};
 use crate::lan::{self, LanStatus};
+use crate::lan_session::{self, LanSession};
 use crate::launch::QuickPlay;
 use crate::paths::Paths;
 use crate::mrpack::{self, PackImportResult};
@@ -1144,17 +1145,33 @@ pub async fn lan_status(state: S<'_>) -> ApiResult<LanStatus> {
 
 #[tauri::command]
 pub async fn lan_launch(state: S<'_>) -> ApiResult<LanStatus> {
+    let local = start_lan(None).await?;
+    let mc = state.profiles_snapshot().active().mc_version.clone();
+    let lookup = lan::companion_lookup(&state.client, &state.lan_cache, &mc).await;
+    Ok(lan::make_status(local, lookup.status))
+}
+
+/// Запускает Phase LAN или выводит вперёд его открытое окно.
+async fn start_lan(link: Option<&str>) -> ApiResult<lan::LocalLan> {
     let mut local = local_lan().await;
     let Some(exe) = local.exe_path.clone() else {
         return Err(ApiError::not_found("Phase LAN не установлен"));
     };
-    if !local.running {
-        lan::launch(&exe)?;
-        local.running = true;
-    }
-    let mc = state.profiles_snapshot().active().mc_version.clone();
-    let lookup = lan::companion_lookup(&state.client, &state.lan_cache, &mc).await;
-    Ok(lan::make_status(local, lookup.status))
+    lan::launch(&exe, link)?;
+    local.running = true;
+    Ok(local)
+}
+
+#[tauri::command]
+pub async fn lan_session() -> ApiResult<Option<LanSession>> {
+    blocking(lan_session::read).await
+}
+
+/// Приглашение друга — в окно Phase LAN: соединяет он и только с согласия игрока.
+#[tauri::command]
+pub async fn lan_join(invite: String) -> ApiResult<()> {
+    let link = lan_session::join_argument(&invite)?;
+    start_lan(Some(&link)).await.map(drop)
 }
 
 #[tauri::command]

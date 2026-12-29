@@ -20,6 +20,7 @@ import type {
   GameState,
   GameVersion,
   InstalledItem,
+  LanSession,
   LanStatus,
   LaunchIntent,
   LauncherUpdate,
@@ -230,6 +231,8 @@ export const api = {
 
   lanStatus: () => call<LanStatus>("lan_status"),
   lanLaunch: () => call<LanStatus>("lan_launch"),
+  lanSession: () => call<LanSession | null>("lan_session"),
+  lanJoin: (invite: string) => call<void>("lan_join", { invite }),
   lanOpenSite: () => call<void>("lan_open_site"),
 };
 

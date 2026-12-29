@@ -47,7 +47,7 @@
   "profileId": "default",
   "profileName": "Основной",
   "fpsPreset": "balanced",
-  "launcherVersion": "0.6.2",
+  "launcherVersion": "0.7.0",
   "accent": "sun",
   "theme": "dark"
 }
@@ -262,6 +262,10 @@ interface LanStatus {
   companion: CompanionStatus;
   checkedAt: number;
 }
+// Комната Phase LAN: своя или друга (0.7). link — ссылка для чата, есть только при рабочем коде; address — 127.0.0.1:<порт>
+type LanSession =
+  | { role: "host"; code: string | null; link: string | null; invite: "pending" | "ready" | "unavailable" | "off"; worldOpen: boolean; players: number; maxPlayers: number; waiting: number }
+  | { role: "guest"; online: boolean; address: string; world: string; mcVersion: string | null; hostName: string | null }
 interface CompanionStatus { available: boolean; version: string | null; fileName: string | null; error: string | null }  // есть ли сборка для fabric и версии активного профиля
 
 interface CulpritSearch { step: number; stepsLeft: number; on: string[]; off: string[]; found: string[] | null; unread: string[] }  // on/off — имена подозреваемых, включённых и выключенных сейчас; found — ответ; unread — файлы без читаемого fabric.mod.json, в поиске не участвуют
@@ -379,7 +383,9 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 | `game_state` | — | `GameState` | |
 | `game_logs` | — | `string[]` | последние ≤ 2000 строк текущего или последнего запуска |
 | `lan_status` | — | `LanStatus` | без сетевых запросов, кроме проверки манифеста Companion (кэш 10 мин, таймаут 8 с) |
-| `lan_launch` | — | `LanStatus` | запускает `Phase.exe` отдельно от лаунчера |
+| `lan_launch` | — | `LanStatus` | запускает `Phase.exe` отдельно от лаунчера; уже открытое окно выходит вперёд |
+| `lan_session` | — | `LanSession \| null` | комната Phase LAN на этом компьютере (файл ниже); только чтение файла |
+| `lan_join` | `invite` | — | код, ссылка `https://phase.yeskendir.com/[ru/\|en/\|tr/]join/#<код>` или `phase://join/<код>` → `Phase.exe phase://join/<код>`; соединяет Phase LAN после согласия игрока. `invalid_input` — не приглашение, `not_found` — нет Phase LAN |
 | `lan_open_site` | — | — | `https://phase.yeskendir.com` в браузере по умолчанию |
 
 ### События
@@ -457,6 +463,13 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
   - реестр `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Phase` (`InstallLocation`, `DisplayVersion`), затем `%LOCALAPPDATA%\Programs\Phase\Phase.exe`;
   - «запущен» — есть процесс с точным именем `Phase.exe`, без учёта регистра;
   - на других ОС — `installed: false`.
+- **Комната Phase LAN и приглашения** (0.7, нужен Phase LAN 1.0.5 или новее):
+  - Phase LAN пишет `%LOCALAPPDATA%\Phase\session.json`, пока комната открыта или есть связь с миром друга, обновляет его при переменах и раз в 30 с, удаляет при закрытии. Лаунчер и мод только читают; файл старше 90 с, больше 16 КБ или с другой `schema` — комнаты нет.
+  - Хост: `{"schema":1,"updated_at":<мс>,"role":"host","code":"K7F-2QX"|null,"code_state":"pending|ready|unavailable|off","port":51234,"world_open":true,"players":2,"max_players":8,"waiting":0}`; `port` — порт открытого мира (меняется вместе с миром, код остаётся), `world_open: false` — хозяин вышел из мира и комната ждёт его, `waiting` — сколько новых игроков ждут ответа.
+  - Гость: `{"schema":1,"updated_at":<мс>,"role":"guest","online":true,"port":25570,"world":"…","game_version":"1.21.1"|null,"host_name":"…"|null}`; `port` — местный порт мира друга.
+  - Код — шесть знаков `23456789ABCDEFGHJKMNPQRSTVWXYZ`, другой не показывается. Длинного приглашения и ID устройств в файле нет. Код в `<мир>/phase/room.json` — отпечаток для шапки, подключиться по нему нельзя.
+  - Мир друга лаунчер открывает профилем с его версией через `game_play` с `{kind:"server",target:"127.0.0.1:<порт>"}`; до 1.20 игра открывает меню, мир есть в «Сетевой игре».
+  - В игре «Позвать друга» открывает мир, запускает `Phase.exe --autostart` (в трей), ждёт код до 45 с и копирует ссылку. Мод показывает комнату, только если `port` совпал с портом его мира. Впускает игроков окно Phase LAN.
 - **Поиск на Modrinth** (раздел «Моды», команда `catalog_search`) — фасеты поиска:
   - `mod`: `[["project_type:mod"],["categories:fabric"],["versions:<версия>"]]`;
   - `resourcepack`: `[["project_type:resourcepack"],["versions:<версия>"]]`;
@@ -471,7 +484,7 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 - **Сеть.** Таймауты: подключение 15 с, чтение 30 с. Не больше 3 повторов. Бесконечных ожиданий нет.
 
 ### Обновление лаунчера
-- Описание выпуска — `https://github.com/phase-mc/phase-core/releases/latest/download/latest.json`: `{"version":"0.6.2","file":"Phase.Core_0.6.2_x64-setup.exe","sha256":"…","signature":"…"}`. Его пишет `launcher/scripts/update-manifest.mjs` в сборке выпуска. Проверка — один раз при старте; без сети ничего не показывается, данных о пользователе запрос не несёт.
+- Описание выпуска — `https://github.com/phase-mc/phase-core/releases/latest/download/latest.json`: `{"version":"0.7.0","file":"Phase.Core_0.7.0_x64-setup.exe","sha256":"…","signature":"…"}`. Его пишет `launcher/scripts/update-manifest.mjs` в сборке выпуска. Проверка — один раз при старте; без сети ничего не показывается, данных о пользователе запрос не несёт.
 - `signature` — подпись minisign с версией внутри: старый подписанный установщик под видом нового не проходит. Закрытый ключ — только в секрете репозитория `TAURI_SIGNING_PRIVATE_KEY`, открытый — в переменной `PHASE_UPDATE_PUBKEY` и попадает в сборку.
 - Нет ключа в сборке или подписи в выпуске — лаунчер ничего не ставит сам, только открывает страницу выпуска.
 

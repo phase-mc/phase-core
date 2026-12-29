@@ -37,12 +37,14 @@
       name = "";
       file = null;
       error = null;
-      version = DEFAULT_VERSION;
+      const wanted = app.newProfileVersion;
+      app.newProfileVersion = null;
+      version = wanted ?? DEFAULT_VERSION;
       void api
         .listGameVersions()
         .then((list) => {
           versions = list;
-          if (version === DEFAULT_VERSION) version = suggestedVersion(list);
+          if (wanted ? !list.some((v) => v.id === version) : version === DEFAULT_VERSION) version = suggestedVersion(list);
         })
         .catch(() => {});
       el.showModal();

@@ -278,6 +278,12 @@
           <button class="link" onclick={() => app.play(w.quick, w.profileId)}>{t("shortcut.run")}</button>
           <button class="link quiet" onclick={() => (app.waitingIntent = null)}>{t("shortcut.forget")}</button>
         </div>
+      {:else if app.lanSession?.role === "guest" && app.lanSession.online && app.game.phase === "idle"}
+        <div class="sline">
+          <span class="sdot ok"></span>
+          <span>{t("play.friendWorld", { name: app.lanSession.world || t("network.room.friendWorld") })}</span>
+          <button class="link" onclick={() => app.playFriend()}>{t("network.room.enter")}</button>
+        </div>
       {:else if app.playNotice}
         <div class="sline"><span class="caption">{app.playNotice}</span></div>
       {/if}

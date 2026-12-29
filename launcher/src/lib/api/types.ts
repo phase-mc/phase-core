@@ -494,6 +494,11 @@ export interface LanStatus {
   checkedAt: number;
 }
 
+/** Комната Phase LAN на этом компьютере: своя или друга. */
+export type LanSession =
+  | { role: "host"; code: string | null; link: string | null; invite: "pending" | "ready" | "unavailable" | "off"; worldOpen: boolean; players: number; maxPlayers: number; waiting: number }
+  | { role: "guest"; online: boolean; address: string; world: string; mcVersion: string | null; hostName: string | null };
+
 export interface PackImportResult {
   profiles: ProfilesState;
   profileId: string;

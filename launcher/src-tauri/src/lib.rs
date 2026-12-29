@@ -16,6 +16,7 @@ mod game;
 mod java;
 mod jvm;
 mod lan;
+mod lan_session;
 mod launch;
 mod mc;
 mod msauth;
@@ -171,6 +172,8 @@ pub fn run() {
             launch_intent,
             lan_status,
             lan_launch,
+            lan_session,
+            lan_join,
             lan_open_site
         ])
         .run(tauri::generate_context!())

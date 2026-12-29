@@ -376,9 +376,11 @@ pub fn make_status(local: LocalLan, companion: CompanionStatus) -> LanStatus {
     }
 }
 
-/// Запускает `Phase.exe` отдельно от лаунчера. Возвращает `true`, если процесс стартовал.
-pub fn launch(exe: &Path) -> Result<()> {
+/// Запускает `Phase.exe` отдельно от лаунчера. Уже открытое окно выйдет вперёд, `link` — приглашение
+/// `phase://…` — откроется в нём.
+pub fn launch(exe: &Path, link: Option<&str>) -> Result<()> {
     let mut cmd = std::process::Command::new(exe);
+    cmd.args(link);
     if let Some(dir) = exe.parent() {
         cmd.current_dir(dir);
     }
