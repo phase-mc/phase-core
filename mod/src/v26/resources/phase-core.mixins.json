@@ -25,6 +25,7 @@
     "EntityMixin",
     "FeatureRendererMixin",
     "FramerateLimitMixin",
+    "GameRendererAccessor",
     "GameRendererMixin",
     "GuiRenderStateMixin",
     "GuiRendererMixin",

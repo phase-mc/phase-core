@@ -4,6 +4,9 @@ import dev.phasecore.ui.core.Motion;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -41,6 +44,34 @@ class NoticesTest {
         Notices.show(Notices.Kind.WARN, "a", 1000);
         Notices.show(Notices.Kind.INFO, "b", 1000);
         assertEquals("a", Notices.text());
+    }
+
+    @Test
+    void aRepeatedAnswerWaitsInLineOnce() {
+        Notices.show(Notices.Kind.BLOCKED, "join", 1000);
+        for (int i = 0; i < 9; i++) {
+            Notices.show(Notices.Kind.BLOCKED, "key", 1000);
+        }
+        assertEquals("join", Notices.text(), "repeats do not push the first notice out");
+        assertEquals(List.of("join", "key"), drain());
+    }
+
+    @Test
+    void eventsWithAnotherMetaAllWait() {
+        Notices.show(Notices.Kind.INFO, "a", 0);
+        Notices.show(Notices.Kind.TOTEM, "Totem used", "2 left", 0);
+        Notices.show(Notices.Kind.TOTEM, "Totem used", "1 left", 0);
+        assertEquals(List.of("a", "Totem used2 left", "Totem used1 left"), drain());
+    }
+
+    /** Everything in line, first to last. */
+    private static List<String> drain() {
+        List<String> all = new ArrayList<>();
+        while (!Notices.text().isEmpty()) {
+            all.add(Notices.text() + Notices.meta());
+            Notices.dropFirst();
+        }
+        return all;
     }
 
     @Test

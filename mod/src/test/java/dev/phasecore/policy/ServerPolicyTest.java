@@ -167,6 +167,25 @@ class ServerPolicyTest {
         assertFalse(guard.isBlocked("target_hud.ring"));
     }
 
+    /** Hidden debug info and the rules of the server hold a module back on their own. */
+    @Test
+    void liftingOneBlockLeavesTheOther() throws Exception {
+        ModuleManager modules = new ModuleManager();
+        Probe marks = modules.register(new Probe(ModuleIds.WAYPOINTS, true));
+        ServerGuard guard = new ServerGuard(modules, ServerPolicy.parse("{\"features\":{\"waypoints\":[\"example.net\"]}}"));
+        guard.apply(remote("example.net", null, "203.0.113.5"));
+        guard.setHiddenInfo(true);
+        assertEquals(BlockReason.SERVER, marks.blocked());
+        guard.setHiddenInfo(false);
+        assertEquals(BlockReason.SERVER, marks.blocked());
+        guard.setHiddenInfo(true);
+        // a proxy leads to an allowed server that still hides the coordinates
+        guard.apply(remote("example.com", null, "203.0.113.5"));
+        assertEquals(BlockReason.HIDDEN_INFO, marks.blocked());
+        guard.setHiddenInfo(false);
+        assertNull(marks.blocked());
+    }
+
     /** A rule with a dot holds back one option; the card itself keeps working. */
     @Test
     void ringIsHeldBackWithoutTheCard() throws Exception {
@@ -202,7 +221,7 @@ class ServerPolicyTest {
         ServerPolicy bundled = ServerPolicy.parse(Files.readString(
                 Path.of("src/main/resources/assets/phase-core/policy/servers.json"), StandardCharsets.UTF_8));
         assertEquals(Set.of(ModuleIds.FREELOOK, "target_hud.ring", ModuleIds.TARGET_RENDER, "target_render.tr_walls",
-                "friends.friend_marks"), bundled.features());
+                "friends.friend_marks", ModuleIds.WAYPOINTS), bundled.features());
         for (String feature : bundled.features()) {
             assertTrue(ModuleIds.ALL.contains(feature.replaceAll("\\..*", "")), feature);
             assertFalse(bundled.domains(feature).isEmpty(), feature);

@@ -30,7 +30,7 @@ public final class ServerGuard {
     private static final Logger LOGGER = LoggerFactory.getLogger("phase-core");
     private static final String RULES = "/assets/phase-core/policy/servers.json";
     /** Modules that show what reduced debug info hides. */
-    private static final List<String> DEBUG_INFO = List.of(ModuleIds.COORDINATES, ModuleIds.HITBOX);
+    private static final List<String> DEBUG_INFO = List.of(ModuleIds.COORDINATES, ModuleIds.HITBOX, ModuleIds.WAYPOINTS);
     private static final double NOTICE_MS = 4000;
 
     private static final ServerSession SESSION = new ServerSession();
@@ -84,13 +84,17 @@ public final class ServerGuard {
     void apply(Where where) {
         blocked = policy.blocked(where);
         for (String feature : policy.features()) {
-            boolean held = blocked.contains(feature);
-            modules.find(feature).ifPresent(m -> m.setBlocked(held ? BlockReason.SERVER : null));
+            modules.find(feature).ifPresent(m -> m.setBlocked(reason(feature)));
             Setting<?> part = part(feature);
             if (part != null) {
-                part.setBlocked(held ? BlockReason.SERVER : null);
+                part.setBlocked(blocked.contains(feature) ? BlockReason.SERVER : null);
             }
         }
+    }
+
+    /** A module may be held back by the rules and by hidden debug info at once; lifting one leaves the other. */
+    private BlockReason reason(String id) {
+        return blocked.contains(id) ? BlockReason.SERVER : hiddenInfo && DEBUG_INFO.contains(id) ? BlockReason.HIDDEN_INFO : null;
     }
 
     /** A rule may name one setting of a module, as in {@code target_hud.ring}. */
@@ -113,7 +117,7 @@ public final class ServerGuard {
         }
         hiddenInfo = hidden;
         for (String id : DEBUG_INFO) {
-            modules.find(id).ifPresent(m -> m.setBlocked(hidden ? BlockReason.HIDDEN_INFO : null));
+            modules.find(id).ifPresent(m -> m.setBlocked(reason(id)));
         }
     }
 

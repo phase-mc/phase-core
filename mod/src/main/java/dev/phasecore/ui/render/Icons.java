@@ -8,7 +8,7 @@ public final class Icons {
         SWORDS, HUD, EYE, PERSON, BOLT, HANGER, SEARCH, MOVE, LAYERS, GEAR, POWER, MOON, GLOBE, PLAY,
         BACK, CLOSE, CHECK, PLUS, CHEVRON_RIGHT, CHEVRON_DOWN, REFRESH, MIC, SHIRT, CAPE, SERVER, WORLD,
         NODES, EXIT, KEY, MONITOR, SPEAKER, CHAT, SLIDERS, PAUSE, WINDOWS, FOLDER, CHEVRON_LEFT, CHEVRON_UP,
-        SUN, CUBE, LOCK, UNLOCK, TOOL, UNDO, RESET, TROPHY, CHART, CAMERA, PERSON_ADD, PEOPLE, COPY, PASTE, EDIT
+        SUN, CUBE, LOCK, UNLOCK, TOOL, UNDO, RESET, TROPHY, CHART, CAMERA, PERSON_ADD, PEOPLE, COPY, PASTE, EDIT, PIN
     }
 
     /** One pen for every icon: drawing happens on the render thread and icons never nest. */
@@ -221,6 +221,12 @@ public final class Icons {
                 p.rect(9, 3.5f, 6, 4, 1.2f);
                 p.line(8.5f, 12.5f, 15.5f, 12.5f);
                 p.line(8.5f, 16, 13.5f, 16);
+            }
+            case PIN -> {
+                p.arc(12, 9.5f, 6, 150, 390);
+                p.line(6.8f, 12.5f, 12, 20.5f);
+                p.line(17.2f, 12.5f, 12, 20.5f);
+                p.circle(12, 9.5f, 2);
             }
             case EDIT -> {
                 p.poly(true, 5, 19, 5.5f, 15.5f, 15.5f, 5.5f, 18.5f, 8.5f, 8.5f, 18.5f);

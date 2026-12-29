@@ -32,18 +32,28 @@ public record LanRoom(String code, Invite invite, int port, int players, int max
         return code == null ? null : LINK + code;
     }
 
-    /** Empty: a friend's room, a stale or foreign file. A code is kept only while it works. */
-    static Optional<LanRoom> parse(String text, long now) {
+    /** The file's object when it is fresh, of the known schema and for this role. */
+    static Optional<JsonObject> session(String text, long now, String role) {
         try {
             JsonElement root = JsonParser.parseString(text);
             if (!root.isJsonObject()) {
                 return Optional.empty();
             }
             JsonObject o = root.getAsJsonObject();
-            if (number(o, "schema") != SCHEMA || Math.abs(now - number(o, "updated_at")) > MAX_AGE_MS
-                    || !"host".equals(string(o, "role"))) {
-                return Optional.empty();
-            }
+            return number(o, "schema") == SCHEMA && Math.abs(now - number(o, "updated_at")) <= MAX_AGE_MS
+                    && role.equals(string(o, "role")) ? Optional.of(o) : Optional.empty();
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
+    }
+
+    /** Empty: a friend's room, a stale or foreign file. A code is kept only while it works. */
+    static Optional<LanRoom> parse(String text, long now) {
+        JsonObject o = session(text, now, "host").orElse(null);
+        if (o == null) {
+            return Optional.empty();
+        }
+        try {
             String code = code(string(o, "code"));
             String state = String.valueOf(string(o, "code_state"));
             Invite invite = switch (state) {
@@ -59,12 +69,12 @@ public record LanRoom(String code, Invite invite, int port, int players, int max
         }
     }
 
-    private static String string(JsonObject o, String key) {
+    static String string(JsonObject o, String key) {
         JsonElement e = o.get(key);
         return e != null && e.isJsonPrimitive() && e.getAsJsonPrimitive().isString() ? e.getAsString() : null;
     }
 
-    private static long number(JsonObject o, String key) {
+    static long number(JsonObject o, String key) {
         JsonElement e = o.get(key);
         return e != null && e.isJsonPrimitive() && e.getAsJsonPrimitive().isNumber() ? e.getAsLong() : 0L;
     }
@@ -86,25 +96,30 @@ public record LanRoom(String code, Invite invite, int port, int players, int max
     }
 
     static Optional<LanRoom> read(Path file, long now) {
+        return text(file).flatMap(t -> parse(t, now));
+    }
+
+    static Optional<String> text(Path file) {
         try {
-            if (Files.size(file) > MAX_BYTES) {
-                return Optional.empty();
-            }
-            return parse(Files.readString(file, StandardCharsets.UTF_8), now);
+            return Files.size(file) > MAX_BYTES ? Optional.empty() : Optional.of(Files.readString(file, StandardCharsets.UTF_8));
         } catch (IOException e) {
             return Optional.empty();
         }
     }
 
-    static Optional<LanRoom> read() {
+    static Optional<Path> file() {
         String dir = System.getenv("LOCALAPPDATA");
         if (dir == null || dir.isBlank()) {
             return Optional.empty();
         }
         try {
-            return read(Path.of(dir.trim()).resolve("Phase").resolve("session.json"), System.currentTimeMillis());
+            return Optional.of(Path.of(dir.trim()).resolve("Phase").resolve("session.json"));
         } catch (InvalidPathException e) {
             return Optional.empty();
         }
+    }
+
+    static Optional<LanRoom> read() {
+        return file().flatMap(f -> read(f, System.currentTimeMillis()));
     }
 }

@@ -38,8 +38,13 @@ public final class Notices {
             serial++;
             return;
         }
+        int last = (head + size + CAPACITY - 1) % CAPACITY;
+        if (size > 1 && kind == KINDS[last] && text.equals(TEXTS[last]) && (meta == null ? "" : meta).equals(METAS[last])) {
+            // the same answer already waits: pressing the key again does not make the line longer
+            return;
+        }
         if (size == CAPACITY) {
-            next();
+            dropFirst();
         }
         put((head + size) % CAPACITY, kind, text, meta, millis);
         size++;
@@ -59,7 +64,7 @@ public final class Notices {
         DURATIONS[i] = millis;
     }
 
-    private static void next() {
+    static void dropFirst() {
         TEXTS[head] = null;
         METAS[head] = null;
         head = (head + 1) % CAPACITY;
@@ -71,7 +76,7 @@ public final class Notices {
     /** Moves the queue on; true while there is a notice to show. Called once per HUD frame. */
     public static boolean update() {
         if (size > 0 && shownAt >= 0 && Motion.millis() - shownAt > DURATIONS[head]) {
-            next();
+            dropFirst();
         }
         if (size == 0) {
             return false;
@@ -112,7 +117,7 @@ public final class Notices {
 
     public static void clear() {
         while (size > 0) {
-            next();
+            dropFirst();
         }
     }
 }

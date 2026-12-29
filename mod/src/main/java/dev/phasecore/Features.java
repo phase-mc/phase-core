@@ -14,6 +14,7 @@ import dev.phasecore.module.impl.SimpleModules;
 import dev.phasecore.module.impl.SoundsModule;
 import dev.phasecore.module.impl.StreamerModule;
 import dev.phasecore.module.impl.ToggleSprintModule;
+import dev.phasecore.module.impl.WaypointsModule;
 import dev.phasecore.module.impl.ZoomModule;
 import dev.phasecore.visual.Ambient;
 import dev.phasecore.visual.BlockOverlay;
@@ -72,6 +73,7 @@ public final class Features {
     public static Mascot mascot;
     public static FogLight fogLight;
     public static Ambient ambient;
+    public static WaypointsModule waypoints;
 
     /** Set while the fire overlay is drawn shifted down, so the tail injection pops the matrix. */
     public static boolean fireShifted;

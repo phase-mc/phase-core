@@ -26,6 +26,7 @@ import dev.phasecore.module.impl.SimpleModules;
 import dev.phasecore.module.impl.SoundsModule;
 import dev.phasecore.module.impl.StreamerModule;
 import dev.phasecore.module.impl.ToggleSprintModule;
+import dev.phasecore.module.impl.WaypointsModule;
 import dev.phasecore.module.impl.ZoomModule;
 import dev.phasecore.module.impl.hud.ArmorModule;
 import dev.phasecore.module.impl.hud.CooldownsModule;
@@ -141,6 +142,7 @@ public final class PhaseCoreClient implements ClientModInitializer {
         Features.ambient = modules.register(new Ambient());
         Features.blockOverlay = modules.register(new BlockOverlay());
         Features.nametags = modules.register(new Nametags());
+        Features.waypoints = modules.register(new WaypointsModule(PhaseKeys.waypoint, configDir.resolve("waypoints.json")));
         // Interface
         modules.register(new FpsModule(hud));
         modules.register(new CpsModule(hud));
@@ -260,6 +262,7 @@ public final class PhaseCoreClient implements ClientModInitializer {
             Features.zoom.tick(client);
             Features.freelook.tick(client);
             Features.lockSlot.tick(client);
+            Features.waypoints.tick(client);
             Features.hitColor.tick(client);
             Features.hitEffects.tick(client);
             CombatEvents.tick(client);

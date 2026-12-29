@@ -9,6 +9,7 @@ import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Txt;
 import dev.phasecore.ui.screen.HudEditorScreen;
 import dev.phasecore.visual.PhaseIsland;
+import dev.phasecore.visual.WaypointMarks;
 //? if >=26.1 {
 /*import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
@@ -84,6 +85,10 @@ public final class HudManager {
         int sh = context.guiHeight();
         if (Features.on(Features.hitEffects) && client.options.getCameraType().isFirstPerson()) {
             Features.hitEffects.hud(context, client);
+        }
+        // under the widgets: a mark behind one never covers it
+        if (Features.on(Features.waypoints)) {
+            WaypointMarks.render(context, client);
         }
         boolean debug = client.gui.getDebugOverlay().showDebugScreen();
         for (HudElement element : elements) {

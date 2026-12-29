@@ -22,6 +22,7 @@ public final class PhaseKeys {
     public static KeyMapping zoom;
     public static KeyMapping freelook;
     public static KeyMapping lockSlot;
+    public static KeyMapping waypoint;
 
     private PhaseKeys() {
     }
@@ -31,6 +32,7 @@ public final class PhaseKeys {
         zoom = KeyBindingHelper.registerKeyBinding(Keys.create("key.phase-core.zoom", GLFW.GLFW_KEY_C));
         freelook = KeyBindingHelper.registerKeyBinding(Keys.create("key.phase-core.freelook", GLFW.GLFW_KEY_LEFT_ALT));
         lockSlot = KeyBindingHelper.registerKeyBinding(Keys.create("key.phase-core.lock_slot", GLFW.GLFW_KEY_B));
+        waypoint = KeyBindingHelper.registerKeyBinding(Keys.create("key.phase-core.waypoint", GLFW.GLFW_KEY_N));
     }
 
     /**

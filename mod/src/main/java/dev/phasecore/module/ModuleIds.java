@@ -55,6 +55,7 @@ public final class ModuleIds {
     public static final String MASCOT = "mascot";
     public static final String FOG_LIGHT = "fog_light";
     public static final String AMBIENT = "ambient";
+    public static final String WAYPOINTS = "waypoints";
 
     /** Modules that presets switch: widgets and helpers. */
     public static final List<String> MODS = List.of(
@@ -73,9 +74,9 @@ public final class ModuleIds {
 
     /**
      * Modules only the player's own hand switches: neither presets nor styles touch them (what is heard, the list of
-     * friends, and the mascot chosen in the wardrobe).
+     * friends, the mascot chosen in the wardrobe, and the marked places).
      */
-    public static final List<String> PERSONAL = List.of(HIT_SOUNDS, FRIENDS, MASCOT);
+    public static final List<String> PERSONAL = List.of(HIT_SOUNDS, FRIENDS, MASCOT, WAYPOINTS);
 
     public static final List<String> ALL = Stream.of(MODS, VISUALS, PERSONAL).flatMap(List::stream).toList();
 

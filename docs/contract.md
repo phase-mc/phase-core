@@ -47,7 +47,7 @@
   "profileId": "default",
   "profileName": "Основной",
   "fpsPreset": "balanced",
-  "launcherVersion": "0.7.0",
+  "launcherVersion": "0.8.0",
   "accent": "sun",
   "theme": "dark"
 }
@@ -88,6 +88,23 @@
 ```
 PHASE1:eNodTUEKwkAM_IrkvIqCp31FwQfIuk27i9tsaVKxlII37_7Ff9QfmW0gGTIzzMzAPmDnwJ4M3CPVYKEPjnHvMzWxBQPkOlR2_azf31v3taselfLOeyRRJXrUN4z1RaZUrG1yzEp1uR4TMtgZmn4DJHdLqCUyjGiAUSRSW6RlSyieJ9izgWm77F1JPB2O2kc-5EHjJffXhI3AovMHlJdCAw
 ```
+
+### `waypoints.json` — метки мест
+Метки игрока и место последней смерти. Пишет и читает только мод; лаунчер файл не трогает и в `.mrpack` не кладёт.
+- Свой мир — `<мир>/phase-core/waypoints.json`: метки переезжают с копией мира и удаляются вместе с ним.
+- Чужие миры — `<gameDir>/config/phase-core/waypoints.json`, карта `servers`: тот же набор полей под ключом мира. Ключ: адрес сервера в нижнем регистре (`mc.example.net`, порт — если не 25565), `realm:<имя>`, `lan:<название>` для мира из домашней сети, `friend:<имя хозяина>/<мир>` для мира друга в Phase LAN (местный порт там каждый раз новый, имя берётся из `session.json`). Не больше 500 ключей: первыми уходят давние, где нет меток.
+```json
+{
+  "schema": 1,
+  "marks": [
+    { "name": "Дом", "x": 120, "y": 64, "z": -30, "dimension": "minecraft:overworld",
+      "color": "#FFF2B65A", "visible": true, "created": 1798550000000 }
+  ],
+  "death": { "x": 8, "y": 12, "z": 44, "dimension": "minecraft:the_nether", "time": 1798550000000 }
+}
+```
+- `name` — от 1 до 32 знаков, до 200 меток на мир; битые записи пропускаются по одной и при следующей записи файла пропадают. Файл, который не читается или с другой `schema`, перед первой записью переименовывается в `waypoints.json.bak`.
+- `death` появляется в момент смерти и исчезает, когда живой игрок подошёл на 3 блока.
 
 ### `friends.json` (v0.4) — друзья
 Общий список друзей для всех профилей. Источник правды — `<appData>/friends.json` лаунчера; перед запуском лаунчер пишет его копию в `<gameDir>/config/phase-core/friends.json`. Мод читает при старте и перечитывает при изменении (не чаще раза в 2 с), при добавлении или удалении друга в игре перезаписывает файл. Когда игра закрылась, лаунчер читает файл и, если `updatedAt` новее своего, берёт список себе.
@@ -484,7 +501,7 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 - **Сеть.** Таймауты: подключение 15 с, чтение 30 с. Не больше 3 повторов. Бесконечных ожиданий нет.
 
 ### Обновление лаунчера
-- Описание выпуска — `https://github.com/phase-mc/phase-core/releases/latest/download/latest.json`: `{"version":"0.7.0","file":"Phase.Core_0.7.0_x64-setup.exe","sha256":"…","signature":"…"}`. Его пишет `launcher/scripts/update-manifest.mjs` в сборке выпуска. Проверка — один раз при старте; без сети ничего не показывается, данных о пользователе запрос не несёт.
+- Описание выпуска — `https://github.com/phase-mc/phase-core/releases/latest/download/latest.json`: `{"version":"0.8.0","file":"Phase.Core_0.8.0_x64-setup.exe","sha256":"…","signature":"…"}`. Его пишет `launcher/scripts/update-manifest.mjs` в сборке выпуска. Проверка — один раз при старте; без сети ничего не показывается, данных о пользователе запрос не несёт.
 - `signature` — подпись minisign с версией внутри: старый подписанный установщик под видом нового не проходит. Закрытый ключ — только в секрете репозитория `TAURI_SIGNING_PRIVATE_KEY`, открытый — в переменной `PHASE_UPDATE_PUBKEY` и попадает в сборку.
 - Нет ключа в сборке или подписи в выпуске — лаунчер ничего не ставит сам, только открывает страницу выпуска.
 

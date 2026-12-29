@@ -49,7 +49,7 @@ class ModuleSpacesTest {
         Map<String, List<ModuleCategory>> declared = declared();
         assertEquals(new HashSet<>(ModuleIds.ALL), declared.keySet());
         assertEquals(ModuleIds.ALL.size(), Set.copyOf(ModuleIds.ALL).size(), "no duplicates");
-        assertEquals(46, ModuleIds.ALL.size());
+        assertEquals(47, ModuleIds.ALL.size());
         declared.forEach((id, categories) -> assertEquals(1, categories.size(), id + " is declared once"));
     }
 
@@ -61,7 +61,7 @@ class ModuleSpacesTest {
                 "friends", "totem", "cooldowns"), by.get(ModuleCategory.COMBAT));
         assertEquals(Set.of("view_model", "clean_view", "china_hat", "trails", "jump_circles", "mascot"),
                 by.get(ModuleCategory.CHARACTER));
-        assertEquals(Set.of("time_changer", "fullbright", "fog_light", "ambient", "block_overlay", "nametags"),
+        assertEquals(Set.of("time_changer", "fullbright", "fog_light", "ambient", "block_overlay", "nametags", "waypoints"),
                 by.get(ModuleCategory.WORLD));
         assertEquals(Set.of("fps", "cps", "keystrokes", "coordinates", "ping", "armor_hud", "potion_hud", "item_counter",
                 "saturation", "sprint_status", "crosshair", "phase_island", "glass_hud", "smooth_ui"), by.get(ModuleCategory.INTERFACE));
