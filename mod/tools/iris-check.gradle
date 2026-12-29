@@ -2,13 +2,14 @@
 // players run it, next to Fabric API, Sodium and Iris from their official mavens. The plain dev run (runClient) cannot load
 // Iris: its own mixin fails to parse there. Kept out of build.gradle on purpose; run from mod/:
 //
-//   ./gradlew :1.21.1:prodClient --init-script tools/iris-check.gradle      (or :1.21.11:prodClient, :26.4.1:prodClient)
+//   ./gradlew :1.21.1:prodClient --init-script tools/iris-check.gradle      (or :1.21.11:, :26.3:, :26.4.1:prodClient)
 //
 // The game folder is build/prod-run/<minecraft>; put a shader pack into its shaderpacks folder and set it in
 // config/iris.properties there (enableShaders=true, shaderPack=<file>.zip). Results of v0.4: docs/checks/v0.4-live.md.
 def shaderMods = [
         '1.21.1' : ['maven.modrinth:sodium:mc1.21.1-0.8.13-fabric', 'maven.modrinth:iris:1.8.14-beta.1+1.21.1-fabric'],
         '1.21.11': ['maven.modrinth:sodium:mc1.21.11-0.8.15-fabric', 'maven.modrinth:iris:1.10.8+1.21.11-fabric'],
+        '26.3'   : ['maven.modrinth:sodium:mc26.3-0.9.4-fabric', 'maven.modrinth:iris:1.12.3+26.3-fabric'],
         '26.4.1' : ['maven.modrinth:sodium:mc26.4-0.9.4-fabric', 'maven.modrinth:iris:1.12.5+26.4.1-fabric']
 ]
 

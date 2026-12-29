@@ -27,8 +27,10 @@ public abstract class GameScreen extends Screen {
 
     /** The game's own answer to a key: Esc closes, Tab and the arrows move the focus. */
     protected boolean key(int keyCode, int scanCode, int modifiers) {
-        //? if >=26.1 {
+        //? if >=26.4 {
         /*return super.keyPressed(new KeyEvent(InputCodes.gameKey(keyCode), scanCode, InputCodes.gameModifiers(modifiers), false));
+        *///?} else if >=26.1 {
+        /*return super.keyPressed(new KeyEvent(InputCodes.gameKey(keyCode), scanCode, InputCodes.gameModifiers(modifiers)));
         *///?} else if >=1.21.11 {
         /*return super.keyPressed(new KeyEvent(keyCode, scanCode, modifiers));
         *///?} else {
@@ -67,16 +69,6 @@ public abstract class GameScreen extends Screen {
 
     //? if >=26.1 {
     /*@Override
-    public final void extractBackground(GuiGraphics context) {
-        // drawn in frame()
-    }
-
-    @Override
-    public final void extractRenderState(GuiGraphics context) {
-        frame(context, context.mouseX(), context.mouseY(), minecraft.getDeltaTracker().getRealtimeDeltaTicks());
-    }
-
-    @Override
     public final boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
         return press(event.x(), event.y(), InputCodes.phaseButton(event.button()));
     }
@@ -152,7 +144,27 @@ public abstract class GameScreen extends Screen {
     }
     //?}
 
-    //? if <26.1 {
+    //? if >=26.4 {
+    /*@Override
+    public final void extractBackground(GuiGraphics context) {
+        // drawn in frame()
+    }
+
+    @Override
+    public final void extractRenderState(GuiGraphics context) {
+        frame(context, context.mouseX(), context.mouseY(), minecraft.getDeltaTracker().getRealtimeDeltaTicks());
+    }
+    *///?} else if >=26.1 {
+    /*@Override
+    public final void extractBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {
+        // drawn in frame()
+    }
+
+    @Override
+    public final void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float delta) {
+        frame(context, mouseX, mouseY, delta);
+    }
+    *///?} else {
     @Override
     public final void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {
         // drawn in frame()

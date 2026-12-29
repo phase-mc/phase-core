@@ -2,13 +2,13 @@ package dev.phasecore.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import dev.phasecore.Features;
 import dev.phasecore.compat.GuiPose;
-import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.multiplayer.chat.GuiMessage;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -26,8 +26,12 @@ import java.util.List;
 @Mixin(ChatComponent.class)
 public abstract class ChatHudMixin {
     @Unique
-    private static final String RENDER = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;"
-            + "ILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V";
+    private static final String RENDER = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;"
+            //? if >=26.4 {
+            /*+ "ILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V";
+            *///?} else {
+            + "IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V";
+            //?}
 
     @Shadow
     @Final
@@ -65,8 +69,8 @@ public abstract class ChatHudMixin {
      */
     @Inject(method = RENDER, at = @At(value = "INVOKE", target = "Lorg/joml/Matrix3x2fStack;pushMatrix()Lorg/joml/Matrix3x2fStack;",
             remap = false, shift = At.Shift.AFTER))
-    private void phasecore$plate(GuiGraphicsExtractor context, Font font, int tick, ChatComponent.DisplayMode mode, boolean cursor,
-                                 CallbackInfo ci) {
+    private void phasecore$plate(CallbackInfo ci, @Local(argsOnly = true) GuiGraphics context, @Local(argsOnly = true, ordinal = 0) int tick,
+                                 @Local(argsOnly = true) ChatComponent.DisplayMode mode) {
         phasecore$clipped = false;
         if (trimmedMessages.isEmpty()) {
             return;
@@ -84,8 +88,7 @@ public abstract class ChatHudMixin {
     }
 
     @Inject(method = RENDER, at = @At("TAIL"))
-    private void phasecore$endSlide(GuiGraphicsExtractor context, Font font, int tick, ChatComponent.DisplayMode mode, boolean cursor,
-                                    CallbackInfo ci) {
+    private void phasecore$endSlide(CallbackInfo ci, @Local(argsOnly = true) GuiGraphics context) {
         if (phasecore$clipped) {
             phasecore$clipped = false;
             context.disableScissor();

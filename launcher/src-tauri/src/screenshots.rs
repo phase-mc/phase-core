@@ -1,5 +1,6 @@
 //! Скриншоты профилей и уменьшенные копии для интерфейса.
 
+use crate::error::{ApiError, ApiResult, ErrorCode};
 use crate::net;
 use crate::paths::{is_safe_file_name, Paths};
 use anyhow::{bail, Context, Result};
@@ -107,6 +108,33 @@ pub fn make_thumbnail(src: &Path, width: u32) -> Result<Vec<u8>> {
     Ok(out)
 }
 
+/// Путь к снимку и его свойства: имя без обхода папок, картинка, обычный файл.
+fn existing(game_dir: &Path, file: &str) -> ApiResult<(PathBuf, std::fs::Metadata)> {
+    if !is_safe_file_name(file) || !is_image_name(file) {
+        return Err(ApiError::invalid_input("Недопустимое имя файла"));
+    }
+    let path = game_dir.join("screenshots").join(file);
+    match std::fs::symlink_metadata(&path) {
+        Ok(meta) if meta.is_file() => Ok((path, meta)),
+        _ => Err(ApiError::not_found("Скриншот не найден")),
+    }
+}
+
+/// Путь к существующему снимку.
+pub fn file_path(game_dir: &Path, file: &str) -> ApiResult<PathBuf> {
+    Ok(existing(game_dir, file)?.0)
+}
+
+/// Убирает снимок в корзину (`recycle`) и проверяет, что на месте его не осталось.
+pub fn delete(game_dir: &Path, file: &str, recycle: impl FnOnce(&Path) -> ApiResult<()>) -> ApiResult<()> {
+    let path = file_path(game_dir, file)?;
+    recycle(&path)?;
+    if path.symlink_metadata().is_ok() {
+        return Err(ApiError::new(ErrorCode::Io, "Скриншот не удалён"));
+    }
+    Ok(())
+}
+
 /// JPEG-копия скриншота как data URL; кэш по (профиль, файл, mtime, размер, ширина).
 pub fn image_data_url(
     paths: &Paths,
@@ -115,16 +143,8 @@ pub fn image_data_url(
     file: &str,
     max_width: Option<u32>,
 ) -> Result<String> {
-    if !is_safe_file_name(file) || !is_image_name(file) {
-        bail!(crate::error::ApiError::invalid_input("Недопустимое имя файла"));
-    }
+    let (src, meta) = existing(game_dir, file)?;
     let width = max_width.unwrap_or(DEFAULT_WIDTH).clamp(MIN_WIDTH, MAX_WIDTH);
-    let src = game_dir.join("screenshots").join(file);
-    let meta = std::fs::symlink_metadata(&src)
-        .map_err(|_| crate::error::ApiError::not_found("Скриншот не найден"))?;
-    if !meta.is_file() {
-        bail!(crate::error::ApiError::not_found("Скриншот не найден"));
-    }
     if meta.len() > MAX_SOURCE_BYTES {
         bail!(crate::error::ApiError::invalid_image("Скриншот слишком большой"));
     }
@@ -201,5 +221,26 @@ mod tests {
             assert!(image_data_url(&paths, "default", d.path(), bad, None).is_err(), "{bad}");
         }
         assert!(image_data_url(&paths, "default", d.path(), "missing.png", None).is_err());
+    }
+
+    #[test]
+    fn only_an_existing_screenshot_is_deleted() {
+        let d = crate::util::TempDir::new("shot-delete");
+        let dir = d.path().join("screenshots");
+        std::fs::create_dir_all(dir.join("folder.png")).unwrap();
+        std::fs::write(dir.join("a.png"), b"x").unwrap();
+        std::fs::write(dir.join("a.txt"), b"x").unwrap();
+        std::fs::write(d.path().join("out.png"), b"x").unwrap();
+        let code = |file: &str| delete(d.path(), file, |_| panic!("до корзины не доходит")).unwrap_err().code;
+        for bad in ["", "..", "../out.png", "..\\out.png", "C:\\a.png", "a.txt", ".a.png"] {
+            assert_eq!(code(bad), ErrorCode::InvalidInput, "{bad}");
+        }
+        for missing in ["no.png", "folder.png"] {
+            assert_eq!(code(missing), ErrorCode::NotFound, "{missing}");
+        }
+        // Корзина отказала или файл пережил удаление — это ошибка, а не молчаливый успех.
+        assert_eq!(delete(d.path(), "a.png", |_| Ok(())).unwrap_err().code, ErrorCode::Io);
+        delete(d.path(), "a.png", |p| Ok(std::fs::remove_file(p)?)).unwrap();
+        assert!(!dir.join("a.png").exists() && d.path().join("out.png").exists());
     }
 }

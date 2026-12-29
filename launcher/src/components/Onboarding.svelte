@@ -34,6 +34,7 @@
 
   function close() {
     app.onboardingOpen = false;
+    void app.takeIntent();
   }
 
   async function submitNick(e: SubmitEvent) {

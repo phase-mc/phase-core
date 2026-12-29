@@ -12,20 +12,21 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.DirectJoinServerScreen;
 import net.minecraft.client.gui.screens.EditServerScreen;
-//? if >=26.1
+//? if >=26.4
 /*import net.minecraft.network.chat.Component;*/
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-//? if >=26.1
+//? if >=26.4
 /*import java.util.Set;*/
 
 /** Keeps the place and the server of the player off the stream: coordinates, addresses, the server's sidebar. */
 public final class StreamerModule extends Module {
     /** Starts of the debug screen lines that give the place away. */
-    private static final String[] PLACES = {"XYZ:", "Block:", "Chunk:", "Chunk-relative:", "Targeted Block:", "Targeted Fluid:"};
-    //? if >=26.1
+    private static final String[] PLACES = {"XYZ:", "Block:", "Chunk:", "Chunk-relative:", "Section-relative:",
+            "Targeted Block:", "Targeted Fluid:"};
+    //? if >=26.4
     /*private static final Set<String> FACTS = Set.of("XYZ", "Block", "Chunk", "Section-Relative", "Coordinates");*/
     /** The replaced lines: they stay the same from frame to frame. */
     private static final String[] MASKS = new String[PLACES.length];
@@ -51,7 +52,7 @@ public final class StreamerModule extends Module {
         return hidesCoords() ? hide(lines, Txt.tr("phase-core.streamer.hidden")) : lines;
     }
 
-    //? if >=26.1 {
+    //? if >=26.4 {
     /*/^* The same for the debug screen that shows values by their names. ^/
     public static Component fact(String name, Component value) {
         return hidesCoords() && FACTS.contains(name) ? Component.translatable("phase-core.streamer.hidden") : value;

@@ -1,10 +1,10 @@
 package dev.phasecore.mixin;
 
+import com.llamalad7.mixinextras.sugar.Local;
 import dev.phasecore.Features;
 import dev.phasecore.visual.FogLight;
 import dev.phasecore.visual.FogRules;
 import net.minecraft.client.Camera;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.client.renderer.fog.FogRenderer;
@@ -23,8 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class BackgroundRendererMixin {
     /** The game keeps two fogs apart, the one of the place and the one of the render distance; the nearer one shows. */
     @Inject(method = "setupFog", at = @At("RETURN"))
-    private void phasecore$fogDistance(Camera camera, int viewDistance, DeltaTracker tickCounter, float skyDarkness, ClientLevel world,
-                                       boolean bossFog, CallbackInfoReturnable<FogData> cir) {
+    private void phasecore$fogDistance(CallbackInfoReturnable<FogData> cir, @Local(argsOnly = true) Camera camera) {
         FogData data = cir.getReturnValue();
         if (!FogLight.on()) {
             return;

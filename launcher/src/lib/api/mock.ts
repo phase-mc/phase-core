@@ -347,7 +347,7 @@ function contentOf(pid: string) {
       }));
     if (pid === "default") {
       mods.push(
-        { fileName: "phase-core-0.6.1.jar", name: "Phase Core", version: "0.6.1", enabled: true, managed: true, projectId: null, iconUrl: null, sizeBytes: 412_000, pinned: false },
+        { fileName: "phase-core-0.6.2.jar", name: "Phase Core", version: "0.6.2", enabled: true, managed: true, projectId: null, iconUrl: null, sizeBytes: 412_000, pinned: false },
         { fileName: "appleskin-fabric-mc1.21-3.0.6.jar", name: "AppleSkin", version: "3.0.6", enabled: true, managed: false, projectId: "EsAfCjCV", iconUrl: null, sizeBytes: 96_000, pinned: false },
         { fileName: "xaeros-minimap-25.2.jar.disabled", name: "Xaero's Minimap", version: "25.2", enabled: false, managed: false, projectId: "1bokaNcj", iconUrl: null, sizeBytes: 2_640_000, pinned: false },
       );
@@ -452,6 +452,7 @@ async function exportCode(pid: string, id: string): Promise<string> {
   return `PHASE1:${b64}`;
 }
 
+let intents = 0;
 const friends: FriendList = params.has("nofriends")
   ? { friends: [], updatedAt: 0 }
   : {
@@ -476,7 +477,7 @@ const SOUNDS: Record<string, ProfileSounds> = {
 const soundsOf = (pid: string) => (SOUNDS[pid] ??= { hit: [], kill: [] });
 
 /** Версии, под которые собран мод Phase Core. */
-const MOD_VERSIONS: string[] = ["1.21.1", "1.21.11"];
+const MOD_VERSIONS: string[] = ["1.21.1", "1.21.11", "26.3", "26.4.1"];
 
 /** Версии для предпросмотра. */
 const GAME_VERSIONS: GameVersion[] = (
@@ -534,7 +535,7 @@ async function runGame(profileId: string) {
   emit("game://state", game);
   const lines = [
     "[main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.14",
-    "[main/INFO]: Loading 15 mods: phase-core 0.6.1, sodium 0.6.13, lithium 0.15.1, …",
+    "[main/INFO]: Loading 15 mods: phase-core 0.6.2, sodium 0.6.13, lithium 0.15.1, …",
     "[Render thread/INFO]: Setting user: Phase_Player",
     "[Render thread/INFO]: Backend library: LWJGL version 3.3.3",
     "[Render thread/WARN]: Missing sound for event: minecraft:item.goat_horn.play",
@@ -639,7 +640,7 @@ const handlers: Record<string, (a: never) => unknown> = {
   },
   profile_export_mrpack: async () => {
     await new Promise((r) => setTimeout(r, 900));
-    return { linked: 23, inside: ["phase-core-0.6.1.jar", "my-own-mod.jar"], skipped: [] };
+    return { linked: 23, inside: ["phase-core-0.6.2.jar", "my-own-mod.jar"], skipped: [] };
   },
   launcher_update_check: () => (params.has("update") ? { version: "0.7.0", canInstall: params.get("update") !== "page" } : null),
   launcher_update_install: async () => {
@@ -657,7 +658,7 @@ const handlers: Record<string, (a: never) => unknown> = {
       skins,
       capes,
       system: {
-        appVersion: "0.6.1",
+        appVersion: "0.6.2",
         os: "windows",
         arch: "x86_64",
         totalMemoryMb: 16_384,
@@ -728,7 +729,7 @@ const handlers: Record<string, (a: never) => unknown> = {
     return {
       lines: [
         "[12:04:11] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.14",
-        "[12:04:12] [main/INFO]: Loading 15 mods: phase-core 0.6.1, sodium 0.6.13, lithium 0.15.1, …",
+        "[12:04:12] [main/INFO]: Loading 15 mods: phase-core 0.6.2, sodium 0.6.13, lithium 0.15.1, …",
         "[12:04:15] [Render thread/INFO]: Setting user: Phase_Player",
         "[12:04:16] [Render thread/WARN]: Missing sound for event: minecraft:item.goat_horn.play",
         "[12:04:18] [Render thread/INFO]: [Phase Core] skin.json: скин Phase, плащ Полумесяц",
@@ -827,6 +828,17 @@ const handlers: Record<string, (a: never) => unknown> = {
     WORLDS[profileId] = [...ok.map<WorldInfo>((w) => ({ folder: w, name: w, lastPlayed: now - 5 * H, gameMode: 0, hardcore: false, day: 40, version: "1.21.1", icon: null })), ...(WORLDS[profileId] ?? [])];
     return { worlds: worlds.map((w) => ({ folder: w, target: ok.includes(w) ? w : null, error: ok.includes(w) ? null : "locked" })), serversAdded: servers ? 4 : 0 };
   },
+  shortcut_create: ({ name }: { name: string }) => ({ fileName: `${name}.lnk` }),
+  // ?intent: первый ярлык запускает игру, второй открыт уже во время неё
+  launch_intent: () => {
+    if (!params.has("intent") || ++intents > 2) return null;
+    if (intents === 1) setTimeout(() => emit("launch://intent", null), 8000);
+    return { profileId: "default", quick: null };
+  },
+  screenshot_delete: ({ profileId, file }: { profileId: string; file: string }) => {
+    SHOTS[profileId] = (SHOTS[profileId] ?? []).filter((s) => s.file !== file);
+  },
+  screenshot_reveal: () => undefined,
   drop_inspect: ({ paths }: { profileId: string; paths: string[] }) => paths.map(dropItem),
   drop_install: ({ profileId, paths }: { profileId: string; paths: string[] }): DropResult => ({
     items: paths.map((path) => {

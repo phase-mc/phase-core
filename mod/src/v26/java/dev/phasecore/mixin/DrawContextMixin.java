@@ -1,12 +1,10 @@
 package dev.phasecore.mixin;
 
+import com.llamalad7.mixinextras.sugar.Local;
 import dev.phasecore.compat.GuiShapes;
 import dev.phasecore.ui.ContainerTooltip;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
-import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -15,20 +13,23 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.List;
 
 /** Marks the tooltips that hold a container preview, so only their frame is drawn in Regolith, and keeps shapes in their clip area. */
-@Mixin(GuiGraphicsExtractor.class)
+@Mixin(GuiGraphics.class)
 public abstract class DrawContextMixin {
     private static final String DRAW_TOOLTIP = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;"
-            + "IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;I)V";
+            + "IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;"
+            //? if >=26.4 {
+            /*+ "I)V";
+            *///?} else {
+            + "Z)V";
+            //?}
 
     @Inject(method = DRAW_TOOLTIP, at = @At("HEAD"), require = 0)
-    private void phasecore$tooltipStart(Font textRenderer, List<ClientTooltipComponent> components, int x, int y,
-                                        ClientTooltipPositioner positioner, Identifier style, int gap, CallbackInfo ci) {
+    private void phasecore$tooltipStart(CallbackInfo ci, @Local(argsOnly = true) List<ClientTooltipComponent> components) {
         ContainerTooltip.begin(components);
     }
 
     @Inject(method = DRAW_TOOLTIP, at = @At("RETURN"), require = 0)
-    private void phasecore$tooltipEnd(Font textRenderer, List<ClientTooltipComponent> components, int x, int y,
-                                      ClientTooltipPositioner positioner, Identifier style, int gap, CallbackInfo ci) {
+    private void phasecore$tooltipEnd(CallbackInfo ci) {
         ContainerTooltip.end();
     }
 

@@ -47,7 +47,7 @@
   "profileId": "default",
   "profileName": "Основной",
   "fpsPreset": "balanced",
-  "launcherVersion": "0.6.1",
+  "launcherVersion": "0.6.2",
   "accent": "sun",
   "theme": "dark"
 }
@@ -239,6 +239,7 @@ interface ContinueItem { kind: "world" | "server"; target: string; name: string;
 interface WorldBackup { world: string; id: string; createdAt: number; kind: "manual" | "auto" | "restore"; sizeBytes: number }  // world — папка в saves/, самого мира может уже не быть
 interface BackupProgress { profileId: string; world: string; current: number; total: number }  // событие backup://progress, байты
 interface QuickPlay { kind: "world" | "server"; target: string }
+interface LaunchIntent { profileId: string; quick: QuickPlay | null } // запуск, о котором просит ярлык
 interface ScreenshotInfo { profileId: string; file: string; takenAt: number; width: number; height: number; sizeBytes: number }
 interface CrashInfo { profileId: string; reportFile: string | null; reportPath: string | null; createdAt: number; description: string | null;
   suspects: { id: string; name: string | null; file: string | null; enabled: boolean }[]; requirement: string | null }
@@ -342,6 +343,8 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 | `system_info` | — | `SystemInfo` | |
 | `cache_info` / `cache_clear` | — | `CacheInfo` | чистит только `<appData>/cache` и кэш поиска |
 | `game_play` | `profileId, quick?: QuickPlay` | `PlayResult` | `busy`, если уже `preparing`/`running`; весь конвейер раздела 5; возвращается после старта процесса. `quick` — сразу в мир (`--quickPlaySingleplayer <папка>`, папка должна быть в `saves`, иначе `not_found`) или на сервер (`--quickPlayMultiplayer <host[:port]>`, только `[A-Za-z0-9.-]`, порт 1–65535, ≤ 255 символов, иначе `invalid_input`); вход на сервер пишется в `.phase/play.json`. Версии до 1.20 прямого входа не умеют: игра открывается в главном меню, ответ `quickPlay: false` |
+| `shortcut_create` | `profileId, target: QuickPlay \| null, name` | `{ fileName }` | `.lnk` на рабочем столе: `phase-core-launcher.exe --play <profileId>` и `--world <папка>` или `--server <адрес>`; профиль и цель проверяются до записи; чужой файл с таким именем не перезаписывается; `invalid_input`, если версия игры не умеет прямой вход |
+| `launch_intent` | — | `LaunchIntent \| null` | просьба ярлыка, отдаётся один раз; игру запускает интерфейс через `game_play` |
 | `profile_worlds` | `profileId` | `WorldInfo[]` | `saves/*/level.dat` (gzip NBT), по `lastPlayed` убыв.; битые миры пропускаются |
 | `world_backups` | `profileId` | `WorldBackup[]` | копии всех миров профиля, новые сверху; без сети |
 | `world_backup_create` | `profileId, world` | `WorldBackup[]` | ручная копия; `game_running`, если профиль или сам мир (`session.lock`) открыт; `busy`, если уже идёт копирование; события `backup://progress` |
@@ -356,6 +359,8 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 | `profile_screenshots` | `profileId, limit` | `ScreenshotInfo[]` | новые первыми, `limit` 1..200 |
 | `backdrop_screenshots` | `limit` | `ScreenshotInfo[]` | по всем профилям |
 | `screenshot_image` | `profileId, file, maxWidth?` | `string` | `data:image/jpeg;base64,…`, ширина по умолчанию 1600 (160..3840, без увеличения), кэш в `<appData>/cache/screenshots/` |
+| `screenshot_delete` | `profileId, file` | — | снимок уходит в корзину Windows; если корзины у диска нет — ошибка, файл остаётся |
+| `screenshot_reveal` | `profileId, file` | — | Проводник с выделенным снимком |
 | `profile_crash` | `profileId` | `CrashInfo \| null` | последний `crash-reports/*.txt` новее последнего удачного запуска или `Incompatible mods found!` из `logs/latest.log`; подозреваемый отключается `content_set_enabled` с `fileName = suspect.file` (обратимо) |
 | `content_updates` | `profileId` | `UpdateItem[]` | Modrinth `POST /v2/version_files/update` по sha1 (fabric, версия профиля), таймаут 30 с, `network`. Моды ядра (`core: true`) в список не попадают: их обновляет sync ядра при запуске. Закреплённые моды в список не попадают. |
 | `content_update` | `profileId, file` | `InstalledItem[]` | скачивание с проверкой sha512/sha1, атомарная замена; новая версия включённого мода сверяется с `depends`/`breaks` в `fabric.mod.json` включённых модов папки, при конфликте файл не меняется и приходит `invalid_input` с причиной; `game_running`, `not_found`, `invalid_input`, `network`. Закреплённый мод — `invalid_input`. |
@@ -389,6 +394,7 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 | `pack://progress` | `{ stage: "read" \| "download" \| "overrides" \| "done", current, total, detail: string \| null }`: `read` 0/1 → 1/1 (detail — имя модпака), `download` — файлы (detail — путь), `overrides` — записи архива, `done` 1/1 |
 | `wardrobe://changed` | `{ skins: SkinLibrary, capes: CapeLibrary }` — выбор из игрового гардероба, после выхода из игры |
 | `friends://changed` | `FriendList` — список друзей из игры, после выхода из игры (v0.4) |
+| `launch://intent` | `null` — ярлык открыли при работающем лаунчере: окно выходит вперёд, просьбу забирает `launch_intent` (v0.6.2). Если идёт игра или нет ника, просьба остаётся строкой с кнопкой на «Играть», сам лаунчер её не выполняет. Лаунчер запущен в одном экземпляре |
 | `backup://progress` | `BackupProgress` — копия или откат мира |
 | `version://progress` | `{ profileId, current, total }` — загрузка модов под другую версию |
 | `launcher-update://progress` | `number` — проценты загрузки нового лаунчера |
@@ -431,12 +437,13 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
     - `quality.weather_quality` и `quality.leaves_quality` — `"FAST"` в `max`, иначе `"DEFAULT"`;
     - `quality.enable_vignette` — `false` в `max`;
     - `performance`: `chunk_builder_threads: 0`, `always_defer_chunk_updates_v2: true`, `animate_only_visible_textures: true`, `use_entity_culling: true`, `use_fog_occlusion: true`, `use_block_face_culling: true`, `use_no_error_g_l_context: true`.
-- **JVM** (Java 21):
+- **JVM**:
   - `ram` = `profile.ramMb ?? settings.ramMb`;
   - общие: `-Xmx{ram}M -Xms{ram}M -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -XX:+DisableExplicitGC -XX:+PerfDisableSharedMem`;
   - `g1`: `-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=50 -XX:+UnlockExperimentalVMOptions -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1HeapWastePercent=5 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=5 -XX:SurvivorRatio=32 -XX:MaxTenuringThreshold=1`;
-  - `zgc`: `-XX:+UseZGC -XX:+ZGenerational`;
-  - затем `extraJvmArgs`.
+  - `zgc`: `-XX:+UseZGC`, на Java 21–22 ещё `-XX:+ZGenerational`;
+  - только Java 25: `-XX:+UnlockDiagnosticVMOptions -XX:+AlwaysPreTouchStacks` — без них игра на Windows иногда закрывается без отчёта (`0xC0000005` в `jvm.dll`, JDK-8394484);
+  - затем `extraJvmArgs`: последнее слово за игроком.
 - **Окно игры.** Включается фича `has_custom_resolution`: `--width`/`--height` из `settings.window`. Полный экран задаётся через `options.txt`.
 - **ОЗУ.**
   - По умолчанию: 4096 при total ≤ 12288 (или неизвестном), иначе 6144; не больше `maxRamMb`. Новая установка получает это значение; settings.json без `ramReviewed` один раз снижает `ramMb` до него и ставит `ramReviewed: true`. Любой `settings_update` с `ramMb` тоже ставит `ramReviewed: true`.
@@ -464,7 +471,7 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 - **Сеть.** Таймауты: подключение 15 с, чтение 30 с. Не больше 3 повторов. Бесконечных ожиданий нет.
 
 ### Обновление лаунчера
-- Описание выпуска — `https://github.com/phase-mc/phase-core/releases/latest/download/latest.json`: `{"version":"0.6.1","file":"Phase.Core_0.6.1_x64-setup.exe","sha256":"…","signature":"…"}`. Его пишет `launcher/scripts/update-manifest.mjs` в сборке выпуска. Проверка — один раз при старте; без сети ничего не показывается, данных о пользователе запрос не несёт.
+- Описание выпуска — `https://github.com/phase-mc/phase-core/releases/latest/download/latest.json`: `{"version":"0.6.2","file":"Phase.Core_0.6.2_x64-setup.exe","sha256":"…","signature":"…"}`. Его пишет `launcher/scripts/update-manifest.mjs` в сборке выпуска. Проверка — один раз при старте; без сети ничего не показывается, данных о пользователе запрос не несёт.
 - `signature` — подпись minisign с версией внутри: старый подписанный установщик под видом нового не проходит. Закрытый ключ — только в секрете репозитория `TAURI_SIGNING_PRIVATE_KEY`, открытый — в переменной `PHASE_UPDATE_PUBKEY` и попадает в сборку.
 - Нет ключа в сборке или подписи в выпуске — лаунчер ничего не ставит сам, только открывает страницу выпуска.
 

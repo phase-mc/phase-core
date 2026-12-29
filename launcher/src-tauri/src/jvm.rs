@@ -33,6 +33,11 @@ const ZGC: &str = "-XX:+UseZGC";
 /// с 23 он по умолчанию, а сам ключ объявлен устаревшим.
 const ZGC_GENERATIONAL: &str = "-XX:+ZGenerational";
 
+/// Java 25 на Windows теряет охранную страницу стека, и поток, которому нужно ещё немного стека, закрывает игру
+/// без отчёта (`0xC0000005` в `jvm.dll`, JDK-8394484). С этим ключом стек занимается сразу и расти ему не нужно.
+/// Только для 25: ключ служебный, другая Java может его не знать и не запуститься.
+const PRETOUCH_STACKS: &[&str] = &["-XX:+UnlockDiagnosticVMOptions", "-XX:+AlwaysPreTouchStacks"];
+
 /// ZGC без экспериментального режима есть с Java 15; на более старой берётся G1.
 pub fn supports_zgc(java: u32) -> bool {
     java >= 15
@@ -82,6 +87,9 @@ pub fn jvm_args(java: u32, ram_mb: u32, gc: GcMode, extra: &str) -> Vec<String> 
         }
     } else {
         v.extend(G1.iter().map(|s| s.to_string()));
+    }
+    if java == 25 {
+        v.extend(PRETOUCH_STACKS.iter().map(|s| s.to_string()));
     }
     v.extend(split_args(extra));
     v
@@ -165,6 +173,17 @@ mod tests {
         for java in [21, 25] {
             assert!(!has(&jvm_args(java, 4096, GcMode::G1, ""), "-Dfile.encoding=UTF-8"), "{java}");
         }
+    }
+
+    #[test]
+    fn java_25_touches_stacks_and_a_player_can_turn_it_off() {
+        for java in [8, 17, 21, 24, 26] {
+            assert!(!jvm_args(java, 4096, GcMode::G1, "").iter().any(|f| PRETOUCH_STACKS.contains(&f.as_str())), "{java}");
+        }
+        let a = jvm_args(25, 4096, GcMode::Zgc, "-XX:-AlwaysPreTouchStacks");
+        let at = |f: &str| a.iter().position(|x| x == f).unwrap();
+        // служебные ключи открываются раньше самого ключа, а слово игрока — последнее
+        assert!(at(PRETOUCH_STACKS[0]) < at(PRETOUCH_STACKS[1]) && at(PRETOUCH_STACKS[1]) < at("-XX:-AlwaysPreTouchStacks"));
     }
 
     #[test]

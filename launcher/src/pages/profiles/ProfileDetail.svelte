@@ -15,6 +15,7 @@
   import PlayButton from "./PlayButton.svelte";
   import ProfileActionsMenu from "./ProfileActionsMenu.svelte";
   import ProfileLogs from "./ProfileLogs.svelte";
+  import ProfileShots from "./ProfileShots.svelte";
   import ProfileSettings from "./ProfileSettings.svelte";
   import ProfileWorlds from "./ProfileWorlds.svelte";
 
@@ -22,7 +23,7 @@
 
   let menuPop: Popover;
 
-  const TABS: ProfileTab[] = ["overview", "mods", "resourcepacks", "shaders", "worlds", "configs", "logs", "settings"];
+  const TABS: ProfileTab[] = ["overview", "mods", "resourcepacks", "shaders", "worlds", "shots", "configs", "logs", "settings"];
   const tabs = $derived(TABS.map((v) => ({ value: v, label: tk(`profiles.tabs.${v}`) })));
   const kindOf: Partial<Record<ProfileTab, ContentKind>> = { mods: "mod", resourcepacks: "resourcepack", shaders: "shader" };
   const isActive = $derived(profile.id === app.profiles.activeId);
@@ -80,6 +81,8 @@
           <Overview {profile} />
         {:else if app.profileTab === "worlds"}
           <ProfileWorlds {profile} />
+        {:else if app.profileTab === "shots"}
+          <ProfileShots {profile} />
         {:else if app.profileTab === "configs"}
           <ProfileConfigs {profile} />
         {:else if app.profileTab === "logs"}

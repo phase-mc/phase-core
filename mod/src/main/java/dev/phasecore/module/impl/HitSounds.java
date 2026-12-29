@@ -15,7 +15,7 @@ import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.client.sounds.WeighedSoundEvents;
-//? if >=26.1
+//? if >=26.4
 /*import net.minecraft.core.registries.BuiltInRegistries;*/
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
@@ -162,7 +162,7 @@ public final class HitSounds extends Module {
         }
         Preset p = preset(option, forKill);
         float pitch = p.pitch * (1f + jitter) * (critical ? 1.08f : 1f);
-        //? if >=26.1 {
+        //? if >=26.4 {
         /*client.getSoundManager().play(SimpleSoundInstance.forUI(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(p.event), pitch,
                 p.volume * volume.value()));
         *///?} else {
@@ -174,7 +174,7 @@ public final class HitSounds extends Module {
     private static Preset preset(String option, boolean forKill) {
         float low = forKill ? 0.78f : 1f;
         return switch (option) {
-            //? if >=26.1 {
+            //? if >=26.4 {
             /*case "crystal" -> new Preset(SoundEvents.AMETHYST_BLOCK.hitSound().orElseThrow().value(), 1.2f * low, 1f);
             *///?} else {
             case "crystal" -> new Preset(SoundEvents.AMETHYST_BLOCK_HIT, 1.2f * low, 1f);
@@ -205,7 +205,7 @@ public final class HitSounds extends Module {
         ResourceLocation location = Sound.SOUND_LISTER.idToFile(id);
         files.put(location, file);
         WeighedSoundEvents set = sets.computeIfAbsent(id, k -> {
-            //? if >=26.1 {
+            //? if >=26.4 {
             /*WeighedSoundEvents s = new WeighedSoundEvents(null);
             *///?} else {
             WeighedSoundEvents s = new WeighedSoundEvents(k, null);
@@ -230,12 +230,19 @@ public final class HitSounds extends Module {
             this.attenuation = SoundInstance.Attenuation.NONE;
         }
 
-        //? if >=26.1 {
+        //? if >=26.4 {
         /*@Override
         public boolean resolveAndSelectSound(SoundManager soundManager) {
             sound = set.getSound(random);
             soundEvent = set;
             return true;
+        }
+        *///?} else if >=26.1 {
+        /*@Override
+        public WeighedSoundEvents getOrResolve(SoundManager soundManager) {
+            sound = set.getSound(random);
+            soundEvent = set;
+            return set;
         }
         *///?} else {
         @Override

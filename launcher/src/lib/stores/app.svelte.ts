@@ -20,6 +20,7 @@ import {
   type InstallProgress,
   type LanStatus,
   type Language,
+  type LaunchIntent,
   type LogEntry,
   type PackProgress,
   type Profile,
@@ -42,7 +43,7 @@ export type Page = "play" | "mods" | "profiles" | "wardrobe" | "network" | "sett
 /** «Моды»: установленное в профиле или поиск на Modrinth. */
 export type ModsView = "installed" | "search";
 export type SettingsSection = "accounts" | "appearance" | "performance" | "game" | "files";
-export type ProfileTab = "overview" | "mods" | "resourcepacks" | "shaders" | "worlds" | "configs" | "logs" | "settings";
+export type ProfileTab = "overview" | "mods" | "resourcepacks" | "shaders" | "worlds" | "shots" | "configs" | "logs" | "settings";
 /** Куда поставить фокус после перехода из палитры: поле импорта кода или поле ника друга. */
 export type PendingFocus = "configImport" | "friendAdd";
 /** Разделы левой панели по порядку: Ctrl+1…5. «Настройки» — внизу панели, Ctrl+, */
@@ -111,7 +112,7 @@ const EMPTY_SETTINGS: Settings = {
 };
 
 const EMPTY_SYSTEM: SystemInfo = {
-  appVersion: "0.6.1",
+  appVersion: "0.6.2",
   os: "",
   arch: "",
   totalMemoryMb: 0,
@@ -173,6 +174,8 @@ class AppStore {
   paletteOpen = $state(false);
   /** Первый запуск: лист-онбординг (ник, акцент, готово). */
   onboardingOpen = $state(false);
+  /** Ярлык открыли, пока шла игра: запустить можно кнопкой, когда она закончится. */
+  waitingIntent = $state<LaunchIntent | null>(null);
   /** «Меньше движения» — выбор пользователя, хранится локально. */
   reducedMotion = $state(false);
   lan = $state<LanStatus | null>(null);
@@ -259,6 +262,7 @@ class AppStore {
       void this.checkLauncherUpdate();
       void this.loadContinue();
       void this.loadFriends();
+      void this.takeIntent();
     } catch (e) {
       this.bootError = errorText(e);
     }
@@ -315,6 +319,7 @@ class AppStore {
         this.skins = skins;
         this.capes = capes;
       }),
+      on("launch://intent", () => void this.takeIntent()),
       on("friends://changed", (list) => {
         this.friends = list;
         this.toast("info", t("network.friends.fromGame"));
@@ -720,6 +725,7 @@ class AppStore {
     if (!profile) return;
     this.playFailure = null;
     this.playNotice = null;
+    this.waitingIntent = null;
     this.logs = [];
     this.progress = { profileId: profile.id, stage: "java", current: 0, total: 0, detail: null };
     try {
@@ -739,6 +745,38 @@ class AppStore {
       } catch {
         this.game = IDLE;
       }
+    }
+  }
+
+  /**
+   * Ярлык с рабочего стола: открыть «Играть» и запустить то, что в нём записано. Пока идёт знакомство,
+   * просьба ждёт его конца. Если игра уже идёт, или нет ника, просьба остаётся строкой с кнопкой на «Играть»: сам
+   * лаунчер потом ничего не запускает, это было бы внезапно.
+   */
+  async takeIntent() {
+    if (!this.ready || this.onboardingOpen) return;
+    try {
+      const intent = await api.launchIntent();
+      if (!intent) return;
+      this.goto("play");
+      if (!this.profileById(intent.profileId)) this.toast("error", t("shortcut.gone"));
+      else if (this.settings.accounts.length === 0) this.waitingIntent = intent;
+      else if (this.game.phase !== "idle") {
+        this.waitingIntent = intent;
+        this.toast("info", t("shortcut.busy"));
+      } else await this.play(intent.quick, intent.profileId);
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  /** Ярлык на рабочем столе для профиля, мира или сервера. */
+  async createShortcut(profileId: string, target: QuickPlay | null, name: string) {
+    try {
+      await api.shortcutCreate(profileId, target, name);
+      this.toast("ok", t("shortcut.made", { name }));
+    } catch (e) {
+      this.fail(e);
     }
   }
 

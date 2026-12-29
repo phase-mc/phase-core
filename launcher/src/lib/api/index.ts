@@ -21,6 +21,7 @@ import type {
   GameVersion,
   InstalledItem,
   LanStatus,
+  LaunchIntent,
   LauncherUpdate,
   PackExportResult,
   BringResult,
@@ -215,7 +216,15 @@ export const api = {
   cacheClear: () => call<CacheInfo>("cache_clear"),
 
   gamePlay: (profileId: string, quick: QuickPlay | null = null) => call<PlayResult>("game_play", { profileId, quick }),
+  /** Снимок — в корзину Windows. */
+  screenshotDelete: (profileId: string, file: string) => call<void>("screenshot_delete", { profileId, file }),
+  /** Проводник с выделенным снимком. */
+  screenshotReveal: (profileId: string, file: string) => call<void>("screenshot_reveal", { profileId, file }),
   gameStop: () => call<void>("game_stop"),
+  /** Ярлык на рабочем столе: профиль, а с целью — сразу мир или сервер. */
+  shortcutCreate: (profileId: string, target: QuickPlay | null, name: string) => call<{ fileName: string }>("shortcut_create", { profileId, target, name }),
+  /** Просьба ярлыка о запуске: отдаётся один раз. */
+  launchIntent: () => call<LaunchIntent | null>("launch_intent"),
   gameState: () => call<GameState>("game_state"),
   gameLogs: () => call<string[]>("game_logs"),
 

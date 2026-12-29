@@ -37,16 +37,19 @@ import net.minecraft.world.phys.Vec3;
 
 import java.net.UnknownHostException;
 import java.nio.file.Path;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
+//? if >=26.4 {
+/*import java.util.HashMap;
+import java.util.Map;
+*///?}
 
 /** Small things of the game that have another name or another shape in another Minecraft version. */
 public final class GameCompat {
     private static final int SHORTEST_TOKEN = 64;
-    private static final Map<Identifier, DynamicTexture> TEXTURES = new HashMap<>();
+    //? if >=26.4
+    /*private static final Map<Identifier, DynamicTexture> TEXTURES = new HashMap<>();*/
 
     private static boolean serverClock;
 
@@ -144,7 +147,11 @@ public final class GameCompat {
 
     /** What the camera is in. */
     public static FogType fluid(Camera camera) {
-        return camera.getFogType();
+        //? if >=26.4 {
+        /*return camera.getFogType();
+        *///?} else {
+        return camera.getFluidInCamera();
+        //?}
     }
 
     public static Vec3 position(Camera camera) {
@@ -249,20 +256,26 @@ public final class GameCompat {
     }
 
     public static void register(Identifier id, DynamicTexture texture) {
-        DynamicTexture old = TEXTURES.put(id, texture);
+        //? if >=26.4 {
+        /*DynamicTexture old = TEXTURES.put(id, texture);
         Minecraft.getInstance().getTextureManager().registerProvider(id, texture);
         if (old != null) {
             old.close();
-        };
+        }
+        *///?} else {
+        Minecraft.getInstance().getTextureManager().register(id, texture);
+        //?}
     }
 
     /** Forgets a texture registered here and frees it. */
     public static void release(Identifier id) {
         Minecraft.getInstance().getTextureManager().release(id);
-        DynamicTexture texture = TEXTURES.remove(id);
+        //? if >=26.4 {
+        /*DynamicTexture texture = TEXTURES.remove(id);
         if (texture != null) {
             texture.close();
         }
+        *///?}
     }
 
     /** A pixel as 0xAABBGGRR. */

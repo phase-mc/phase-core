@@ -4,7 +4,7 @@ use crate::error::{ApiError, ApiResult};
 use crate::jvm;
 use crate::mc::{rules_allow, ArgValue, Argument, Features, OsInfo, VersionJson};
 use anyhow::{Context, Result};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -32,7 +32,7 @@ pub struct LaunchContext {
     pub quick_play: Vec<String>,
 }
 
-#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum QuickKind {
     World,
@@ -40,7 +40,7 @@ pub enum QuickKind {
 }
 
 /// Быстрый вход в мир или на сервер при запуске.
-#[derive(Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct QuickPlay {
     pub kind: QuickKind,
     pub target: String,

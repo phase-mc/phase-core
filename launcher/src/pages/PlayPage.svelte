@@ -1,7 +1,7 @@
 <script lang="ts">
   // «Играть»: фон — скриншоты игрока под вуалью-терминатором (или луна), слева последний мир крупно
   // и «Продолжить» сразу в него (quickPlay), внизу ряд «Продолжить» — миры и серверы профиля.
-  import { ChevronDown, ChevronLeft, ChevronRight, FolderOpen, ImagePlus, Images, ScrollText, Server, SlidersHorizontal, Square } from "@lucide/svelte";
+  import { ChevronDown, ChevronLeft, ChevronRight, FolderOpen, ImagePlus, Images, MonitorDown, ScrollText, Server, SlidersHorizontal, Square } from "@lucide/svelte";
   import { onMount, untrack } from "svelte";
   import { fade } from "svelte/transition";
   import CrashCard from "../components/CrashCard.svelte";
@@ -172,6 +172,14 @@
   const mainLabel = $derived(current && current.quickPlay !== false ? (current.kind === "world" ? t("play.continue") : t("play.joinServer")) : t("play.play"));
   const stageText = $derived(app.progress ? tk(`play.stage.${app.progress.stage}`) : t("play.preparing"));
 
+  // До 1.20 прямого входа нет: ярлык ведёт в профиль, а не в мир.
+  const direct = $derived(current && current.quickPlay !== false ? current : null);
+  const shortcutHint = $derived(t("shortcut.hint", { name: direct?.name ?? profile?.name ?? "" }));
+
+  function makeShortcut() {
+    if (profile) void app.createShortcut(profile.id, quickOf(direct), direct?.name ?? profile.name);
+  }
+
   function runAction() {
     const f = failure;
     if (!f) return;
@@ -229,6 +237,9 @@
         {#if current}
           <button class="btn big btn-secondary ghost" onclick={() => app.play(null)} disabled={!profile}>{t("play.mainMenu")}</button>
         {/if}
+        {#if profile}
+          <button class="btn big btn-secondary ghost square" onclick={makeShortcut} title={shortcutHint} aria-label={shortcutHint}><MonitorDown size={18} /></button>
+        {/if}
       {/if}
     </div>
 
@@ -259,6 +270,13 @@
         <div class="sline">
           <span>{t("play.noAccount")}</span>
           <button class="link" onclick={() => (app.settings.accounts.length ? app.openSettings("accounts") : (app.onboardingOpen = true))}>{t("play.addNick")}</button>
+        </div>
+      {:else if app.waitingIntent && app.profileById(app.waitingIntent.profileId)}
+        {@const w = app.waitingIntent}
+        <div class="sline">
+          <span>{t("shortcut.waiting", { name: app.profileById(w.profileId)?.name ?? "" })}</span>
+          <button class="link" onclick={() => app.play(w.quick, w.profileId)}>{t("shortcut.run")}</button>
+          <button class="link quiet" onclick={() => (app.waitingIntent = null)}>{t("shortcut.forget")}</button>
         </div>
       {:else if app.playNotice}
         <div class="sline"><span class="caption">{app.playNotice}</span></div>
@@ -465,6 +483,7 @@
   .btn.big.square {
     width: 52px;
     padding: 0;
+    justify-content: center;
   }
   .btn.loading:disabled {
     opacity: 1;
@@ -533,6 +552,10 @@
   }
   .sline .link {
     margin-left: 0;
+  }
+  .sline .link.quiet {
+    color: inherit;
+    font-weight: 500;
   }
 
   .pcard {

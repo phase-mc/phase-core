@@ -25,6 +25,7 @@ use crate::culprit::{self, CulpritSearch};
 use crate::pack_export::{self, ExportOptions, PackExportResult};
 use crate::selfupdate::{self, LauncherUpdate};
 use crate::settings::{self, Settings, SettingsPatch};
+use crate::shortcut::{self, IntentSlot, LaunchIntent, ShortcutResult};
 use crate::skins::{self, Mascot, SkinLibrary};
 use crate::sounds::{self, ProfileSounds, SoundKind};
 use crate::msauth;
@@ -457,6 +458,23 @@ pub async fn screenshot_image(
     blocking(move || screenshots::image_data_url(&paths, &profile_id, &dir, &file, max_width))
         .await?
         .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn screenshot_delete(state: S<'_>, profile_id: String, file: String) -> ApiResult<()> {
+    let dir = game_dir_of(&state, &profile_id)?;
+    blocking(move || screenshots::delete(&dir, &file, crate::shell::recycle)).await?
+}
+
+#[tauri::command]
+pub async fn screenshot_reveal(state: S<'_>, profile_id: String, file: String) -> ApiResult<()> {
+    let dir = game_dir_of(&state, &profile_id)?;
+    blocking(move || {
+        let path = screenshots::file_path(&dir, &file)?;
+        tauri_plugin_opener::reveal_item_in_dir(path)
+            .map_err(|e| ApiError::new(ErrorCode::Io, format!("Проводник не открылся: {e}")))
+    })
+    .await?
 }
 
 #[tauri::command]
@@ -1084,6 +1102,31 @@ pub async fn game_state(state: S<'_>) -> ApiResult<GameState> {
 #[tauri::command]
 pub async fn game_logs(state: S<'_>) -> ApiResult<Vec<String>> {
     Ok(lock(&state.game).logs.lines())
+}
+
+// ---------- ярлыки ----------
+
+#[tauri::command]
+pub async fn shortcut_create(
+    app: AppHandle,
+    state: S<'_>,
+    profile_id: String,
+    target: Option<QuickPlay>,
+    name: String,
+) -> ApiResult<ShortcutResult> {
+    let profile = state.profiles_snapshot().get(&profile_id)?.clone();
+    let paths = state.paths.clone();
+    let desktop = app
+        .path()
+        .desktop_dir()
+        .map_err(|e| ApiError::new(ErrorCode::Io, format!("Рабочий стол не найден: {e}")))?;
+    let exe = std::env::current_exe()?;
+    blocking(move || shortcut::create(&desktop, &exe, &profile, &paths, target.as_ref(), &name)).await?
+}
+
+#[tauri::command]
+pub async fn launch_intent(intents: State<'_, IntentSlot>) -> ApiResult<Option<LaunchIntent>> {
+    Ok(intents.take())
 }
 
 // ---------- Phase LAN ----------

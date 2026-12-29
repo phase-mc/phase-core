@@ -108,8 +108,10 @@ public final class Keys {
     // ---- the game's own bindings ----------------------------------------------------------------
 
     public static boolean matches(KeyMapping binding, int keyCode, int scanCode) {
-        //? if >=26.1 {
+        //? if >=26.4 {
         /*return binding.matches(new KeyEvent(InputCodes.gameKey(keyCode), scanCode, 0, false));
+        *///?} else if >=26.1 {
+        /*return binding.matches(new KeyEvent(InputCodes.gameKey(keyCode), scanCode, 0));
         *///?} else if >=1.21.11 {
         /*return binding.matches(new KeyEvent(keyCode, scanCode, 0));
         *///?} else {

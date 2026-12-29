@@ -18,8 +18,12 @@ import org.spongepowered.asm.mixin.Mixin;
 @Mixin(ClientLevel.class)
 public abstract class ClientWorldMixin extends Level {
     private ClientWorldMixin(WritableLevelData properties, ResourceKey<Level> registryRef, RegistryAccess registryManager,
-                             Holder<DimensionType> dimension, boolean isClient, int maxChainedNeighborUpdates) {
-        super(properties, registryRef, registryManager, dimension, isClient, maxChainedNeighborUpdates);
+                             Holder<DimensionType> dimension) {
+        //? if >=26.4 {
+        /*super(properties, registryRef, registryManager, dimension, true, 0);
+        *///?} else {
+        super(properties, registryRef, registryManager, dimension, true, false, 0L, 0);
+        //?}
     }
 
     @Override

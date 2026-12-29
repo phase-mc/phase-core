@@ -63,7 +63,11 @@ public final class HudManager {
         //? if >=26.1 {
         /*// not addLast: with a screen open the game draws its last layer, the subtitles, over that screen
         HudElementRegistry.attachElementAfter(VanillaHudElements.PLAYER_LIST, Identifier.fromNamespaceAndPath("phase-core", "hud"),
-                this::render);
+                //? if >=26.4 {
+                /^this::render);
+                ^///?} else {
+                (context, tickCounter) -> render(context));
+                //?}
         *///?} else {
         HudRenderCallback.EVENT.register((context, tickCounter) -> render(context));
         //?}

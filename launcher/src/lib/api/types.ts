@@ -435,6 +435,12 @@ export interface QuickPlay {
   target: string;
 }
 
+/** Запуск, о котором просит ярлык с рабочего стола. */
+export interface LaunchIntent {
+  profileId: string;
+  quick: QuickPlay | null;
+}
+
 export interface ScreenshotInfo {
   profileId: string;
   file: string;
@@ -623,4 +629,6 @@ export interface EventMap {
   "wardrobe://changed": { skins: SkinLibrary; capes: CapeLibrary };
   /** Список друзей сменили в игре; приходит после выхода из игры или перед запуском. */
   "friends://changed": FriendList;
+  /** Ярлык запустили при открытом лаунчере; сама просьба — в `launch_intent`. */
+  "launch://intent": null;
 }

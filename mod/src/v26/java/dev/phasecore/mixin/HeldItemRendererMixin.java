@@ -13,6 +13,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -24,6 +25,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(FirstPersonHandsAndItemsRenderer.class)
 public abstract class HeldItemRendererMixin {
+    @Unique
+    //? if >=26.4 {
+    /*private static final String SWING = "swingArmWithItem";
+    *///?} else {
+    private static final String SWING = "swingArm";
+    //?}
+
     @Inject(method = "submitArmWithItem", at = @At(value = "INVOKE",
             target = "Lcom/mojang/blaze3d/vertex/PoseStack;pushPose()V", ordinal = 0, shift = At.Shift.AFTER))
     private void phasecore$place(PlayerRenderState player, FirstPersonHandsAndItemsRenderState hands, float tickDelta, float pitch,
@@ -49,7 +57,7 @@ public abstract class HeldItemRendererMixin {
     }
 
     /** A smaller swing is drawn here instead of the game's. */
-    @WrapWithCondition(method = "swingArmWithItem", at = @At(value = "INVOKE",
+    @WrapWithCondition(method = SWING, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer;applyItemArmAttackTransform(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/entity/HumanoidArm;F)V"))
     private boolean phasecore$swing(FirstPersonHandsAndItemsRenderer renderer, PoseStack matrices, HumanoidArm arm, float progress) {
         float size = Features.on(Features.viewModel) ? Features.viewModel.swing() : 1f;

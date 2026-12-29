@@ -153,7 +153,6 @@ public final class QuickPlay {
     private void closeCover() {
         if (coverTexture != null) {
             GameCompat.release(COVER_ID);
-            coverTexture.close();
             coverTexture = null;
         }
     }

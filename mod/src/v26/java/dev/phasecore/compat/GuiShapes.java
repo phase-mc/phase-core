@@ -1,12 +1,17 @@
 package dev.phasecore.compat;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import org.joml.Matrix3x2f;
+//? if >=26.4 {
+/*import net.minecraft.client.gui.GuiPipeline;
+*///?} else {
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import net.minecraft.client.renderer.RenderPipelines;
+//?}
 
 import java.util.Arrays;
 
@@ -25,7 +30,7 @@ public final class GuiShapes {
     private static int count;
 
     // the open run
-    private static GuiGraphicsExtractor pending;
+    private static GuiGraphics pending;
     private static int first;
     private static float minX;
     private static float minY;
@@ -42,7 +47,7 @@ public final class GuiShapes {
     }
 
     /** The next vertices belong to a shape under the current transform. */
-    public void start(GuiGraphicsExtractor context) {
+    public void start(GuiGraphics context) {
         if (pending != context) {
             send();
             pending = context;
@@ -70,13 +75,13 @@ public final class GuiShapes {
     }
 
     /** Sends out the shapes that still wait. */
-    public void flush(GuiGraphicsExtractor context) {
+    public void flush(GuiGraphics context) {
         send();
     }
 
     /** Hands the open run over to the game. */
     public static void send() {
-        GuiGraphicsExtractor context = pending;
+        GuiGraphics context = pending;
         if (context == null) {
             return;
         }
@@ -108,9 +113,15 @@ public final class GuiShapes {
         }
 
         @Override
-        public GuiPipeline pipeline() {
+        //? if >=26.4 {
+        /*public GuiPipeline pipeline() {
             return GuiPipeline.DEFAULT;
         }
+        *///?} else {
+        public RenderPipeline pipeline() {
+            return RenderPipelines.GUI;
+        }
+        //?}
 
         @Override
         public TextureSetup textureSetup() {

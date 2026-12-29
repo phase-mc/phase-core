@@ -20,7 +20,7 @@ repositories {
 }
 
 // Names that only changed or moved, by the version that did it. Everything else that differs between versions sits in
-// dev.phasecore.compat, in the mixins and in versions/<minecraft>/src/.
+// dev.phasecore.compat, in the mixins, in versions/<minecraft>/src/ and, for 26.1 and newer, in src/v26/.
 stonecutter {
     replacements.string(current.parsed.matches('>=1.21.11')) {
         replace 'ResourceLocation', 'Identifier'
@@ -28,6 +28,10 @@ stonecutter {
         replace 'net.minecraft.client.renderer.RenderType;', 'net.minecraft.client.renderer.rendertype.RenderType;'
         replace 'net.minecraft.client.resources.PlayerSkin;', 'net.minecraft.world.entity.player.PlayerSkin;'
         replace 'EditServerScreen', 'ManageServerScreen'
+    }
+    replacements.string(current.parsed.matches('>=26.4')) {
+        replace 'com.mojang.renderpearl.api.pipeline.RenderPipeline;', 'com.mojang.blaze3d.pipeline.RenderPipeline;'
+        replace 'net.minecraft.client.renderer.RenderPipelines;', 'net.minecraft.client.renderer.pipeline.RenderPipelines;'
     }
     replacements.string(current.parsed.matches('>=26.1')) {
         replace 'GuiGraphics', 'GuiGraphicsExtractor'
@@ -99,6 +103,16 @@ def generateFontDefinitions = tasks.register('generateFontDefinitions') {
                 }
             }
         }
+    }
+}
+
+if (realNames) {
+    // src/v26/: what the versions from 26.1 on share instead of a versions/<minecraft>/src/ each. A source set of its own
+    // only so that Stonecutter goes through it; what it writes out is compiled together with src/main/
+    sourceSets.create('v26')
+    def shared = layout.buildDirectory.dir('generated/stonecutter/v26')
+    ['java', 'resources'].each { kind ->
+        sourceSets.main[kind].srcDir(files(shared.map { it.dir(kind) }).builtBy('stonecutterGenerateV26'))
     }
 }
 

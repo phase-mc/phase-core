@@ -1,7 +1,7 @@
 package dev.phasecore.mixin;
 
 import dev.phasecore.ui.ContainerTooltip;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.tooltip.TooltipRenderUtil;
 import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(TooltipRenderUtil.class)
 public abstract class TooltipBackgroundRendererMixin {
     @Inject(method = "extractTooltipBackground", at = @At("HEAD"), cancellable = true, require = 0)
-    private static void phasecore$previewFrame(GuiGraphicsExtractor context, int x, int y, int width, int height, Identifier style,
+    private static void phasecore$previewFrame(GuiGraphics context, int x, int y, int width, int height, Identifier style,
                                                CallbackInfo ci) {
         if (ContainerTooltip.frame(context, x, y, width, height, 0)) {
             ci.cancel();

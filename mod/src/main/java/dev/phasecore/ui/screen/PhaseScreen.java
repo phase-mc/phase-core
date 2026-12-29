@@ -94,8 +94,10 @@ public abstract class PhaseScreen extends GameScreen {
             g.flush();
             GuiPose.push(context);
             GuiPose.scale(context, 1f / scale.toGuiX, 1f / scale.toGuiY);
-            //? if >=26.1 {
+            //? if >=26.4 {
             /*extractPanorama(context);
+            *///?} else if >=26.1 {
+            /*extractPanorama(context, delta);
             *///?} else {
             renderPanorama(context, delta);
             //?}

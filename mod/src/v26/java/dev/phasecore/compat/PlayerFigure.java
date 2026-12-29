@@ -8,7 +8,7 @@ import com.mojang.math.Axis;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.pip.PictureInPictureRenderer;
 import net.minecraft.client.renderer.state.gui.pip.PictureInPictureRenderState;
@@ -78,7 +78,7 @@ public final class PlayerFigure {
     }
 
     /** {@code cape} is its texture, or null for none. */
-    public void draw(GuiGraphicsExtractor context, Look look, Identifier skin, boolean thin, Identifier cape) {
+    public void draw(GuiGraphics context, Look look, Identifier skin, boolean thin, Identifier cape) {
         Matrix3x2f m = new Matrix3x2f(context.pose());
         float x = m.m00 * look.cx() + m.m20;
         float y = m.m11 * look.centerY() + m.m21;

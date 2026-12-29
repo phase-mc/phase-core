@@ -1,6 +1,6 @@
 package dev.phasecore.compat;
 
-import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

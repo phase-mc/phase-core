@@ -1,6 +1,5 @@
 package dev.phasecore.compat;
 
-import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -9,15 +8,20 @@ import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BindGroupLayouts;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.oit.OitStage;
-import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.LayeringTransform;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
+//? if <26.4 {
+import com.mojang.renderpearl.api.GpuFormat;
+import net.minecraft.client.renderer.oit.OitPipelineSet;
+//?}
 
 import java.util.Optional;
 import java.util.function.Function;
@@ -31,14 +35,18 @@ public final class LayerTypes {
     private static final DepthStencilState WRITTEN = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true);
     private static final DepthStencilState IGNORED = new DepthStencilState(CompareOp.ALWAYS_PASS, false);
     private static final ColorTargetState BLENDED = new ColorTargetState(BlendFunction.TRANSLUCENT);
+    //? if >=26.4 {
+    /*private static final ColorTargetState UNSEEN = new ColorTargetState(Optional.of(BlendFunction.TRANSLUCENT), 0);
+    *///?} else {
+    private static final ColorTargetState UNSEEN = new ColorTargetState(Optional.of(BlendFunction.TRANSLUCENT), GpuFormat.RGBA8_UNORM, 0);
+    //?}
 
     public static final RenderType QUADS = quads("quads", staged("quads", TESTED), true);
     /** Blended in name only, so that it goes right after the shape itself; no colour is written. */
     public static final RenderType QUADS_DEPTH = quads("quads_depth",
-            once(quadPipeline("quads_depth").withColorTargetState(new ColorTargetState(Optional.of(BlendFunction.TRANSLUCENT), 0))
-                    .withDepthStencilState(WRITTEN)), false);
+            once(quadPipeline("quads_depth").withColorTargetState(UNSEEN).withDepthStencilState(WRITTEN)), false);
     public static final RenderType QUADS_WALLS = quads("quads_walls", staged("quads_walls", IGNORED), true);
-    public static final RenderType SOLID = RenderType.create("phase_core_solid", RenderSetup.builder(
+    public static final RenderType SOLID = RenderType.create("phase_core_solid", setup(
             once(quadPipeline("solid").withColorTargetState(ColorTargetState.DEFAULT).withDepthStencilState(WRITTEN))).createRenderSetup());
 
     private LayerTypes() {
@@ -79,8 +87,19 @@ public final class LayerTypes {
         return quadPipeline(name).withSnippet(snippet).withDepthStencilState(depth).build();
     }
 
+    private static RenderSetup.RenderSetupBuilder setup(Function<OitStage, RenderPipeline> pipelines) {
+        //? if >=26.4 {
+        /*return RenderSetup.builder(pipelines);
+        *///?} else {
+        RenderSetup.RenderSetupBuilder setup = RenderSetup.builder(pipelines.apply(null));
+        RenderPipeline bounds = pipelines.apply(OitStage.DEPTH_BOUNDS);
+        return bounds == null ? setup : setup.setOitPipelines(
+                new OitPipelineSet(bounds, pipelines.apply(OitStage.TRANSMITTANCE), pipelines.apply(OitStage.ACCUMULATE)));
+        //?}
+    }
+
     private static RenderType quads(String name, Function<OitStage, RenderPipeline> pipelines, boolean sorted) {
-        RenderSetup.RenderSetupBuilder setup = RenderSetup.builder(pipelines).setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING);
+        RenderSetup.RenderSetupBuilder setup = setup(pipelines).setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING);
         return RenderType.create("phase_core_" + name, (sorted ? setup.sortOnUpload() : setup).createRenderSetup());
     }
 

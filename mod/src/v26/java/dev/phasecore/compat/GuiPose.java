@@ -1,7 +1,7 @@
 package dev.phasecore.compat;
 
 import dev.phasecore.ui.render.Txt;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import org.joml.Matrix3x2fStack;
 import org.joml.Matrix4f;
 
@@ -17,33 +17,33 @@ public final class GuiPose {
     private GuiPose() {
     }
 
-    public static void push(GuiGraphicsExtractor context) {
+    public static void push(GuiGraphics context) {
         context.pose().pushMatrix();
     }
 
-    public static void pop(GuiGraphicsExtractor context) {
+    public static void pop(GuiGraphics context) {
         context.pose().popMatrix();
     }
 
-    public static void translate(GuiGraphicsExtractor context, float x, float y) {
+    public static void translate(GuiGraphics context, float x, float y) {
         context.pose().translate(x, y);
     }
 
-    public static void scale(GuiGraphicsExtractor context, float x, float y) {
+    public static void scale(GuiGraphics context, float x, float y) {
         context.pose().scale(x, y);
     }
 
     /** Lifts what follows above things the game has drawn or will draw at a lower height; later is higher here anyway. */
-    public static void raise(GuiGraphicsExtractor context, float z) {
+    public static void raise(GuiGraphics context, float z) {
     }
 
     /** Everything drawn so far stays below everything drawn from here on, whatever its height. */
-    public static void cut(GuiGraphicsExtractor context) {
+    public static void cut(GuiGraphics context) {
         context.nextStratum();
     }
 
     /** Pushes a transform for one line of text: texel to pixel, its origin on a whole pixel (see {@link Txt#snapTextMatrix}). */
-    public static void pushText(GuiGraphicsExtractor context, float x, float y, int yPixelOffset, float glyphScale, int fbW, int fbH, double guiScale) {
+    public static void pushText(GuiGraphics context, float x, float y, int yPixelOffset, float glyphScale, int fbW, int fbH, double guiScale) {
         Matrix3x2fStack m = context.pose();
         CURRENT.identity().m00(m.m00()).m01(m.m01()).m10(m.m10()).m11(m.m11()).m30(m.m20()).m31(m.m21());
         m.pushMatrix();

@@ -32,6 +32,8 @@ mod progress;
 mod screenshots;
 mod selfupdate;
 mod settings;
+mod shell;
+mod shortcut;
 mod skins;
 mod sounds;
 mod state;
@@ -45,11 +47,26 @@ mod worlds;
 use commands::*;
 use paths::Paths;
 use state::AppState;
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Первым: второй запуск должен отдать аргументы и выйти, не тронув ничего на диске.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if let Some(intent) = shortcut::from_os_args(args.into_iter().map(Into::into)) {
+                app.state::<shortcut::IntentSlot>().put(intent);
+                let _ = app.emit(shortcut::EVENT, ());
+            }
+            // Во время старта окна может ещё не быть: намерение дождётся в хранилище.
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
+        // До setup: второй запуск может прийти, пока тот ещё идёт.
+        .manage(shortcut::IntentSlot::new(shortcut::from_os_args(std::env::args_os())))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
@@ -92,6 +109,8 @@ pub fn run() {
             profile_screenshots,
             backdrop_screenshots,
             screenshot_image,
+            screenshot_delete,
+            screenshot_reveal,
             continue_list,
             profile_crash,
             culprit_state,
@@ -148,6 +167,8 @@ pub fn run() {
             game_stop,
             game_state,
             game_logs,
+            shortcut_create,
+            launch_intent,
             lan_status,
             lan_launch,
             lan_open_site
