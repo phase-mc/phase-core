@@ -26,7 +26,7 @@
 
 Как лаунчер и мод договариваются (файлы `launcher-sync.json`, `skin.json`, API лаунчера) — в
 [`docs/contract.md`](docs/contract.md). Замеры FPS с визуалами и шейдерами — в
-[`docs/checks/v0.4-live.md`](docs/checks/v0.4-live.md), проверка последней версии в игре — в [`docs/checks/v0.11-live.md`](docs/checks/v0.11-live.md).
+[`docs/checks/v0.4-live.md`](docs/checks/v0.4-live.md).
 
 ## Сеть и данные
 

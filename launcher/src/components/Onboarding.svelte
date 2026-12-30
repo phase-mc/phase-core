@@ -33,7 +33,6 @@
   const profile = $derived(app.activeProfile);
   const profileId = $derived(profile?.id);
   const withMod = $derived(groupVersions(versions, "").find((g) => g.phaseMod)?.items ?? []);
-  const tabVersion = $derived((withMod.find((v) => v.id === version) ?? withMod[0])?.id);
   const noMod = $derived(versions.find((v) => v.id === version)?.phaseMod === false);
   const worlds = $derived(sources.reduce((n, s) => n + s.worlds.length, 0));
 
@@ -54,7 +53,7 @@
     if (!app.onboardingOpen || !id) return;
     untrack(() => {
       version = profile?.mcVersion ?? DEFAULT_VERSION;
-      void api.listGameVersions().then((v) => { versions = v; offline = false; }, () => (offline = true));
+      void api.listGameVersions().then((v) => (versions = v), () => (offline = true));
       void api.bringSources(id).then((s) => (sources = s.filter((x) => x.worlds.length || x.servers)), () => {});
     });
   });
@@ -185,7 +184,7 @@
           {#if withMod.length}
             <div class="accents" role="radiogroup" tabindex="-1" onkeydown={arrows} aria-label={t("onboarding.versionTitle")}>
               {#each withMod as v (v.id)}
-                <button class="acc ver" class:on={version === v.id} role="radio" aria-checked={version === v.id} tabindex={v.id === tabVersion ? 0 : -1} disabled={saving} onclick={() => (version = v.id)}>
+                <button class="acc ver" class:on={version === v.id} role="radio" aria-checked={version === v.id} disabled={saving} onclick={() => (version = v.id)}>
                   <span class="mono vn">{v.id}</span>
                   <span class="vnote">{versionNote(v)}</span>
                 </button>
@@ -208,7 +207,7 @@
           <div class="accents" role="radiogroup" tabindex="-1" onkeydown={arrows} aria-label={t("settings.appearance.accent")}>
             {#each ACCENTS as a (a.id)}
               {@const on = app.settings.accent === a.id}
-              <button class="acc" class:on role="radio" aria-checked={on} tabindex={on ? 0 : -1} style:--c={a.color} onclick={() => app.updateSettings({ accent: a.id })}>
+              <button class="acc" class:on role="radio" aria-checked={on} style:--c={a.color} onclick={() => app.updateSettings({ accent: a.id })}>
                 <span class="sw">{#if on}<Check size={16} strokeWidth={2.6} />{/if}</span>
                 <span class="an">{tk(`settings.appearance.accents.${a.id}`)}</span>
               </button>
