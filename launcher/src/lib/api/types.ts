@@ -458,13 +458,21 @@ export interface LaunchIntent {
   quick: QuickPlay | null;
 }
 
-export interface ScreenshotInfo {
+/** Общее у снимка и клипа. */
+export interface MediaItem {
   profileId: string;
   file: string;
   takenAt: number;
   width: number;
   height: number;
   sizeBytes: number;
+}
+
+export type ScreenshotInfo = MediaItem;
+
+/** Видео модуля «Клипы». У неразобранного файла длина и размер кадра — 0. */
+export interface ClipInfo extends MediaItem {
+  durationMs: number;
 }
 
 export interface SuspectMod {
@@ -551,7 +559,7 @@ export interface Bootstrap {
 }
 
 /** `sounds` — `<gameDir>/config/phase-core/sounds` с папками `hit` и `kill`. */
-export type FolderTarget = "game" | "mods" | "resourcepacks" | "shaderpacks" | "logs" | "data" | "sounds" | "screenshots";
+export type FolderTarget = "game" | "mods" | "resourcepacks" | "shaderpacks" | "logs" | "data" | "sounds" | "screenshots" | "clips";
 
 /** Стиль HUD в конфиге: «Плашка», «Стекло», «Линия». */
 export type HudStyle = "plate" | "glass" | "line";

@@ -27,6 +27,7 @@
     "DropKeyMixin",
     "EntityMixin",
     "FeatureRendererMixin",
+    "FrameEndMixin",
     "FramerateLimitMixin",
     "GameRendererAccessor",
     "GameRendererMixin",

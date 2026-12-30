@@ -9,6 +9,7 @@ import type {
   CatalogHit,
   CatalogPage,
   CatalogQuery,
+  ClipInfo,
   ConfigInfo,
   ContentKind,
   ContinueItem,
@@ -220,6 +221,46 @@ const SHOTS: Record<string, ScreenshotInfo[]> = {
   "shaders-2": [{ profileId: "shaders-2", file: "2026-11-18_22.15.03.png", takenAt: now - 15 * D, width: 2560, height: 1440, sizeBytes: 4_800_000 }],
 };
 
+// ?noclips=1 — без клипов.
+const CLIPS: Record<string, ClipInfo[]> = {
+  default: params.has("noclips")
+    ? []
+    : [0, 1, 2, 3, 4].map((i) => ({ profileId: "default", file: `2026-12-${28 - i * 4}_21.1${i}.05.mp4`, takenAt: now - (i * 4 + 0.4) * D, durationMs: 30_000 - i * 3000, width: 1280, height: 720, sizeBytes: 31_400_000 })),
+};
+
+const clipFiles = new Map<string, Promise<string>>();
+/** Две секунды видео для предпросмотра: по нарисованному миру едет солнце. */
+export function mockClip(file: string): Promise<string> {
+  let p = clipFiles.get(file);
+  if (!p) {
+    p = (async () => {
+      const img = new Image();
+      img.src = paintShot(file, 1280);
+      await img.decode();
+      const cv = document.createElement("canvas");
+      cv.width = img.naturalWidth;
+      cv.height = img.naturalHeight;
+      const g = cv.getContext("2d")!;
+      const rec = new MediaRecorder(cv.captureStream(30));
+      const parts: Blob[] = [];
+      rec.ondataavailable = (e) => parts.push(e.data);
+      const done = new Promise((r) => (rec.onstop = r));
+      rec.start();
+      for (let i = 0; i < 60; i++) {
+        g.drawImage(img, 0, 0);
+        g.fillStyle = "#fff";
+        g.fillRect((cv.width * i) / 60, 60, 40, 40);
+        await new Promise((r) => setTimeout(r, 33));
+      }
+      rec.stop();
+      await done;
+      return URL.createObjectURL(new Blob(parts, { type: "video/webm" }));
+    })();
+    clipFiles.set(file, p);
+  }
+  return p;
+}
+
 function continueOf(id: string): ContinueItem[] {
   const worlds = (WORLDS[id] ?? []).map<ContinueItem>((w) => ({
     kind: "world",
@@ -360,7 +401,7 @@ function contentOf(pid: string) {
       }));
     if (pid === "default") {
       mods.push(
-        { fileName: "phase-core-0.9.0.jar", name: "Phase Core", version: "0.9.0", enabled: true, managed: true, projectId: null, iconUrl: null, sizeBytes: 412_000, pinned: false },
+        { fileName: "phase-core-0.10.0.jar", name: "Phase Core", version: "0.10.0", enabled: true, managed: true, projectId: null, iconUrl: null, sizeBytes: 412_000, pinned: false },
         { fileName: "appleskin-fabric-mc1.21-3.0.6.jar", name: "AppleSkin", version: "3.0.6", enabled: true, managed: false, projectId: "EsAfCjCV", iconUrl: null, sizeBytes: 96_000, pinned: false },
         { fileName: "xaeros-minimap-25.2.jar.disabled", name: "Xaero's Minimap", version: "25.2", enabled: false, managed: false, projectId: "1bokaNcj", iconUrl: null, sizeBytes: 2_640_000, pinned: false },
       );
@@ -582,7 +623,7 @@ async function runGame(profileId: string) {
   emit("game://state", game);
   const lines = [
     "[main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.14",
-    "[main/INFO]: Loading 15 mods: phase-core 0.9.0, sodium 0.6.13, lithium 0.15.1, …",
+    "[main/INFO]: Loading 15 mods: phase-core 0.10.0, sodium 0.6.13, lithium 0.15.1, …",
     "[Render thread/INFO]: Setting user: Phase_Player",
     "[Render thread/INFO]: Backend library: LWJGL version 3.3.3",
     "[Render thread/WARN]: Missing sound for event: minecraft:item.goat_horn.play",
@@ -687,9 +728,9 @@ const handlers: Record<string, (a: never) => unknown> = {
   },
   profile_export_mrpack: async () => {
     await new Promise((r) => setTimeout(r, 900));
-    return { linked: 23, inside: ["phase-core-0.9.0.jar", "my-own-mod.jar"], skipped: [] };
+    return { linked: 23, inside: ["phase-core-0.10.0.jar", "my-own-mod.jar"], skipped: [] };
   },
-  launcher_update_check: () => (params.has("update") ? { version: "0.9.0", canInstall: params.get("update") !== "page" } : null),
+  launcher_update_check: () => (params.has("update") ? { version: "0.10.0", canInstall: params.get("update") !== "page" } : null),
   launcher_update_install: async () => {
     for (let i = 0; i <= 100; i += 5) {
       await new Promise((r) => setTimeout(r, 80));
@@ -705,7 +746,7 @@ const handlers: Record<string, (a: never) => unknown> = {
       skins,
       capes,
       system: {
-        appVersion: "0.9.0",
+        appVersion: "0.10.0",
         os: "windows",
         arch: "x86_64",
         totalMemoryMb: 16_384,
@@ -776,7 +817,7 @@ const handlers: Record<string, (a: never) => unknown> = {
     return {
       lines: [
         "[12:04:11] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.14",
-        "[12:04:12] [main/INFO]: Loading 15 mods: phase-core 0.9.0, sodium 0.6.13, lithium 0.15.1, …",
+        "[12:04:12] [main/INFO]: Loading 15 mods: phase-core 0.10.0, sodium 0.6.13, lithium 0.15.1, …",
         "[12:04:15] [Render thread/INFO]: Setting user: Phase_Player",
         "[12:04:16] [Render thread/WARN]: Missing sound for event: minecraft:item.goat_horn.play",
         "[12:04:18] [Render thread/INFO]: [Phase Core] skin.json: скин Phase, плащ Полумесяц",
@@ -886,6 +927,11 @@ const handlers: Record<string, (a: never) => unknown> = {
     SHOTS[profileId] = (SHOTS[profileId] ?? []).filter((s) => s.file !== file);
   },
   screenshot_reveal: () => undefined,
+  profile_clips: ({ profileId, limit }: { profileId: string; limit: number }) => (CLIPS[profileId] ?? []).slice(0, limit),
+  clip_delete: ({ profileId, file }: { profileId: string; file: string }) => {
+    CLIPS[profileId] = (CLIPS[profileId] ?? []).filter((c) => c.file !== file);
+  },
+  clip_reveal: () => undefined,
   drop_inspect: ({ paths }: { profileId: string; paths: string[] }) => paths.map(dropItem),
   drop_install: ({ profileId, paths }: { profileId: string; paths: string[] }): DropResult => ({
     items: paths.map((path) => {

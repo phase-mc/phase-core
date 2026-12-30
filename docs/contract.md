@@ -47,7 +47,7 @@
   "profileId": "default",
   "profileName": "Основной",
   "fpsPreset": "balanced",
-  "launcherVersion": "0.9.0",
+  "launcherVersion": "0.10.0",
   "accent": "sun",
   "theme": "dark"
 }
@@ -119,6 +119,9 @@ PHASE1:eNodTUEKwkAM_IrkvIqCp31FwQfIuk27i9tsaVKxlII37_7Ff9QfmW0gGTIzzMzAPmDnwJ4M3
 
 ### `saves/<мир>/phase-cover.png` (v0.5) — обложка мира
 Не в `config/phase-core/`, а в корне папки мира. Мод пишет её в одиночной игре раз за сессию — тот же кадр, что ваниль берёт для `icon.png` (мир отрисован и догружен, без интерфейса), обрезанный по центру до 16:9: PNG 640x360. Запись вне потока рендера; ошибка записи — только в лог. Обе стороны читают файл, только если это обычный файл (не ссылка), не больше 1 МиБ и с сигнатурой PNG; иначе — ванильный `icon.png` 64x64. Лобби мода показывает обложку обрезанной в свой квадрат, лаунчер читает её только для миров из «Продолжить» (≤ 20, после обрезки списка) и отдаёт data URL в `ContinueItem.cover` (у серверов `null`), рисует без пиксельного режима; `icon` остаётся запасным вариантом. `WorldInfo` обложку не несёт: списки миров бывают до 300.
+
+### `clips/` — клипы
+`<gameDir>/clips/<гггг-ММ-дд_ЧЧ.мм.сс>.mp4` (к имени добавляется `_1`, `_2`, если такое уже есть). Пишет только мод, модуль «Клипы» (`clips`), по клавише: H.264 и AAC в MP4, индекс в начале файла. До нажатия запись живёт только в памяти. Пока файл не дописан, он называется `….mp4.part` — такие не показывать и не трогать. Лаунчер папку читает (`profile_clips`), проигрывает и убирает файлы в корзину, сам в неё ничего не пишет. Время клипа — время изменения файла.
 
 ## 2. Папки лаунчера
 `<appData>` — это `app_data_dir` Tauri.
@@ -259,6 +262,7 @@ interface BackupProgress { profileId: string; world: string; current: number; to
 interface QuickPlay { kind: "world" | "server"; target: string }
 interface LaunchIntent { profileId: string; quick: QuickPlay | null } // запуск, о котором просит ярлык
 interface ScreenshotInfo { profileId: string; file: string; takenAt: number; width: number; height: number; sizeBytes: number }
+interface ClipInfo extends ScreenshotInfo { durationMs: number }   // у файла, который не разобрался, durationMs, width и height — 0
 interface CrashInfo { profileId: string; reportFile: string | null; reportPath: string | null; createdAt: number; description: string | null;
   suspects: { id: string; name: string | null; file: string | null; enabled: boolean }[]; requirement: string | null }
 interface UpdateItem { file: string; projectId: string; name: string; iconUrl: string | null; currentVersion: string | null; newVersion: string; versionId: string }
@@ -339,7 +343,7 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 | `profile_set_ram` | `id, ramMb: number \| null` | `ProfilesState` | `null` — общая память; число — шаг 512 в `[2048, maxRamMb]` |
 | `profile_latest_log` | `id` | `ProfileLog` | без файла — пустой список |
 | `profile_overview` | `id` | `ProfileOverview` | без сети |
-| `open_folder` | `target: "game" \| "mods" \| "resourcepacks" \| "shaderpacks" \| "logs" \| "data" \| "sounds" \| "screenshots", profileId: string \| null` | — | открывает в проводнике, создаёт папку при необходимости; `sounds` — `<gameDir>/config/phase-core/sounds` (создаёт `hit` и `kill`); `screenshots` — `<gameDir>/screenshots` (v0.5, плашка фона на «Играть») |
+| `open_folder` | `target: "game" \| "mods" \| "resourcepacks" \| "shaderpacks" \| "logs" \| "data" \| "sounds" \| "screenshots" \| "clips", profileId: string \| null` | — | открывает в проводнике, создаёт папку при необходимости; `sounds` — `<gameDir>/config/phase-core/sounds` (создаёт `hit` и `kill`); `screenshots` — `<gameDir>/screenshots` (v0.5, плашка фона на «Играть»); `clips` — `<gameDir>/clips` |
 | `content_list` | `profileId, kind` | `InstalledItem[]` | сортировка: ядро, потом по имени |
 | `content_set_enabled` | `profileId, kind, fileName, enabled` | `InstalledItem[]` | суффикс `.disabled`; имя файла проверяется: без `/ \ ..` |
 | `content_set_pinned` | `profileId, fileName, pinned` | `InstalledItem[]` | закрепить версию мода; `game_running`, `not_found`, `invalid_input` (не мод, Phase Core, Phase Companion) |
@@ -387,6 +391,9 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 | `screenshot_image` | `profileId, file, maxWidth?` | `string` | `data:image/jpeg;base64,…`, ширина по умолчанию 1600 (160..3840, без увеличения), кэш в `<appData>/cache/screenshots/` |
 | `screenshot_delete` | `profileId, file` | — | снимок уходит в корзину Windows; если корзины у диска нет — ошибка, файл остаётся |
 | `screenshot_reveal` | `profileId, file` | — | Проводник с выделенным снимком |
+| `profile_clips` | `profileId, limit` | `ClipInfo[]` | `<gameDir>/clips/*.mp4`, новые первыми, `limit` 1..200. Само видео плеер берёт не командой, а по адресу `convertFileSrc("<profileId>/<file>", "clip")` (в Windows `http://clip.localhost/…`): только `.mp4` из `clips` существующего профиля, кусками до 2 МБ (`Range`, ответ всегда 206). В CSP для этого есть `media-src`. |
+| `clip_delete` | `profileId, file` | — | клип уходит в корзину Windows; если корзины у диска нет — ошибка, файл остаётся |
+| `clip_reveal` | `profileId, file` | — | Проводник с выделенным клипом |
 | `profile_crash` | `profileId` | `CrashInfo \| null` | последний `crash-reports/*.txt` новее последнего удачного запуска или `Incompatible mods found!` из `logs/latest.log`; подозреваемый отключается `content_set_enabled` с `fileName = suspect.file` (обратимо) |
 | `content_updates` | `profileId` | `UpdateItem[]` | Modrinth `POST /v2/version_files/update` по sha1 (fabric, версия профиля), таймаут 30 с, `network`. Моды ядра (`core: true`) в список не попадают: их обновляет sync ядра при запуске. Закреплённые моды в список не попадают. |
 | `content_update` | `profileId, file` | `InstalledItem[]` | скачивание с проверкой sha512/sha1, атомарная замена; новая версия включённого мода сверяется с `depends`/`breaks` в `fabric.mod.json` включённых модов папки, при конфликте файл не меняется и приходит `invalid_input` с причиной; `game_running`, `not_found`, `invalid_input`, `network`. Закреплённый мод — `invalid_input`. |
@@ -506,7 +513,7 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 - **Сеть.** Таймауты: подключение 15 с, чтение 30 с. Не больше 3 повторов. Бесконечных ожиданий нет.
 
 ### Обновление лаунчера
-- Описание выпуска — `https://github.com/phase-mc/phase-core/releases/latest/download/latest.json`: `{"version":"0.9.0","file":"Phase.Core_0.9.0_x64-setup.exe","sha256":"…","signature":"…"}`. Его пишет `launcher/scripts/update-manifest.mjs` в сборке выпуска. Проверка — один раз при старте; без сети ничего не показывается, данных о пользователе запрос не несёт.
+- Описание выпуска — `https://github.com/phase-mc/phase-core/releases/latest/download/latest.json`: `{"version":"0.10.0","file":"Phase.Core_0.10.0_x64-setup.exe","sha256":"…","signature":"…"}`. Его пишет `launcher/scripts/update-manifest.mjs` в сборке выпуска. Проверка — один раз при старте; без сети ничего не показывается, данных о пользователе запрос не несёт.
 - `signature` — подпись minisign с версией внутри: старый подписанный установщик под видом нового не проходит. Закрытый ключ — только в секрете репозитория `TAURI_SIGNING_PRIVATE_KEY`, открытый — в переменной `PHASE_UPDATE_PUBKEY` и попадает в сборку.
 - Нет ключа в сборке или подписи в выпуске — лаунчер ничего не ставит сам, только открывает страницу выпуска.
 

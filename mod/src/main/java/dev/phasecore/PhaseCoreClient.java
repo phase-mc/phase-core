@@ -21,6 +21,7 @@ import dev.phasecore.module.impl.HitColorModule;
 import dev.phasecore.module.impl.HitboxModule;
 import dev.phasecore.module.impl.LockSlotModule;
 import dev.phasecore.module.impl.SaturationModule;
+import dev.phasecore.module.impl.ClipsModule;
 import dev.phasecore.module.impl.ScreenshotsModule;
 import dev.phasecore.module.impl.SimpleModules;
 import dev.phasecore.module.impl.SoundsModule;
@@ -167,6 +168,7 @@ public final class PhaseCoreClient implements ClientModInitializer {
         Features.containers = modules.register(new ContainerPreviewModule());
         Features.search = modules.register(new SearchModule());
         Features.screenshots = modules.register(new ScreenshotsModule());
+        Features.clips = modules.register(new ClipsModule(PhaseKeys.clip));
         Features.streamer = modules.register(new StreamerModule());
         Features.sounds = modules.register(new SoundsModule());
         Features.quiet = modules.register(new SimpleModules.QuietBackground());
@@ -267,6 +269,7 @@ public final class PhaseCoreClient implements ClientModInitializer {
             Features.lockSlot.tick(client);
             Features.search.tick(client);
             Features.waypoints.tick(client);
+            Features.clips.tick();
             Features.hitColor.tick(client);
             Features.hitEffects.tick(client);
             CombatEvents.tick(client);
@@ -287,7 +290,10 @@ public final class PhaseCoreClient implements ClientModInitializer {
             PhaseKeys.applyInitialDefaults(client, config);
             LanguageSync.applyOnStart(client);
         });
-        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> config.flush());
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            config.flush();
+            Features.clips.shutdown();
+        });
     }
 
     /** A key pressed in game: toggles modules bound to it and shows a short notice. */

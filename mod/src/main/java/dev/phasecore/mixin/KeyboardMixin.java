@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Module toggle hotkeys from the ClickGUI, in game only; with a screen open, the keys of the search. */
+/** Module toggle hotkeys from the ClickGUI, in game only; with a screen open, the keys of the search and of clips. */
 @Mixin(KeyboardHandler.class)
 public abstract class KeyboardMixin {
     //? if >=1.21.11 {
@@ -35,6 +35,10 @@ public abstract class KeyboardMixin {
             return;
         }
         Screen screen = client.screen ;
+        if (action == GLFW.GLFW_PRESS && screen != null && Features.clips != null) {
+            // the screen gets the key too, or it could not be chosen for anything in the controls
+            Features.clips.screenKey(key);
+        }
         if (action != 0 && screen != null && Features.search != null) {
             //? if >=1.21.11 {
             /*if (Features.search.key(screen, key, modifiers, action != GLFW.GLFW_PRESS, field -> field.keyPressed(event))) {

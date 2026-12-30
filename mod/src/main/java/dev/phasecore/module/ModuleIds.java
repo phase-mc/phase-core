@@ -28,6 +28,8 @@ public final class ModuleIds {
     public static final String CONTAINER_PREVIEW = "container_preview";
     public static final String SCREENSHOTS = "screenshots";
     public static final String SEARCH = "search";
+    /** The last seconds of the game as a video. */
+    public static final String CLIPS = "clips";
     /** Sprint status on the HUD; its widget has the same id. */
     public static final String SPRINT_STATUS = "sprint_status";
 
@@ -75,9 +77,9 @@ public final class ModuleIds {
 
     /**
      * Modules only the player's own hand switches: neither presets nor styles touch them (what is heard, the list of
-     * friends, the mascot chosen in the wardrobe, and the marked places).
+     * friends, the mascot chosen in the wardrobe, the marked places, and the recording of the screen).
      */
-    public static final List<String> PERSONAL = List.of(HIT_SOUNDS, FRIENDS, MASCOT, WAYPOINTS);
+    public static final List<String> PERSONAL = List.of(HIT_SOUNDS, FRIENDS, MASCOT, WAYPOINTS, CLIPS);
 
     public static final List<String> ALL = Stream.of(MODS, VISUALS, PERSONAL).flatMap(List::stream).toList();
 

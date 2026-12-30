@@ -1,7 +1,7 @@
 <script lang="ts">
   // Палитра Ctrl+K: миры и серверы активного профиля (сразу в игру), профили, разделы, настройки
   // и поиск на Modrinth (от 2 символов; Enter — установка в активный профиль). ↑/↓, Enter, Esc.
-  import { ClipboardPaste, Compass, Download, Layers, Search, Server, SlidersHorizontal, UsersRound } from "@lucide/svelte";
+  import { Clapperboard, ClipboardPaste, Compass, Download, Layers, Search, Server, SlidersHorizontal, UsersRound } from "@lucide/svelte";
   import { tick, untrack } from "svelte";
   import { fade } from "svelte/transition";
   import { api, type CatalogHit, type ContentKind } from "../lib/api";
@@ -17,7 +17,7 @@
     title: string;
     keywords?: string;
     hint: string;
-    icon: "moon" | "server" | "profile" | "section" | "settings" | "catalog" | "code" | "friends";
+    icon: "moon" | "server" | "profile" | "section" | "settings" | "catalog" | "code" | "clips" | "friends";
     disabled?: boolean;
     run: () => void;
   }
@@ -181,6 +181,18 @@
         icon: "code",
         run: act(() => app.openConfigImport()),
       });
+      out.push({
+        id: "a:clips",
+        group: "actions",
+        title: t("palette.clips"),
+        keywords: t("palette.clipsKeywords"),
+        hint: t("palette.clipsHint", { profile: profile.name }),
+        icon: "clips",
+        run: act(() => {
+          app.mediaView = "clips";
+          app.openProfile(profile.id, "shots");
+        }),
+      });
     }
     out.push({
       id: "a:friends",
@@ -341,6 +353,7 @@
                 {:else if it.icon === "section"}<Compass size={16} />
                 {:else if it.icon === "settings"}<SlidersHorizontal size={16} />
                 {:else if it.icon === "code"}<ClipboardPaste size={16} />
+                {:else if it.icon === "clips"}<Clapperboard size={16} />
                 {:else if it.icon === "friends"}<UsersRound size={16} />
                 {:else}<Download size={16} />{/if}
               </span>

@@ -34,6 +34,12 @@ export function formatDuration(sec: number): string {
   return h > 0 ? t("time.hm", { h, m }) : t("time.m", { m });
 }
 
+/** Секунды → «0:07», «1:02» (доли отбрасываются, как на часах плеера). */
+export function formatLength(sec: number): string {
+  const s = Math.floor(Math.max(0, sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
 export function formatAgo(ts: number, now = Date.now()): string {
   const diff = Math.max(0, now - ts);
   const min = Math.floor(diff / 60_000);

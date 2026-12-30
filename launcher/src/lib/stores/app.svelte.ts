@@ -114,7 +114,7 @@ const EMPTY_SETTINGS: Settings = {
 };
 
 const EMPTY_SYSTEM: SystemInfo = {
-  appVersion: "0.9.0",
+  appVersion: "0.10.0",
   os: "",
   arch: "",
   totalMemoryMb: 0,
@@ -166,6 +166,8 @@ class AppStore {
   /** Копирование или откат мира, пока идёт. */
   backupProgress = $state<BackupProgress | null>(null);
   profileTab = $state<ProfileTab>("overview");
+  /** Что открыто на вкладке «Снимки и клипы». */
+  mediaView = $state<"shots" | "clips">("shots");
   /** «Моды»: чей контент показан, какой тип и вид (установленное или Modrinth). null — активный профиль. */
   modsProfile = $state<string | null>(null);
   modsKind = $state<CatalogKind>("mod");

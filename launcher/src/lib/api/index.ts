@@ -7,6 +7,7 @@ import type {
   CapeLibrary,
   CatalogPage,
   CatalogQuery,
+  ClipInfo,
   ConfigInfo,
   ContentKind,
   ContinueItem,
@@ -61,7 +62,9 @@ type Listen = <E extends keyof EventMap>(event: E, cb: (payload: EventMap[E]) =>
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
-let backend: Promise<{ invoke: Invoke; listen: Listen }> | null = null;
+type ClipUrl = (profileId: string, file: string) => string | Promise<string>;
+
+let backend: Promise<{ invoke: Invoke; listen: Listen; clipUrl: ClipUrl }> | null = null;
 
 function load() {
   if (!backend) {
@@ -69,10 +72,11 @@ function load() {
       ? Promise.all([import("@tauri-apps/api/core"), import("@tauri-apps/api/event")]).then(([core, event]) => ({
           invoke: core.invoke as Invoke,
           listen: (async (name, cb) => event.listen(name, (e) => cb(e.payload as never))) as Listen,
+          clipUrl: (profileId, file) => core.convertFileSrc(`${profileId}/${file}`, "clip"),
         }))
       : import("./mock").then((m) => {
           if (!import.meta.env.DEV) throw new Error("Phase Core запускается только в своём окне");
-          return { invoke: m.mockInvoke as Invoke, listen: m.mockListen as Listen };
+          return { invoke: m.mockInvoke as Invoke, listen: m.mockListen as Listen, clipUrl: (_, file) => m.mockClip(file) };
         });
   }
   return backend;
@@ -230,6 +234,14 @@ export const api = {
   screenshotDelete: (profileId: string, file: string) => call<void>("screenshot_delete", { profileId, file }),
   /** Проводник с выделенным снимком. */
   screenshotReveal: (profileId: string, file: string) => call<void>("screenshot_reveal", { profileId, file }),
+  /** Клипы профиля, новые первыми. */
+  profileClips: (profileId: string, limit: number) => call<ClipInfo[]>("profile_clips", { profileId, limit }),
+  /** Клип — в корзину Windows. */
+  clipDelete: (profileId: string, file: string) => call<void>("clip_delete", { profileId, file }),
+  /** Проводник с выделенным клипом. */
+  clipReveal: (profileId: string, file: string) => call<void>("clip_reveal", { profileId, file }),
+  /** Адрес видео для `<video>`: файл отдаёт бэкенд кусками. */
+  clipUrl: async (profileId: string, file: string) => (await load()).clipUrl(profileId, file),
   gameStop: () => call<void>("game_stop"),
   /** Ярлык на рабочем столе: профиль, а с целью — сразу мир или сервер. */
   shortcutCreate: (profileId: string, target: QuickPlay | null, name: string) => call<{ fileName: string }>("shortcut_create", { profileId, target, name }),

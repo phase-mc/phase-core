@@ -15,6 +15,7 @@
   import PlayButton from "./PlayButton.svelte";
   import ProfileActionsMenu from "./ProfileActionsMenu.svelte";
   import ProfileLogs from "./ProfileLogs.svelte";
+  import ProfileClips from "./ProfileClips.svelte";
   import ProfileShots from "./ProfileShots.svelte";
   import ProfileSettings from "./ProfileSettings.svelte";
   import ProfileWorlds from "./ProfileWorlds.svelte";
@@ -82,7 +83,7 @@
         {:else if app.profileTab === "worlds"}
           <ProfileWorlds {profile} />
         {:else if app.profileTab === "shots"}
-          <ProfileShots {profile} />
+          {#if app.mediaView === "clips"}<ProfileClips {profile} />{:else}<ProfileShots {profile} />{/if}
         {:else if app.profileTab === "configs"}
           <ProfileConfigs {profile} />
         {:else if app.profileTab === "logs"}

@@ -34,7 +34,7 @@ fn is_image_name(name: &str) -> bool {
     low.ends_with(".png") || low.ends_with(".jpg") || low.ends_with(".jpeg")
 }
 
-fn mtime_ms(meta: &std::fs::Metadata) -> i64 {
+pub fn mtime_ms(meta: &std::fs::Metadata) -> i64 {
     meta.modified()
         .ok()
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())

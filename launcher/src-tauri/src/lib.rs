@@ -2,6 +2,7 @@ mod accounts;
 mod backups;
 mod bring;
 mod capes;
+mod clips;
 mod commands;
 mod configs;
 mod content;
@@ -67,6 +68,13 @@ pub fn run() {
                 let _ = window.set_focus();
             }
         }))
+        // Видео клипов для плеера: файл читается кусками, окно от этого не ждёт.
+        .register_asynchronous_uri_scheme_protocol(clips::SCHEME, |ctx, request, responder| {
+            let app = ctx.app_handle().clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                responder.respond(clips::serve(&request, |id| game_dir_of(app.try_state::<AppState>()?.inner(), id).ok()))
+            });
+        })
         // До setup: второй запуск может прийти, пока тот ещё идёт.
         .manage(shortcut::IntentSlot::new(shortcut::from_os_args(std::env::args_os())))
         .plugin(tauri_plugin_dialog::init())
@@ -113,6 +121,9 @@ pub fn run() {
             screenshot_image,
             screenshot_delete,
             screenshot_reveal,
+            profile_clips,
+            clip_delete,
+            clip_reveal,
             continue_list,
             profile_crash,
             culprit_state,

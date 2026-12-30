@@ -9,6 +9,7 @@ import dev.phasecore.module.impl.HitColorModule;
 import dev.phasecore.module.impl.HitboxModule;
 import dev.phasecore.module.impl.LockSlotModule;
 import dev.phasecore.module.impl.SaturationModule;
+import dev.phasecore.module.impl.ClipsModule;
 import dev.phasecore.module.impl.ScreenshotsModule;
 import dev.phasecore.module.impl.SimpleModules;
 import dev.phasecore.module.impl.SoundsModule;
@@ -55,6 +56,7 @@ public final class Features {
     public static SoundsModule sounds;
     public static ContainerPreviewModule containers;
     public static ScreenshotsModule screenshots;
+    public static ClipsModule clips;
     public static Crosshair crosshair;
     public static TargetHud targetHud;
     public static HitEffects hitEffects;

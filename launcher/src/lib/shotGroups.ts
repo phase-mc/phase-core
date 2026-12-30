@@ -1,15 +1,15 @@
-// Снимки по месяцам: новые первыми, порядок внутри месяца не меняется.
-import type { ScreenshotInfo } from "./api";
+// Снимки и клипы по месяцам: новые первыми, порядок внутри месяца не меняется.
+import type { MediaItem } from "./api";
 
-export interface ShotGroup {
+export interface ShotGroup<T> {
   key: string;
   /** Любой момент этого месяца — для подписи. */
   at: number;
-  shots: ScreenshotInfo[];
+  shots: T[];
 }
 
-export function groupShots(shots: ScreenshotInfo[]): ShotGroup[] {
-  const groups: ShotGroup[] = [];
+export function groupShots<T extends MediaItem>(shots: T[]): ShotGroup<T>[] {
+  const groups: ShotGroup<T>[] = [];
   for (const s of [...shots].sort((a, b) => b.takenAt - a.takenAt)) {
     const d = new Date(s.takenAt);
     const key = `${d.getFullYear()}-${d.getMonth()}`;
@@ -21,7 +21,7 @@ export function groupShots(shots: ScreenshotInfo[]): ShotGroup[] {
 }
 
 /** Какой снимок показать после удаления `file`: следующий, у последнего — предыдущий. */
-export function neighbour(shots: ScreenshotInfo[], file: string): string | null {
+export function neighbour(shots: MediaItem[], file: string): string | null {
   const i = shots.findIndex((s) => s.file === file);
   if (i < 0) return shots[0]?.file ?? null;
   return (shots[i + 1] ?? shots[i - 1])?.file ?? null;

@@ -262,6 +262,11 @@ public final class GameCompat {
         ready.accept(Screenshot.takeScreenshot(target));
     }
 
+    /** What a chat line does to open a file on a click. */
+    public static ClickEvent openFile(Path file) {
+        return new ClickEvent(ClickEvent.Action.OPEN_FILE, file.toString());
+    }
+
     /** The file a chat line opens on a click, or null. */
     public static Path openedFile(ClickEvent click) {
         return click != null && click.getAction() == ClickEvent.Action.OPEN_FILE ? Path.of(click.getValue()) : null;

@@ -19,6 +19,7 @@ use crate::mod_groups::{self, ModGroup, ModGroupToggle};
 use crate::paths::Paths;
 use crate::mrpack::{self, PackImportResult};
 use crate::profiles::{self, FpsPreset, ProfileBase, ProfileLog, ProfileOverview, ProfilesState};
+use crate::clips::{self, ClipInfo};
 use crate::screenshots::{self, ScreenshotInfo};
 use crate::updates::{self, UpdateItem};
 use crate::worlds::{self, ContinueItem, ServerInfo, WorldInfo};
@@ -44,7 +45,7 @@ use tauri_plugin_opener::OpenerExt;
 
 type S<'a> = State<'a, AppState>;
 
-fn game_dir_of(state: &AppState, profile_id: &str) -> ApiResult<PathBuf> {
+pub fn game_dir_of(state: &AppState, profile_id: &str) -> ApiResult<PathBuf> {
     state.profiles_snapshot().get(profile_id)?;
     state
         .paths
@@ -471,12 +472,31 @@ pub async fn screenshot_delete(state: S<'_>, profile_id: String, file: String) -
 #[tauri::command]
 pub async fn screenshot_reveal(state: S<'_>, profile_id: String, file: String) -> ApiResult<()> {
     let dir = game_dir_of(&state, &profile_id)?;
-    blocking(move || {
-        let path = screenshots::file_path(&dir, &file)?;
-        tauri_plugin_opener::reveal_item_in_dir(path)
-            .map_err(|e| ApiError::new(ErrorCode::Io, format!("Проводник не открылся: {e}")))
-    })
-    .await?
+    blocking(move || reveal(screenshots::file_path(&dir, &file)?)).await?
+}
+
+#[tauri::command]
+pub async fn profile_clips(state: S<'_>, profile_id: String, limit: u32) -> ApiResult<Vec<ClipInfo>> {
+    let dir = game_dir_of(&state, &profile_id)?;
+    blocking(move || clips::list(&profile_id, &dir, limit as usize)).await
+}
+
+#[tauri::command]
+pub async fn clip_delete(state: S<'_>, profile_id: String, file: String) -> ApiResult<()> {
+    let dir = game_dir_of(&state, &profile_id)?;
+    blocking(move || clips::delete(&dir, &file, crate::shell::recycle)).await?
+}
+
+#[tauri::command]
+pub async fn clip_reveal(state: S<'_>, profile_id: String, file: String) -> ApiResult<()> {
+    let dir = game_dir_of(&state, &profile_id)?;
+    blocking(move || reveal(clips::file_path(&dir, &file)?)).await?
+}
+
+/// Проводник с выделенным файлом.
+fn reveal(path: PathBuf) -> ApiResult<()> {
+    tauri_plugin_opener::reveal_item_in_dir(path)
+        .map_err(|e| ApiError::new(ErrorCode::Io, format!("Проводник не открылся: {e}")))
 }
 
 #[tauri::command]
@@ -579,6 +599,8 @@ pub enum OpenTarget {
     Sounds,
     /// `<gameDir>/screenshots` — снимки F2, из них фон «Играть» и обложки профилей.
     Screenshots,
+    /// `<gameDir>/clips` — видео модуля «Клипы».
+    Clips,
 }
 
 pub fn target_dir(paths: &Paths, game_dir: &std::path::Path, target: OpenTarget) -> PathBuf {
@@ -591,6 +613,7 @@ pub fn target_dir(paths: &Paths, game_dir: &std::path::Path, target: OpenTarget)
         OpenTarget::Data => paths.root.clone(),
         OpenTarget::Sounds => crate::paths::config_dir(game_dir).join("sounds"),
         OpenTarget::Screenshots => game_dir.join("screenshots"),
+        OpenTarget::Clips => game_dir.join("clips"),
     }
 }
 
@@ -1235,6 +1258,8 @@ mod tests {
             PathBuf::from("/data/game/config/phase-core/sounds")
         );
         assert_eq!(target_dir(&paths, &game, OpenTarget::Screenshots), PathBuf::from("/data/game/screenshots"));
+        assert_eq!(target_dir(&paths, &game, OpenTarget::Clips), PathBuf::from("/data/game/clips"));
+        assert!(matches!(serde_json::from_str::<OpenTarget>("\"clips\""), Ok(OpenTarget::Clips)));
         assert!(matches!(serde_json::from_str::<OpenTarget>("\"sounds\""), Ok(OpenTarget::Sounds)));
         assert!(matches!(serde_json::from_str::<OpenTarget>("\"screenshots\""), Ok(OpenTarget::Screenshots)));
         assert!(matches!(serde_json::from_str::<SoundKind>("\"kill\""), Ok(SoundKind::Kill)));

@@ -23,6 +23,7 @@
     "EntityMixin",
     "EntityRenderDispatcherMixin",
     "EntityRendererMixin",
+    "FrameEndMixin",
     "GameRendererMixin",
     "HandledScreenMixin",
     "HeldItemRendererMixin",
