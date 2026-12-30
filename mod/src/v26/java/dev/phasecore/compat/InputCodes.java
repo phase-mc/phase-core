@@ -1,13 +1,16 @@
 package dev.phasecore.compat;
 
-import com.mojang.blaze3d.platform.InputConstants;
+//? if >=26.3 {
+/*import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.Arrays;
+*///?}
 
-/**
+//? if >=26.3 {
+/*/^*
  * The input numbers of this Minecraft (places on the keyboard as SDL counts them) and those Phase Core uses inside (GLFW).
  * A key without a GLFW number gets one past the last of them, so it can still be bound in the controls of the game.
- */
+ ^/
 public final class InputCodes {
     private static final int OTHER = 1000;
     private static final int[] TO_GAME = new int[349];
@@ -87,7 +90,7 @@ public final class InputCodes {
         TO_PHASE[game] = phase;
     }
 
-    /** The key of the game, 0 (none) for a number no keyboard key has. */
+    /^* The key of the game, 0 (none) for a number no keyboard key has. ^/
     public static int gameKey(int key) {
         if (key >= OTHER) {
             return key - OTHER;
@@ -103,7 +106,7 @@ public final class InputCodes {
         return phase >= 0 ? phase : OTHER + key;
     }
 
-    /** Here the buttons count from one and the middle one comes before the right one. */
+    /^* Here the buttons count from one and the middle one comes before the right one. ^/
     public static int gameButton(int button) {
         return switch (button) {
             case 1 -> InputConstants.MOUSE_BUTTON_RIGHT;
@@ -120,7 +123,7 @@ public final class InputCodes {
         };
     }
 
-    /** Shift, Ctrl, Alt and Win; the game has a bit for each side of the keyboard. */
+    /^* Shift, Ctrl, Alt and Win; the game has a bit for each side of the keyboard. ^/
     public static int gameModifiers(int modifiers) {
         return ((modifiers & 1) != 0 ? InputConstants.MOD_SHIFT : 0) | ((modifiers & 2) != 0 ? InputConstants.MOD_CONTROL : 0)
                 | ((modifiers & 4) != 0 ? InputConstants.MOD_ALT : 0) | ((modifiers & 8) != 0 ? InputConstants.MOD_SUPER : 0);
@@ -131,3 +134,34 @@ public final class InputCodes {
                 | ((modifiers & InputConstants.MOD_ALT) != 0 ? 4 : 0) | ((modifiers & InputConstants.MOD_SUPER) != 0 ? 8 : 0);
     }
 }
+*///?} else {
+/** The input numbers of this Minecraft are the ones Phase Core uses inside (GLFW); since 26.3 they differ. */
+public final class InputCodes {
+    private InputCodes() {
+    }
+
+    public static int gameKey(int key) {
+        return key;
+    }
+
+    public static int phaseKey(int key) {
+        return key;
+    }
+
+    public static int gameButton(int button) {
+        return button;
+    }
+
+    public static int phaseButton(int button) {
+        return button;
+    }
+
+    public static int gameModifiers(int modifiers) {
+        return modifiers;
+    }
+
+    public static int phaseModifiers(int modifiers) {
+        return modifiers;
+    }
+}
+//?}

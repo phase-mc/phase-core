@@ -24,7 +24,6 @@ import dev.phasecore.ui.render.MoonPhase;
 import dev.phasecore.ui.render.Txt;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
-import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.chat.Component;
@@ -63,7 +62,7 @@ public final class LobbyScreen extends PhaseScreen {
     private final Runnable openMulti = () -> minecraft.setScreen(new JoinMultiplayerScreen(this));
     private final Runnable openLan = () -> minecraft.setScreen(new NetworkScreen(this));
     private final Runnable openPult = () -> minecraft.setScreen(new ModulesScreen(this));
-    private final Runnable openSettings = () -> minecraft.setScreen(new OptionsScreen(this, minecraft.options));
+    private final Runnable openSettings = () -> minecraft.setScreen(options(minecraft));
     private final Runnable openWardrobe = () -> minecraft.setScreen(new WardrobeScreen(this));
     private final Runnable switchLanguage = () -> LanguageSync.choose(minecraft, ru() ? LauncherSync.EN : LauncherSync.RU);
     private final Runnable quit = () -> minecraft.stop();

@@ -51,12 +51,20 @@ public final class FrameCopier {
         /*try (RenderPass pass = encoder.createRenderPass(() -> "Phase clip", RenderPassLayouts.COLOR_ONLY, view)) {
             RenderSystem.bindDefaultUniforms(pass);
             pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.TRACY_BLIT, pass.activeSubpass()));
+        *///?} else if >=26.3 {
+        /*try (RenderPass pass = encoder.createRenderPass(() -> "Phase clip", view, Optional.empty())) {
+            RenderSystem.bindDefaultUniforms(pass);
+            pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.TRACY_BLIT));
         *///?} else {
         try (RenderPass pass = encoder.createRenderPass(() -> "Phase clip", view, Optional.empty())) {
             RenderSystem.bindDefaultUniforms(pass);
-            pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.TRACY_BLIT));
+            pass.setPipeline(RenderPipelines.TRACY_BLIT);
         //?}
-            pass.setUniform("InSampler", target.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            //? if >=26.3 {
+            /*pass.setUniform("InSampler", target.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            *///?} else {
+            pass.bindTexture("InSampler", target.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            //?}
             pass.draw(3, 1, 0, 0);
         }
         copy.arrived = false;

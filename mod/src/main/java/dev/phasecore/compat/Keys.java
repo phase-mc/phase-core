@@ -128,6 +128,18 @@ public final class Keys {
         //?}
     }
 
+    //? if >=26.3 {
+    /*/^* The place of the key on the keyboard. ^/
+    public static int place(KeyEvent event) {
+        return event.keycode();
+    }
+    *///?} else if >=1.21.11 {
+    /*/^* The place of the key on the keyboard. ^/
+    public static int place(KeyEvent event) {
+        return event.scancode();
+    }
+    *///?}
+
     /** Shift, Ctrl, Alt and Win of a game event as the GLFW bits. */
     public static int modifiersFromGame(int modifiers) {
         //? if >=26.1 {
@@ -148,7 +160,7 @@ public final class Keys {
 
     /** The game's own key for a code. */
     public static InputConstants.Key key(int keyCode) {
-        //? if >=26.1 {
+        //? if >=26.3 {
         /*return InputConstants.Type.KEYBOARD.getOrCreate(InputCodes.gameKey(keyCode));
         *///?} else {
         return InputConstants.Type.KEYSYM.getOrCreate(keyCode);
@@ -186,7 +198,7 @@ public final class Keys {
 
     /** Whether a key is held now, also while a screen is open. */
     public static boolean down(int keyCode) {
-        //? if >=26.1 {
+        //? if >=26.3 {
         /*return InputConstants.isKeyDown(InputCodes.gameKey(keyCode));
         *///?} else if >=1.21.11 {
         /*return InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), keyCode);

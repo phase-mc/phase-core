@@ -12,23 +12,29 @@ import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.oit.OitStage;
 import net.minecraft.client.renderer.rendertype.LayeringTransform;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
+//? if >=26.3 {
+/*import net.minecraft.client.renderer.oit.OitStage;
+*///?}
+//? if >=26.3 && <26.4 {
+/*import net.minecraft.client.renderer.oit.OitPipelineSet;
+*///?}
 //? if <26.4 {
 import com.mojang.renderpearl.api.GpuFormat;
-import net.minecraft.client.renderer.oit.OitPipelineSet;
 //?}
 
 import java.util.Optional;
-import java.util.function.Function;
+//? if >=26.3 {
+/*import java.util.function.Function;
+*///?}
 
 /**
  * The render layers of {@code WorldLayers}, where each one is described. Nearer is greater in the depth buffer here. With
- * the better transparency of the game every see-through layer is drawn in three stages, each with a pipeline of its own.
+ * the better transparency of 26.3 every see-through layer is drawn in three stages, each with a pipeline of its own.
  */
 public final class LayerTypes {
     private static final DepthStencilState TESTED = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false);
@@ -65,7 +71,8 @@ public final class LayerTypes {
                 .withCull(false);
     }
 
-    /** A layer without the stages of the better transparency. */
+    //? if >=26.3 {
+    /*/^* A layer without the stages of the better transparency. ^/
     private static Function<OitStage, RenderPipeline> once(RenderPipeline.Builder builder) {
         RenderPipeline pipeline = ShaderPrograms.basic(builder.build());
         return stage -> stage == null ? pipeline : null;
@@ -89,8 +96,8 @@ public final class LayerTypes {
 
     private static RenderSetup.RenderSetupBuilder setup(Function<OitStage, RenderPipeline> pipelines) {
         //? if >=26.4 {
-        /*return RenderSetup.builder(pipelines);
-        *///?} else {
+        /^return RenderSetup.builder(pipelines);
+        ^///?} else {
         RenderSetup.RenderSetupBuilder setup = RenderSetup.builder(pipelines.apply(null));
         RenderPipeline bounds = pipelines.apply(OitStage.DEPTH_BOUNDS);
         return bounds == null ? setup : setup.setOitPipelines(
@@ -103,10 +110,32 @@ public final class LayerTypes {
         return RenderType.create("phase_core_" + name, (sorted ? setup.sortOnUpload() : setup).createRenderSetup());
     }
 
-    /** The bare depth has no place among the stages of the better transparency. */
+    /^* The bare depth has no place among the stages of the better transparency. ^/
     static boolean skipped(RenderType layer, Minecraft client) {
         return layer == QUADS_DEPTH && client.gameRenderer.useImprovedTransparency();
     }
+    *///?} else {
+    private static RenderPipeline once(RenderPipeline.Builder builder) {
+        return ShaderPrograms.basic(builder.build());
+    }
+
+    private static RenderPipeline staged(String name, DepthStencilState depth) {
+        return once(quadPipeline(name).withColorTargetState(BLENDED).withDepthStencilState(depth));
+    }
+
+    private static RenderSetup.RenderSetupBuilder setup(RenderPipeline pipeline) {
+        return RenderSetup.builder(pipeline);
+    }
+
+    private static RenderType quads(String name, RenderPipeline pipeline, boolean sorted) {
+        RenderSetup.RenderSetupBuilder setup = setup(pipeline).setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING);
+        return RenderType.create("phase_core_" + name, (sorted ? setup.sortOnUpload() : setup).createRenderSetup());
+    }
+
+    static boolean skipped(RenderType layer, Minecraft client) {
+        return false;
+    }
+    //?}
 
     static boolean isLines(RenderType layer) {
         return layer == lines(1f);
@@ -114,7 +143,11 @@ public final class LayerTypes {
 
     /** The game's own line layer. The width belongs to every vertex here. */
     public static RenderType lines(float pixels) {
-        return RenderTypes.linesTranslucentNoDepthWrite();
+        //? if >=26.3 {
+        /*return RenderTypes.linesTranslucentNoDepthWrite();
+        *///?} else {
+        return RenderTypes.linesTranslucent();
+        //?}
     }
 
     /** One end of a line, {@code pixels} physical pixels wide. */

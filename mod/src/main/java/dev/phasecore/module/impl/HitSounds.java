@@ -237,7 +237,7 @@ public final class HitSounds extends Module {
             soundEvent = set;
             return true;
         }
-        *///?} else if >=26.1 {
+        *///?} else if >=26.3 {
         /*@Override
         public WeighedSoundEvents getOrResolve(SoundManager soundManager) {
             sound = set.getSound(random);

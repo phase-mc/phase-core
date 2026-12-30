@@ -33,8 +33,10 @@ public abstract class InGameHudMixin {
     private static final String SPRITE = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite("
             //? if >=26.4 {
             /*+ "Lnet/minecraft/client/gui/GuiPipeline;"
+            *///?} else if >=26.3 {
+            /*+ "Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;"
             *///?} else {
-            + "Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;"
+            + "Lcom/mojang/blaze3d/pipeline/RenderPipeline;"
             //?}
             + "Lnet/minecraft/resources/Identifier;IIII)V";
 

@@ -81,7 +81,11 @@ public final class ContainerPreviewModule extends Module {
             last = contents;
             boolean shulker = stack.getItem() instanceof BlockItem item && item.getBlock() instanceof ShulkerBoxBlock;
             boolean empty = !contents.nonEmptyItems().iterator().hasNext();
+            //? if >=26.1 && <26.3 {
+            /*int rows = rows((int) contents.allItemsCopyStream().count(), shulker);
+            *///?} else {
             int rows = rows((int) contents.stream().count(), shulker);
+            //?}
             NonNullList<ItemStack> slots = NonNullList.withSize(rows * COLUMNS, ItemStack.EMPTY);
             contents.copyInto(slots);
             lastData = empty ? Optional.empty() : Optional.of(new Contents(slots, rows));

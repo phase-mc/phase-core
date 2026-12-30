@@ -92,7 +92,7 @@ final class PackList implements Form.Block {
     }
 
     private static ResourceLocation loadIcon(Pack profile) {
-        //? if >=26.1 {
+        //? if >=26.3 {
         /*// one entry, with the overlays of the pack inside
         try (PackResources pack = profile.open().findFirst().orElseThrow()) {
         *///?} else {

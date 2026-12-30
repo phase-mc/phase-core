@@ -142,9 +142,11 @@ public interface MultiBufferSource {
             return this;
         }
 
-        @Override
+        //? if >=26.3 {
+        /*@Override
         public VertexConsumer setUv3(float u, float v) {
             return this;
         }
+        *///?}
     }
 }

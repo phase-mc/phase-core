@@ -22,7 +22,6 @@ import dev.phasecore.ui.screen.ScreenReplacer;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
@@ -371,7 +370,7 @@ public final class SettingsScreen extends PhaseScreen {
         Icons.draw(g, Icon.CHEVRON_RIGHT, x + w - 16f, fy + 10f, 8f, Colors.lerp(Colors.DUST, Colors.BONE, hv));
         ui.click(id, x + 6f, fy, w - 12f, 20f, () -> {
             ScreenReplacer.allowVanillaOnce();
-            minecraft.setScreen(new OptionsScreen(this, minecraft.options));
+            minecraft.setScreen(options(minecraft));
         });
     }
 

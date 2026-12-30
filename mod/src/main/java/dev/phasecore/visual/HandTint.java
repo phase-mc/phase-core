@@ -62,19 +62,25 @@ public final class HandTint implements MultiBufferSource {
         if (layer == Sheets.cutoutItemSheet()) {
             return Sheets.translucentItemSheet();
         }
+        //? if >=26.3 {
         if (layer == Sheets.cutoutItemGlintSheet()) {
             return Sheets.translucentItemGlintSheet();
         }
         if (layer == Sheets.cutoutItemGlintSpecialSheet()) {
             return Sheets.translucentItemGlintSpecialSheet();
         }
+        //?}
         if (layer == Sheets.cutoutBlockItemSheet()) {
             return Sheets.translucentBlockItemSheet();
         }
+        //? if >=26.3 {
         if (layer == Sheets.cutoutBlockItemGlintSheet()) {
             return Sheets.translucentBlockItemGlintSheet();
         }
         return layer == Sheets.cutoutBlockItemGlintSpecialSheet() ? Sheets.translucentBlockItemGlintSpecialSheet() : layer;
+        //?} else {
+        /^return layer;
+        ^///?}
     }
 
     /^* The vertices of a layer through the tint: the game's own when nothing is tinted. ^/
@@ -229,7 +235,7 @@ public final class HandTint implements MultiBufferSource {
         }
         *///?}
 
-        //? if >=26.1 {
+        //? if >=26.3 {
         /*@Override
         public VertexConsumer setUv3(float u, float v) {
             delegate.setUv3(u, v);

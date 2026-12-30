@@ -10,7 +10,8 @@ import net.minecraft.server.commands.PublishCommand;
 import net.minecraft.util.HttpUtil;
 //? if >=26.1 {
 /*import net.minecraft.server.MinecraftServer;
-*///?} else {
+*///?}
+//? if <26.3 {
 import net.minecraft.world.level.GameType;
 //?}
 
@@ -128,11 +129,15 @@ public final class FriendInvite {
 
     public static boolean publish(Minecraft client, IntegratedServer server) {
         int port = HttpUtil.getAvailablePort();
-        //? if >=26.1 {
+        //? if >=26.3 {
         /*boolean ok = server.publishServer(MinecraftServer.MultiplayerScope.LAN, false, port);
         *///?} else {
         GameType mode = client.gameMode != null ? client.gameMode.getPlayerMode() : GameType.SURVIVAL;
+        //? if >=26.1 {
+        /*boolean ok = server.publishServer(MinecraftServer.MultiplayerScope.LAN, mode, false, port);
+        *///?} else {
         boolean ok = server.publishServer(mode, false, port);
+        //?}
         //?}
         Component text = ok ? PublishCommand.getSuccessMessage(port) : Component.translatable("commands.publish.failed");
         client.gui.getChat().addMessage(text);

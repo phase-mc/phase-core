@@ -29,8 +29,31 @@ stonecutter {
         replace 'net.minecraft.client.resources.PlayerSkin;', 'net.minecraft.world.entity.player.PlayerSkin;'
         replace 'EditServerScreen', 'ManageServerScreen'
     }
-    replacements.string(current.parsed.matches('>=26.4')) {
+    replacements.string(current.parsed.matches('<26.3')) {
+        replace 'com.mojang.renderpearl.api.GpuFormat;', 'com.mojang.blaze3d.GpuFormat;'
+        replace 'com.mojang.renderpearl.api.buffers.GpuBuffer;', 'com.mojang.blaze3d.buffers.GpuBuffer;'
+        replace 'com.mojang.renderpearl.api.buffers.GpuBufferSlice;', 'com.mojang.blaze3d.buffers.GpuBufferSlice;'
+        replace 'com.mojang.renderpearl.api.commands.CommandEncoder;', 'com.mojang.blaze3d.systems.CommandEncoder;'
+        replace 'com.mojang.renderpearl.api.commands.RenderPass;', 'com.mojang.blaze3d.systems.RenderPass;'
+        replace 'com.mojang.renderpearl.api.device.GpuDevice;', 'com.mojang.blaze3d.systems.GpuDevice;'
+        replace 'com.mojang.renderpearl.api.pipeline.BlendFunction;', 'com.mojang.blaze3d.pipeline.BlendFunction;'
+        replace 'com.mojang.renderpearl.api.pipeline.ColorTargetState;', 'com.mojang.blaze3d.pipeline.ColorTargetState;'
+        replace 'com.mojang.renderpearl.api.pipeline.CompareOp;', 'com.mojang.blaze3d.platform.CompareOp;'
+        replace 'com.mojang.renderpearl.api.pipeline.DepthStencilState;', 'com.mojang.blaze3d.pipeline.DepthStencilState;'
+        replace 'com.mojang.renderpearl.api.pipeline.PrimitiveTopology;', 'com.mojang.blaze3d.PrimitiveTopology;'
+        replace 'com.mojang.renderpearl.api.textures.FilterMode;', 'com.mojang.blaze3d.textures.FilterMode;'
+        replace 'com.mojang.renderpearl.api.textures.GpuTexture;', 'com.mojang.blaze3d.textures.GpuTexture;'
+        replace 'com.mojang.renderpearl.api.textures.GpuTextureView;', 'com.mojang.blaze3d.textures.GpuTextureView;'
+    }
+    replacements.string(current.parsed.matches('>=26.3')) {
+        replace 'm.mulPose(', 'm.rotate('
+        replace 'contents.stream().count()', 'contents.size()'
+    }
+    // only 26.3 names these differently: before it and since 26.4 the names are the same
+    replacements.string(current.parsed.matches('>=26.4') || current.parsed.matches('<26.3')) {
         replace 'com.mojang.renderpearl.api.pipeline.RenderPipeline;', 'com.mojang.blaze3d.pipeline.RenderPipeline;'
+    }
+    replacements.string(current.parsed.matches('>=26.4')) {
         replace 'net.minecraft.client.renderer.RenderPipelines;', 'net.minecraft.client.renderer.pipeline.RenderPipelines;'
     }
     replacements.string(current.parsed.matches('>=26.1')) {
@@ -40,7 +63,6 @@ stonecutter {
         replace 'net.minecraft.client.renderer.texture.DynamicTexture;', 'dev.phasecore.compat.DynamicTexture;'
         replace 'net.minecraft.client.GuiMessage;', 'net.minecraft.client.multiplayer.chat.GuiMessage;'
         replace 'ClickType', 'ContainerInput'
-        replace 'm.mulPose(', 'm.rotate('
         replace 'minecraft.setScreen(', 'minecraft.gui.setScreen('
         replace 'client.setScreen(', 'client.gui.setScreen('
         replace 'mc.setScreen(', 'mc.gui.setScreen('
@@ -54,7 +76,6 @@ stonecutter {
         replace 'ctx().renderItemDecorations(', 'ctx().itemDecorations('
         replace 'difficulty." + d.getKey()', 'difficulty." + d.getSerializedName()'
         replace 'Chat().addMessage(', 'Chat().addClientSystemMessage('
-        replace 'contents.stream().count()', 'contents.size()'
         replace 'net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper', 'net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper'
         replace 'KeyBindingHelper.registerKeyBinding(', 'KeyMappingHelper.registerKeyMapping('
     }
@@ -126,6 +147,12 @@ processResources {
     inputs.property 'java_version', javaVersion
     filesMatching('fabric.mod.json') {
         expand 'version': project.version, 'minecraft_version': project.minecraft_version, 'java_version': javaVersion
+    }
+    // the renderer of names that this one goes into is gone since 26.3
+    if (realNames && !stonecutter.current.parsed.matches('<26.3')) {
+        filesMatching('phase-core.mixins.json') {
+            filter { line -> line.contains('"NameTagRendererMixin"') ? null : line }
+        }
     }
 }
 

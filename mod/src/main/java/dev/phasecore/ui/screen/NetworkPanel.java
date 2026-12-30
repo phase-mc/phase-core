@@ -13,8 +13,10 @@ import dev.phasecore.ui.render.Icons.Icon;
 import dev.phasecore.ui.render.Txt;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
-//? if >=26.1 {
+//? if >=26.3 {
 /*import net.minecraft.client.gui.screens.WorldOptionsScreen;
+*///?} else if >=26.1 {
+/*import net.minecraft.client.gui.screens.options.WorldOptionsScreen;
 *///?} else {
 import net.minecraft.client.gui.screens.ShareToLanScreen;
 //?}

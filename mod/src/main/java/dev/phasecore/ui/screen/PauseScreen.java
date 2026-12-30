@@ -31,7 +31,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.achievement.StatsScreen;
 import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
-import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.server.IntegratedServer;
@@ -313,7 +312,7 @@ public final class PauseScreen extends PhaseScreen {
             }
         }));
         list.add(new Tile("pause#options", Icon.GEAR, Txt.tr("phase-core.pause.tile.settings"), 0, null,
-                () -> minecraft.setScreen(new OptionsScreen(this, minecraft.options))));
+                () -> minecraft.setScreen(options(minecraft))));
 
         float gap = 5f;
         int cols = 3;

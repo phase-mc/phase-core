@@ -124,8 +124,8 @@ public final class PlayerFigure {
         protected void renderToTexture(Picture p, PoseStack m, SubmitNodeCollector collector) {
             m.translate(p.dx(), p.dy(), 0f);
             m.translate(0f, 0.9f, 0f);
-            m.rotate(new Quaternionf().rotateZ((float) Math.PI));
-            m.rotate(new Quaternionf().rotateX((float) Math.toRadians(-6f)));
+            m.mulPose(new Quaternionf().rotateZ((float) Math.PI));
+            m.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-6f)));
             studioLight();
             p.figure().submit(m, collector, p);
         }
@@ -157,7 +157,7 @@ public final class PlayerFigure {
     /** The game takes the shapes now and their vertices later, when another figure may have moved the same model: so it is posed there. */
     private void submit(PoseStack m, SubmitNodeCollector collector, Picture p) {
         Look look = p.look();
-        m.rotate(Axis.YP.rotationDegrees(180f - (180f + look.yaw())));
+        m.mulPose(Axis.YP.rotationDegrees(180f - (180f + look.yaw())));
         m.scale(-1f, -1f, 1f);
         m.scale(0.9375f, 0.9375f, 0.9375f);
         m.translate(0f, -1.501f, 0f);

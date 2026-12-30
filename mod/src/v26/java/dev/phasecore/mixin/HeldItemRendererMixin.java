@@ -5,10 +5,15 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.phasecore.Features;
 import dev.phasecore.visual.HandTint;
 import dev.phasecore.visual.ViewModel;
-import net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer;
-import net.minecraft.client.renderer.SubmitNodeCollector;
+//? if >=26.3 {
+/*import net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer;
 import net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState;
 import net.minecraft.client.renderer.state.level.PlayerRenderState;
+*///?} else {
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.ItemInHandRenderer;
+//?}
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
@@ -23,7 +28,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Hands: place, size, swing, tint and transparency. Everything here depends on the frame only, because shader packs
  * may ask for the hand in one of two passes.
  */
-@Mixin(FirstPersonHandsAndItemsRenderer.class)
+//? if >=26.3 {
+/*@Mixin(FirstPersonHandsAndItemsRenderer.class)
+*///?} else {
+@Mixin(ItemInHandRenderer.class)
+//?}
 public abstract class HeldItemRendererMixin {
     @Unique
     //? if >=26.4 {
@@ -34,11 +43,19 @@ public abstract class HeldItemRendererMixin {
 
     @Inject(method = "submitArmWithItem", at = @At(value = "INVOKE",
             target = "Lcom/mojang/blaze3d/vertex/PoseStack;pushPose()V", ordinal = 0, shift = At.Shift.AFTER))
-    private void phasecore$place(PlayerRenderState player, FirstPersonHandsAndItemsRenderState hands, float tickDelta, float pitch,
+    //? if >=26.3 {
+    /*private void phasecore$place(PlayerRenderState player, FirstPersonHandsAndItemsRenderState hands, float tickDelta, float pitch,
+    *///?} else {
+    private void phasecore$place(AbstractClientPlayer player, float tickDelta, float pitch,
+    //?}
                                  InteractionHand hand, float swing, ItemStack item, float equip, PoseStack matrices,
                                  SubmitNodeCollector queue, int light, CallbackInfo ci) {
         if (Features.on(Features.viewModel)) {
-            HumanoidArm arm = player.avatarRenderState.mainArm;
+            //? if >=26.3 {
+            /*HumanoidArm arm = player.avatarRenderState.mainArm;
+            *///?} else {
+            HumanoidArm arm = player.getMainArm();
+            //?}
             boolean main = hand == InteractionHand.MAIN_HAND;
             Features.viewModel.apply(matrices, main ? arm : arm.getOpposite(), main, item);
         }
@@ -57,9 +74,16 @@ public abstract class HeldItemRendererMixin {
     }
 
     /** A smaller swing is drawn here instead of the game's. */
-    @WrapWithCondition(method = SWING, at = @At(value = "INVOKE",
+    //? if >=26.3 {
+    /*@WrapWithCondition(method = SWING, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer;applyItemArmAttackTransform(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/entity/HumanoidArm;F)V"))
-    private boolean phasecore$swing(FirstPersonHandsAndItemsRenderer renderer, PoseStack matrices, HumanoidArm arm, float progress) {
+    private boolean phasecore$swing(FirstPersonHandsAndItemsRenderer renderer,
+    *///?} else {
+    @WrapWithCondition(method = SWING, at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;applyItemArmAttackTransform(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/entity/HumanoidArm;F)V"))
+    private boolean phasecore$swing(ItemInHandRenderer renderer,
+    //?}
+                                    PoseStack matrices, HumanoidArm arm, float progress) {
         float size = Features.on(Features.viewModel) ? Features.viewModel.swing() : 1f;
         if (size >= 1f || progress <= 0f) {
             return true;

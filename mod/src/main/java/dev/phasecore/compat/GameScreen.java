@@ -1,7 +1,9 @@
 package dev.phasecore.compat;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.network.chat.Component;
 //? if >=1.21.11 {
 /*import dev.phasecore.ui.core.Motion;
@@ -35,6 +37,15 @@ public abstract class GameScreen extends Screen {
         /*return super.keyPressed(new KeyEvent(keyCode, scanCode, modifiers));
         *///?} else {
         return super.keyPressed(keyCode, scanCode, modifiers);
+        //?}
+    }
+
+    /** The options of the game, which come back here. */
+    protected final Screen options(Minecraft client) {
+        //? if >=26.1 && <26.3 {
+        /*return new OptionsScreen(this, client.options, client.level != null);
+        *///?} else {
+        return new OptionsScreen(this, client.options);
         //?}
     }
 
@@ -85,7 +96,7 @@ public abstract class GameScreen extends Screen {
 
     @Override
     public final boolean keyPressed(KeyEvent event) {
-        return key(InputCodes.phaseKey(event.key()), event.keycode(), InputCodes.phaseModifiers(event.modifiers()));
+        return key(InputCodes.phaseKey(event.key()), Keys.place(event), InputCodes.phaseModifiers(event.modifiers()));
     }
 
     @Override

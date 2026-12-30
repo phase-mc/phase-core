@@ -19,8 +19,10 @@ public abstract class DrawContextMixin {
             + "IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;"
             //? if >=26.4 {
             /*+ "I)V";
+            *///?} else if >=26.3 {
+            /*+ "Z)V";
             *///?} else {
-            + "Z)V";
+            + ")V";
             //?}
 
     @Inject(method = DRAW_TOOLTIP, at = @At("HEAD"), require = 0)

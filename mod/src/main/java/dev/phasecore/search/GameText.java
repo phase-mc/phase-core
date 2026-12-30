@@ -132,8 +132,10 @@ public final class GameText {
         }
         BundleContents bundle = stack.get(DataComponents.BUNDLE_CONTENTS);
         if (bundle != null && shows(stack, DataComponents.BUNDLE_CONTENTS)) {
-            //? if >=26.1 {
+            //? if >=26.3 {
             /*bundle.itemCopies().forEach(inner -> item(inner, player, depth - 1, out));
+            *///?} else if >=26.1 {
+            /*bundle.itemCopyStream().forEach(inner -> item(inner, player, depth - 1, out));
             *///?} else {
             for (ItemStack inner : bundle.items()) {
                 item(inner, player, depth - 1, out);

@@ -40,7 +40,7 @@ public abstract class ContainerKeyMixin {
     private void phasecore$lock(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
     //?}
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null || !Keys.matches(Features.lockSlot.key(), Keys.fromGame(event.key()), event.keycode())) {
+        if (client.player == null || !Keys.matches(Features.lockSlot.key(), Keys.fromGame(event.key()), Keys.place(event))) {
             return;
         }
         if (Features.lockSlot.toggle(client.player, hoveredSlot)) {

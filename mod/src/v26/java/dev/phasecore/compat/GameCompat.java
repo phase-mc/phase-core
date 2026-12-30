@@ -1,9 +1,14 @@
 package dev.phasecore.compat;
 
-import org.lwjgl.sdl.SDLProperties;
+//? if >=26.3 {
+/*import org.lwjgl.sdl.SDLProperties;
 import org.lwjgl.sdl.SDLVideo;
-import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.Blaze3D;
+*///?} else {
+import org.lwjgl.glfw.GLFWNativeWin32;
+import net.minecraft.util.Util;
+//?}
+import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.Window;
@@ -58,20 +63,31 @@ public final class GameCompat {
 
     // ---- the game and its window ----------------------------------------------------------------
 
-    /** The SDL handle of the game window. */
+    /** The handle of the game window: SDL has it since 26.3, GLFW before. */
     public static long window(Window window) {
         return window.handle();
     }
 
     /** The display scaling of the monitor the window is on, 1 at 100 %. */
     public static float contentScale(long window) {
-        return SDLVideo.SDL_GetWindowDisplayScale(window);
+        //? if >=26.3 {
+        /*return SDLVideo.SDL_GetWindowDisplayScale(window);
+        *///?} else {
+        float[] x = new float[1];
+        float[] y = new float[1];
+        org.lwjgl.glfw.GLFW.glfwGetWindowContentScale(window, x, y);
+        return Math.max(x[0], y[0]);
+        //?}
     }
 
     /** The handle Windows knows the window by. */
     public static long windowsHandle(Window window) {
-        return SDLProperties.SDL_GetPointerProperty(SDLVideo.SDL_GetWindowProperties(window.handle()),
+        //? if >=26.3 {
+        /*return SDLProperties.SDL_GetPointerProperty(SDLVideo.SDL_GetWindowProperties(window.handle()),
                 SDLVideo.SDL_PROP_WINDOW_WIN32_HWND_POINTER, 0L);
+        *///?} else {
+        return GLFWNativeWin32.glfwGetWin32Window(window.handle());
+        //?}
     }
 
     /** The Minecraft version as the player knows it, for example 1.21.1. */
@@ -119,7 +135,11 @@ public final class GameCompat {
 
     /** Opens a folder in the file manager of the system. */
     public static void openFolder(Path folder) {
-        Blaze3D.openPath(folder);
+        //? if >=26.3 {
+        /*Blaze3D.openPath(folder);
+        *///?} else {
+        Util.getPlatform().openPath(folder);
+        //?}
     }
 
     /** Leaves the world or the server; a local world is saved behind the game's own message. */
