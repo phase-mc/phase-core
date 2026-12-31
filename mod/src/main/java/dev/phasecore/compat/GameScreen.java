@@ -5,7 +5,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.network.chat.Component;
-//? if >=1.21.11 {
+//? if >=1.21.9 {
 /*import dev.phasecore.ui.core.Motion;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -14,7 +14,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 
 /** A screen of the game with input as plain numbers: buttons and keys by their GLFW codes, the cursor in GUI pixels. */
 public abstract class GameScreen extends Screen {
-    //? if >=1.21.11
+    //? if >=1.21.9
     /*private static double blurredAt = -1;*/
 
     protected GameScreen(Component title) {
@@ -33,7 +33,7 @@ public abstract class GameScreen extends Screen {
         /*return super.keyPressed(new KeyEvent(InputCodes.gameKey(keyCode), scanCode, InputCodes.gameModifiers(modifiers), false));
         *///?} else if >=26.1 {
         /*return super.keyPressed(new KeyEvent(InputCodes.gameKey(keyCode), scanCode, InputCodes.gameModifiers(modifiers)));
-        *///?} else if >=1.21.11 {
+        *///?} else if >=1.21.9 {
         /*return super.keyPressed(new KeyEvent(keyCode, scanCode, modifiers));
         *///?} else {
         return super.keyPressed(keyCode, scanCode, modifiers);
@@ -62,7 +62,7 @@ public abstract class GameScreen extends Screen {
             context.nextStratum();
             extractBlurredBackground(context);
         }
-        *///?} else if >=1.21.11 {
+        *///?} else if >=1.21.9 {
         /*// the game allows one blur in a frame
         double now = Motion.millis();
         if (blurredAt != now) {
@@ -103,7 +103,7 @@ public abstract class GameScreen extends Screen {
     public final boolean charTyped(CharacterEvent event) {
         return Character.isBmpCodePoint(event.codepoint()) && typed((char) event.codepoint()) || super.charTyped(event);
     }
-    *///?} else if >=1.21.11 {
+    *///?} else if >=1.21.9 {
     /*@Override
     public final boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
         return press(event.x(), event.y(), event.button());

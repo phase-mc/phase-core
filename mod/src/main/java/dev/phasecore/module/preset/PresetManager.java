@@ -24,12 +24,12 @@ public final class PresetManager {
             builtIn(PVP, Set.of(ModuleIds.FPS, ModuleIds.CPS, ModuleIds.KEYSTROKES, ModuleIds.PING, ModuleIds.ARMOR,
                     ModuleIds.POTIONS, ModuleIds.COOLDOWNS, ModuleIds.ITEM_COUNTER, ModuleIds.SATURATION,
                     ModuleIds.SPRINT_STATUS, ModuleIds.TOGGLE_SPRINT, ModuleIds.ZOOM, ModuleIds.CONTAINER_PREVIEW,
-                    ModuleIds.QUIET_BACKGROUND, ModuleIds.SEARCH)),
+                    ModuleIds.QUIET_BACKGROUND, ModuleIds.SEARCH, ModuleIds.CHAT)),
             builtIn(SURVIVAL, Set.of(ModuleIds.FPS, ModuleIds.COORDINATES, ModuleIds.ARMOR, ModuleIds.POTIONS,
                     ModuleIds.SATURATION, ModuleIds.SPRINT_STATUS, ModuleIds.TOGGLE_SPRINT, ModuleIds.ZOOM, ModuleIds.FREELOOK, ModuleIds.CONTAINER_PREVIEW,
-                    ModuleIds.SCREENSHOTS, ModuleIds.QUIET_BACKGROUND, ModuleIds.SEARCH)),
+                    ModuleIds.SCREENSHOTS, ModuleIds.QUIET_BACKGROUND, ModuleIds.SEARCH, ModuleIds.CHAT)),
             builtIn(MINIMAL, Set.of(ModuleIds.FPS, ModuleIds.ZOOM, ModuleIds.CONTAINER_PREVIEW, ModuleIds.QUIET_BACKGROUND,
-                    ModuleIds.FAST_SCREENS, ModuleIds.SEARCH)));
+                    ModuleIds.FAST_SCREENS, ModuleIds.SEARCH, ModuleIds.CHAT)));
 
     private PresetManager() {
     }

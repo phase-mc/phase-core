@@ -34,6 +34,7 @@ mod profiles;
 mod progress;
 mod screenshots;
 mod selfupdate;
+mod server_ping;
 mod settings;
 mod shell;
 mod shortcut;
@@ -116,6 +117,7 @@ pub fn run() {
             world_backup_restore,
             world_backup_delete,
             profile_servers,
+            server_status,
             profile_screenshots,
             backdrop_screenshots,
             screenshot_image,
@@ -124,6 +126,7 @@ pub fn run() {
             profile_clips,
             clip_delete,
             clip_reveal,
+            clip_save_vertical,
             continue_list,
             profile_crash,
             culprit_state,

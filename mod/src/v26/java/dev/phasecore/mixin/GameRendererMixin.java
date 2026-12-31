@@ -3,7 +3,6 @@ package dev.phasecore.mixin;
 import dev.phasecore.Features;
 import dev.phasecore.compat.GuiShapes;
 import dev.phasecore.ui.core.Motion;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.world.entity.LivingEntity;
@@ -16,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class GameRendererMixin {
     /** One shared clock step per frame, before the world, the HUD and the screens draw. */
     @Inject(method = "update", at = @At("HEAD"))
-    private void phasecore$clock(DeltaTracker tickCounter, CallbackInfo ci) {
+    private void phasecore$clock(CallbackInfo ci) {
         Motion.frame();
         GuiShapes.newFrame();
     }

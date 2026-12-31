@@ -5,7 +5,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
-//? if >=1.21.11 {
+//? if >=1.21.9 {
 /*import net.minecraft.client.input.KeyEvent;
 import net.minecraft.resources.ResourceLocation;
 *///?}
@@ -24,7 +24,7 @@ public final class Keys {
     private static final String PREFIX = "key.keyboard.";
 
     /** The Phase group of the controls. */
-    //? if >=1.21.11 {
+    //? if >=1.21.9 {
     /*private static final KeyMapping.Category PHASE = KeyMapping.Category.register(ResourceLocation.fromNamespaceAndPath("phase-core", "main"));
     *///?} else {
     private static final String PHASE = "key.categories.phase-core";
@@ -112,7 +112,7 @@ public final class Keys {
         /*return binding.matches(new KeyEvent(InputCodes.gameKey(keyCode), scanCode, 0, false));
         *///?} else if >=26.1 {
         /*return binding.matches(new KeyEvent(InputCodes.gameKey(keyCode), scanCode, 0));
-        *///?} else if >=1.21.11 {
+        *///?} else if >=1.21.9 {
         /*return binding.matches(new KeyEvent(keyCode, scanCode, 0));
         *///?} else {
         return binding.matches(keyCode, scanCode);
@@ -133,7 +133,7 @@ public final class Keys {
     public static int place(KeyEvent event) {
         return event.keycode();
     }
-    *///?} else if >=1.21.11 {
+    *///?} else if >=1.21.9 {
     /*/^* The place of the key on the keyboard. ^/
     public static int place(KeyEvent event) {
         return event.scancode();
@@ -180,7 +180,7 @@ public final class Keys {
     public static InputConstants.Key pressed(int keyCode, int scanCode) {
         //? if >=26.1 {
         /*return key(keyCode);
-        *///?} else if >=1.21.11 {
+        *///?} else if >=1.21.9 {
         /*return InputConstants.getKey(new KeyEvent(keyCode, scanCode, 0));
         *///?} else {
         return InputConstants.getKey(keyCode, scanCode);
@@ -188,7 +188,7 @@ public final class Keys {
     }
 
     public static void bind(KeyMapping binding, InputConstants.Key key) {
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*binding.setKey(key);
         Minecraft.getInstance().options.save();
         *///?} else {
@@ -200,7 +200,7 @@ public final class Keys {
     public static boolean down(int keyCode) {
         //? if >=26.3 {
         /*return InputConstants.isKeyDown(InputCodes.gameKey(keyCode));
-        *///?} else if >=1.21.11 {
+        *///?} else if >=1.21.9 {
         /*return InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), keyCode);
         *///?} else {
         return InputConstants.isKeyDown(GameCompat.window(Minecraft.getInstance().getWindow()), keyCode);
@@ -217,7 +217,7 @@ public final class Keys {
     }
 
     public static OptionInstance<Boolean> invertMouse(Options o) {
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*return o.invertMouseY();
         *///?} else {
         return o.invertYMouse();
@@ -226,7 +226,7 @@ public final class Keys {
 
     /** Translation key of the group a binding is listed under. */
     public static String category(KeyMapping binding) {
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*return binding.getCategory().id().toLanguageKey("key.category");
         *///?} else {
         return binding.getCategory();
@@ -240,6 +240,8 @@ public final class Keys {
     public static boolean ordinary(KeyMapping binding) {
         //? if >=1.21.11 {
         /*return binding.getCategory() != KeyMapping.Category.DEBUG && binding.getCategory() != KeyMapping.Category.SPECTATOR;
+        *///?} else if >=1.21.9 {
+        /*return binding.getCategory() != KeyMapping.Category.SPECTATOR;
         *///?} else {
         return true;
         //?}

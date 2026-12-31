@@ -11,7 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
-//? if >=1.21.11
+//? if >=1.21.9
 /*import net.minecraft.network.chat.FontDescription;*/
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
@@ -192,7 +192,7 @@ public final class Txt {
     }
 
     private static Style inFont(ResourceLocation font) {
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*return Style.EMPTY.withFont(new FontDescription.Resource(font));
         *///?} else {
         return Style.EMPTY.withFont(font);

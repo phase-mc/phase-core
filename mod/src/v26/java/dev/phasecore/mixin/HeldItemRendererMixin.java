@@ -40,8 +40,13 @@ public abstract class HeldItemRendererMixin {
     *///?} else {
     private static final String SWING = "swingArm";
     //?}
+    @Unique
+    //? if >=26.2 {
+    private static final String ARM = "submitArmWithItem";
+    //?} else
+    /*private static final String ARM = "renderArmWithItem";*/
 
-    @Inject(method = "submitArmWithItem", at = @At(value = "INVOKE",
+    @Inject(method = ARM, at = @At(value = "INVOKE",
             target = "Lcom/mojang/blaze3d/vertex/PoseStack;pushPose()V", ordinal = 0, shift = At.Shift.AFTER))
     //? if >=26.3 {
     /*private void phasecore$place(PlayerRenderState player, FirstPersonHandsAndItemsRenderState hands, float tickDelta, float pitch,
@@ -61,14 +66,18 @@ public abstract class HeldItemRendererMixin {
         }
     }
 
-    /** Tint and transparency: the game makes the vertices of both hands right after this method (see HandTint and HandFrameMixin). */
+    /** Tint and transparency: the game makes the vertices of both hands right after this method, before 26.2 at its
+     * end (see HandTint and HandFrameMixin). */
+    //? if >=26.2 {
     @Inject(method = "submitHandsWithItems", at = @At("RETURN"))
+    //?} else
+    /*@Inject(method = "renderHandsWithItems", at = @At("HEAD"))*/
     private void phasecore$tint(CallbackInfo ci) {
         HandTint.start();
     }
 
     /** The seventh argument sinks the item after a hit and during a swap. */
-    @ModifyVariable(method = "submitArmWithItem", at = @At("HEAD"), argsOnly = true, ordinal = 3)
+    @ModifyVariable(method = ARM, at = @At("HEAD"), argsOnly = true, ordinal = 3)
     private float phasecore$steady(float equip) {
         return Features.on(Features.viewModel) && Features.viewModel.steady() ? 0f : equip;
     }

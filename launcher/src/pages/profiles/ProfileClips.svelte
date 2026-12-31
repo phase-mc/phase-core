@@ -1,7 +1,8 @@
 <script lang="ts">
   // «Клипы»: видео, которые мод сохраняет по клавише.
-  import { Clapperboard, Play } from "@lucide/svelte";
+  import { Clapperboard, Play, Smartphone } from "@lucide/svelte";
   import ClipPlayer from "../../components/ClipPlayer.svelte";
+  import VerticalDialog from "../../components/VerticalDialog.svelte";
   import { api, type ClipInfo, type Profile } from "../../lib/api";
   import { clipPoster } from "../../lib/clips";
   import { formatBytes, formatLength } from "../../lib/format";
@@ -17,6 +18,8 @@
   let clips = $state<ClipInfo[] | null>(null);
   let open = $state<string | null>(null);
   let busy = $state(false);
+  /** Клип, из которого делают вертикальную копию. */
+  let source = $state<ClipInfo | null>(null);
 
   const total = $derived((clips ?? []).reduce((sum, c) => sum + c.sizeBytes, 0));
   const lead = $derived.by(() => {
@@ -48,6 +51,13 @@
     };
   });
 
+  /** Новая копия появляется в списке сразу. */
+  async function made() {
+    const id = profile.id;
+    const list = await api.profileClips(id, LIMIT).catch(() => null);
+    if (list && id === profile.id) clips = list;
+  }
+
   function removed(c: ClipInfo) {
     clips = (clips ?? []).filter((x) => x.file !== c.file);
   }
@@ -69,10 +79,17 @@
   {#snippet badge(c: ClipInfo)}
     <span class="length num"><Play size={11} fill="currentColor" />{c.durationMs ? formatLength(c.durationMs / 1000) : ""}</span>
   {/snippet}
+  {#snippet tools(c: ClipInfo)}
+    {#if c.width > c.height}
+      <button class="btn btn-secondary btn-sm" onclick={() => (source = c)}><Smartphone size={15} />{t("profiles.clips.vertical.open")}</button>
+    {/if}
+  {/snippet}
   {#snippet stage(c: ClipInfo)}
-    <ClipPlayer clip={c} />
+    <ClipPlayer clip={c} hold={source !== null} />
   {/snippet}
 </MediaGallery>
+
+<VerticalDialog clip={source} onclose={() => (source = null)} onmade={made} />
 
 <style>
   .length {

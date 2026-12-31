@@ -22,12 +22,14 @@ repositories {
 // Names that only changed or moved, by the version that did it. Everything else that differs between versions sits in
 // dev.phasecore.compat, in the mixins, in versions/<minecraft>/src/ and, for 26.1 and newer, in src/v26/.
 stonecutter {
+    replacements.string(current.parsed.matches('>=1.21.9')) {
+        replace 'net.minecraft.client.resources.PlayerSkin;', 'net.minecraft.world.entity.player.PlayerSkin;'
+        replace 'EditServerScreen', 'ManageServerScreen'
+    }
     replacements.string(current.parsed.matches('>=1.21.11')) {
         replace 'ResourceLocation', 'Identifier'
         replace 'net.minecraft.Util;', 'net.minecraft.util.Util;'
         replace 'net.minecraft.client.renderer.RenderType;', 'net.minecraft.client.renderer.rendertype.RenderType;'
-        replace 'net.minecraft.client.resources.PlayerSkin;', 'net.minecraft.world.entity.player.PlayerSkin;'
-        replace 'EditServerScreen', 'ManageServerScreen'
     }
     replacements.string(current.parsed.matches('<26.3')) {
         replace 'com.mojang.renderpearl.api.GpuFormat;', 'com.mojang.blaze3d.GpuFormat;'
@@ -56,6 +58,15 @@ stonecutter {
     replacements.string(current.parsed.matches('>=26.4')) {
         replace 'net.minecraft.client.renderer.RenderPipelines;', 'net.minecraft.client.renderer.pipeline.RenderPipelines;'
     }
+    replacements.string(current.parsed.matches('>=26.2')) {
+        replace 'minecraft.setScreen(', 'minecraft.gui.setScreen('
+        replace 'client.setScreen(', 'client.gui.setScreen('
+        replace 'mc.setScreen(', 'mc.gui.setScreen('
+        replace 'client.screen ', 'client.gui.screen() '
+        replace 'client.gui.get', 'client.gui.hud.get'
+        replace 'minecraft.screen ', 'minecraft.gui.screen() '
+        replace 'gameRenderer.getGameRenderState()', 'gameRenderer.gameRenderState()'
+    }
     replacements.string(current.parsed.matches('>=26.1')) {
         replace 'GuiGraphics', 'GuiGraphicsExtractor'
         replace 'org.lwjgl.glfw.GLFW;', 'dev.phasecore.compat.GLFW;'
@@ -63,11 +74,6 @@ stonecutter {
         replace 'net.minecraft.client.renderer.texture.DynamicTexture;', 'dev.phasecore.compat.DynamicTexture;'
         replace 'net.minecraft.client.GuiMessage;', 'net.minecraft.client.multiplayer.chat.GuiMessage;'
         replace 'ClickType', 'ContainerInput'
-        replace 'minecraft.setScreen(', 'minecraft.gui.setScreen('
-        replace 'client.setScreen(', 'client.gui.setScreen('
-        replace 'mc.setScreen(', 'mc.gui.setScreen('
-        replace 'client.screen ', 'client.gui.screen() '
-        replace 'client.gui.get', 'client.gui.hud.get'
         replace 'context.drawString(', 'context.text('
         replace 'context.renderItem(', 'context.item('
         replace 'context.renderItemDecorations(', 'context.itemDecorations('
@@ -127,13 +133,15 @@ def generateFontDefinitions = tasks.register('generateFontDefinitions') {
     }
 }
 
-if (realNames) {
-    // src/v26/: what the versions from 26.1 on share instead of a versions/<minecraft>/src/ each. A source set of its own
-    // only so that Stonecutter goes through it; what it writes out is compiled together with src/main/
-    sourceSets.create('v26')
-    def shared = layout.buildDirectory.dir('generated/stonecutter/v26')
+// What several versions share instead of a versions/<minecraft>/src/ each: src/v1219/ for 1.21.9 to 1.21.11, src/v26/
+// from 26.1 on. A source set of its own only so that Stonecutter goes through it; what it writes out is compiled
+// together with src/main/
+def family = realNames ? 'v26' : stonecutter.current.parsed.matches('>=1.21.9') ? 'v1219' : null
+if (family) {
+    sourceSets.create(family)
+    def shared = layout.buildDirectory.dir("generated/stonecutter/${family}")
     ['java', 'resources'].each { kind ->
-        sourceSets.main[kind].srcDir(files(shared.map { it.dir(kind) }).builtBy('stonecutterGenerateV26'))
+        sourceSets.main[kind].srcDir(files(shared.map { it.dir(kind) }).builtBy("stonecutterGenerate${family.capitalize()}"))
     }
 }
 
@@ -143,10 +151,12 @@ processResources {
     // the v0.3 Inter files stay in the sources for reference; the UI is set in Onest, Unbounded and JetBrains Mono
     exclude 'assets/phase-core/font/inter/**'
     inputs.property 'version', project.version
-    inputs.property 'minecraft_version', project.minecraft_version
+    // most jars fit one version; a range names the neighbours checked against the game as well
+    def minecraftRange = project.findProperty('minecraft_range') ?: project.minecraft_version
+    inputs.property 'minecraft_range', minecraftRange
     inputs.property 'java_version', javaVersion
     filesMatching('fabric.mod.json') {
-        expand 'version': project.version, 'minecraft_version': project.minecraft_version, 'java_version': javaVersion
+        expand 'version': project.version, 'minecraft_range': minecraftRange, 'java_version': javaVersion
     }
     // the renderer of names that this one goes into is gone since 26.3
     if (realNames && !stonecutter.current.parsed.matches('<26.3')) {

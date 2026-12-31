@@ -92,7 +92,7 @@ public final class PotionModule extends HudModule {
             }
             if (effects.isEmpty() && preview) {
                 if (sample[0] == null) {
-                    //? if >=1.21.11 {
+                    //? if >=1.21.9 {
                     /*sample[0] = new MobEffectInstance(MobEffects.SPEED, 20 * 95, 1);
                     sample[1] = new MobEffectInstance(MobEffects.STRENGTH, 20 * 8, 0);
                     *///?} else {

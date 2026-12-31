@@ -36,7 +36,7 @@ public final class WorldDraw {
         if (DRAWS.isEmpty()) {
             LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
                 SHAPES.begin(context.submitNodeCollector());
-                Frame frame = new Frame(context.poseStack(), SHAPES, context.gameRenderer().mainCamera(),
+                Frame frame = new Frame(context.poseStack(), SHAPES, GameCompat.camera(Minecraft.getInstance()),
                         GameCompat.partialTick(Minecraft.getInstance()));
                 for (Consumer<Frame> one : DRAWS) {
                     one.accept(frame);
@@ -55,7 +55,7 @@ public final class WorldDraw {
                 return true;
             }
             OUTLINE.begin(context.submitNodeCollector());
-            Camera camera = context.gameRenderer().mainCamera();
+            Camera camera = GameCompat.camera(Minecraft.getInstance());
             boolean game = draw.test(new Outline(context.poseStack(), OUTLINE, camera, level, camera.entity(), outline.pos(),
                     level.getBlockState(outline.pos())));
             OUTLINE.endBatch();

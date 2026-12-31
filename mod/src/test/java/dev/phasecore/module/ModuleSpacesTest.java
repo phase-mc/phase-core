@@ -49,7 +49,7 @@ class ModuleSpacesTest {
         Map<String, List<ModuleCategory>> declared = declared();
         assertEquals(new HashSet<>(ModuleIds.ALL), declared.keySet());
         assertEquals(ModuleIds.ALL.size(), Set.copyOf(ModuleIds.ALL).size(), "no duplicates");
-        assertEquals(49, ModuleIds.ALL.size());
+        assertEquals(54, ModuleIds.ALL.size());
         declared.forEach((id, categories) -> assertEquals(1, categories.size(), id + " is declared once"));
     }
 
@@ -58,13 +58,13 @@ class ModuleSpacesTest {
         Map<ModuleCategory, Set<String>> by = new EnumMap<>(ModuleCategory.class);
         declared().forEach((id, categories) -> by.computeIfAbsent(categories.get(0), k -> new HashSet<>()).add(id));
         assertEquals(Set.of("target_hud", "target_render", "hit_effects", "hit_particles", "hit_sounds", "hit_color", "hitbox",
-                "friends", "totem", "cooldowns"), by.get(ModuleCategory.COMBAT));
+                "friends", "totem", "cooldowns", "combo", "reach"), by.get(ModuleCategory.COMBAT));
         assertEquals(Set.of("view_model", "clean_view", "china_hat", "trails", "jump_circles", "mascot"),
                 by.get(ModuleCategory.CHARACTER));
         assertEquals(Set.of("time_changer", "fullbright", "fog_light", "ambient", "block_overlay", "nametags", "waypoints"),
                 by.get(ModuleCategory.WORLD));
         assertEquals(Set.of("fps", "cps", "keystrokes", "coordinates", "ping", "armor_hud", "potion_hud", "item_counter",
-                "saturation", "sprint_status", "crosshair", "phase_island", "glass_hud", "smooth_ui"), by.get(ModuleCategory.INTERFACE));
+                "saturation", "sprint_status", "clock", "speed", "chat", "crosshair", "phase_island", "glass_hud", "smooth_ui"), by.get(ModuleCategory.INTERFACE));
         assertEquals(Set.of("toggle_sprint", "zoom", "freelook", "lock_slot", "container_preview", "screenshots", "streamer_mode",
                 "sounds", "quiet_background", "fast_screens", "search", "clips"), by.get(ModuleCategory.UTILITIES));
         assertNull(by.get(ModuleCategory.SYSTEM), "System holds pages, not modules");

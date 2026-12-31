@@ -1,7 +1,10 @@
 package dev.phasecore.compat;
 
 import net.minecraft.client.gui.GuiGraphics;
+//? if >=26.2 {
 import net.minecraft.client.gui.Hud;
+//?} else
+/*import net.minecraft.client.gui.Gui;*/
 import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
@@ -36,6 +39,9 @@ public final class GuiImages {
 
     /** The icon of a potion effect. */
     public static void effect(GuiGraphics context, Holder<MobEffect> effect, int x, int y, int size) {
+        //? if >=26.2 {
         context.blitSprite(TEXTURED, Hud.getMobEffectSprite(effect), x, y, size, size);
+        //?} else
+        /*context.blitSprite(TEXTURED, Gui.getMobEffectSprite(effect), x, y, size, size);*/
     }
 }

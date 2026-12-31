@@ -9,6 +9,7 @@ import dev.phasecore.module.impl.HitColorModule;
 import dev.phasecore.module.impl.HitboxModule;
 import dev.phasecore.module.impl.LockSlotModule;
 import dev.phasecore.module.impl.SaturationModule;
+import dev.phasecore.module.impl.ChatModule;
 import dev.phasecore.module.impl.ClipsModule;
 import dev.phasecore.module.impl.ScreenshotsModule;
 import dev.phasecore.module.impl.SimpleModules;
@@ -52,6 +53,7 @@ public final class Features {
     public static SaturationModule saturation;
     public static LockSlotModule lockSlot;
     public static SearchModule search;
+    public static ChatModule chat;
     public static StreamerModule streamer;
     public static SoundsModule sounds;
     public static ContainerPreviewModule containers;

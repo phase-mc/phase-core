@@ -429,6 +429,14 @@ export interface ServerInfo {
   quickPlay: boolean;
 }
 
+/** Живой статус сервера; `players: null` — сервер скрывает число игроков. */
+export interface ServerStatus {
+  online: boolean;
+  players: number | null;
+  maxPlayers: number | null;
+  pingMs: number | null;
+}
+
 export interface ContinueItem {
   kind: "world" | "server";
   /** Папка мира или адрес сервера — это же значение уходит в `game_play.quick.target`. */

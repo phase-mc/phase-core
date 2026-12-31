@@ -118,6 +118,10 @@ class HudLayoutTest {
             float keys = KeystrokesModule.height(true, true);
             assertTrue(bottom(CpsModule.PLACE, sh, PILL) + 2 <= top(KeystrokesModule.PLACE, sh, keys), "cps / keys at " + sh);
             assertTrue(CpsModule.PLACE.ax == 1f && CpsModule.PLACE.ox == KeystrokesModule.PLACE.ox, "right edges together");
+            assertTrue(bottom(ReachModule.PLACE, sh, PILL) + 2 <= top(CpsModule.PLACE, sh, PILL), "reach / cps at " + sh);
+            assertTrue(bottom(ComboModule.PLACE, sh, PILL) + 2 <= top(ReachModule.PLACE, sh, PILL), "combo / reach at " + sh);
+            assertTrue(bottom(ClockModule.PLACE, sh, PILL) + 2 <= top(SpeedModule.PLACE, sh, PILL), "clock / speed at " + sh);
+            assertTrue(bottom(SpeedModule.PLACE, sh, PILL) < top(ComboModule.PLACE, sh, PILL), "speed / combo at " + sh);
         }
     }
 }

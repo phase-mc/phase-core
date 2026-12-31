@@ -2,9 +2,12 @@ package dev.phasecore.compat;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
+//? if >=26.2 {
 import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+//?} else
+/*import com.mojang.blaze3d.textures.TextureFormat;*/
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.device.GpuDevice;
@@ -17,9 +20,11 @@ import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.renderer.RenderPipelines;
 
 import java.nio.ByteBuffer;
-//? if <26.4 {
+//? if >=26.2 && <26.4 {
 import java.util.Optional;
 //?}
+//? if <26.2
+/*import java.util.OptionalInt;*/
 
 /** Copies the frame of the game, scaled to a size, into memory the processor can read. Render thread only. */
 public final class FrameCopier {
@@ -36,7 +41,11 @@ public final class FrameCopier {
         this.height = height;
         GpuDevice device = RenderSystem.getDevice();
         picture = device.createTexture("Phase clip", GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_COPY_SRC,
-                GpuFormat.RGBA8_UNORM, width, height, 1, 1);
+                //? if >=26.2 {
+                GpuFormat.RGBA8_UNORM,
+                //?} else
+                /*TextureFormat.RGBA8,*/
+                width, height, 1, 1);
         view = device.createTextureView(picture);
     }
 
@@ -55,17 +64,24 @@ public final class FrameCopier {
         /*try (RenderPass pass = encoder.createRenderPass(() -> "Phase clip", view, Optional.empty())) {
             RenderSystem.bindDefaultUniforms(pass);
             pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.TRACY_BLIT));
-        *///?} else {
+        *///?} else if >=26.2 {
         try (RenderPass pass = encoder.createRenderPass(() -> "Phase clip", view, Optional.empty())) {
             RenderSystem.bindDefaultUniforms(pass);
             pass.setPipeline(RenderPipelines.TRACY_BLIT);
-        //?}
+        //?} else {
+        /*try (RenderPass pass = encoder.createRenderPass(() -> "Phase clip", view, OptionalInt.empty())) {
+            RenderSystem.bindDefaultUniforms(pass);
+            pass.setPipeline(RenderPipelines.TRACY_BLIT);
+        *///?}
             //? if >=26.3 {
             /*pass.setUniform("InSampler", target.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             *///?} else {
             pass.bindTexture("InSampler", target.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             //?}
+            //? if >=26.2 {
             pass.draw(3, 1, 0, 0);
+            //?} else
+            /*pass.draw(0, 3);*/
         }
         copy.arrived = false;
         //? if >=26.4 {
@@ -83,7 +99,10 @@ public final class FrameCopier {
 
     public static final class Copy {
         private final GpuBuffer buffer;
+        //? if >=26.2 {
         private GpuBufferSlice.MappedView mapped;
+        //?} else
+        /*private GpuBuffer.MappedView mapped;*/
         private boolean arrived = true;
 
         private Copy(int size) {
@@ -95,7 +114,10 @@ public final class FrameCopier {
         }
 
         public ByteBuffer map() {
+            //? if >=26.2 {
             mapped = buffer.map(true, false);
+            //?} else
+            /*mapped = RenderSystem.getDevice().createCommandEncoder().mapBuffer(buffer, true, false);*/
             return mapped.data();
         }
 

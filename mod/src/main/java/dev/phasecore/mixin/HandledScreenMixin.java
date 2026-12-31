@@ -8,7 +8,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.Slot;
 import org.jetbrains.annotations.Nullable;
-//? if >=1.21.11
+//? if >=1.21.9
 /*import net.minecraft.client.input.KeyEvent;*/
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -35,7 +35,7 @@ public abstract class HandledScreenMixin {
     }
 
     /** After the screen's own widgets: typing in a search field must not lock anything. */
-    //? if >=1.21.11 {
+    //? if >=1.21.9 {
     /*@Inject(method = "keyPressed", cancellable = true, at = @At(value = "INVOKE", ordinal = 0,
             target = "Lnet/minecraft/client/KeyMapping;matches(Lnet/minecraft/client/input/KeyEvent;)Z"))
     private void phasecore$lock(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {

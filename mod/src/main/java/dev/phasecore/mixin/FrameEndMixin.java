@@ -16,7 +16,7 @@ public abstract class FrameEndMixin {
     *///?} else if >=26.1 {
     /*@Inject(method = "renderFrame", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/GameRenderer;render(Lnet/minecraft/client/DeltaTracker;Z)V", shift = At.Shift.AFTER))
-    *///?} else if >=1.21.11 {
+    *///?} else if >=1.21.9 {
     /*@Inject(method = "runTick", at = @At(value = "INVOKE",
             target = "Lcom/mojang/blaze3d/pipeline/RenderTarget;blitToScreen()V"))
     *///?} else {

@@ -9,7 +9,10 @@ import dev.phasecore.ui.screen.PhaseScreen;
 import dev.phasecore.visual.Crosshair;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+//? if >=26.2 {
 import net.minecraft.client.gui.Hud;
+//?} else
+/*import net.minecraft.client.gui.Gui;*/
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -23,7 +26,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Clean View switches off HUD overlays; the crosshair, the sidebar, the hotbar frame and the player list get Phase versions. */
+//? if >=26.2 {
 @Mixin(Hud.class)
+//?} else
+/*@Mixin(Gui.class)*/
 public abstract class InGameHudMixin {
     @Shadow
     @Final

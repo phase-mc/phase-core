@@ -21,7 +21,7 @@ public abstract class SoundSystemMixin {
         return Features.on(Features.sounds) && id != null ? volume * Features.sounds.factor(id) : volume;
     }
 
-    //? if >=1.21.11 {
+    //? if >=1.21.9 {
     /*@ModifyExpressionValue(method = "play(Lnet/minecraft/client/resources/sounds/SoundInstance;)Lnet/minecraft/client/sounds/SoundEngine$PlayResult;", at = @At(value = "INVOKE",
     *///?} else {
     @ModifyExpressionValue(method = "play(Lnet/minecraft/client/resources/sounds/SoundInstance;)V", at = @At(value = "INVOKE",

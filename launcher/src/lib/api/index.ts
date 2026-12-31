@@ -45,6 +45,7 @@ import type {
   QuickPlay,
   ScreenshotInfo,
   ServerInfo,
+  ServerStatus,
   Settings,
   SettingsPatch,
   SkinLibrary,
@@ -57,7 +58,7 @@ import type {
 
 export * from "./types";
 
-type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+type Invoke = <T>(cmd: string, args?: Record<string, unknown> | Uint8Array, options?: { headers: Record<string, string> }) => Promise<T>;
 type Listen = <E extends keyof EventMap>(event: E, cb: (payload: EventMap[E]) => void) => Promise<() => void>;
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -82,10 +83,10 @@ function load() {
   return backend;
 }
 
-async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+async function call<T>(cmd: string, args?: Record<string, unknown> | Uint8Array, options?: { headers: Record<string, string> }): Promise<T> {
   const b = await load();
   try {
-    return await b.invoke<T>(cmd, args);
+    return await b.invoke<T>(cmd, args, options);
   } catch (e) {
     throw toApiError(e);
   }
@@ -153,6 +154,7 @@ export const api = {
   worldBackupDelete: (profileId: string, world: string, id: string) =>
     call<WorldBackup[]>("world_backup_delete", { profileId, world, id }),
   profileServers: (profileId: string) => call<ServerInfo[]>("profile_servers", { profileId }),
+  serverStatus: (profileId: string, address: string) => call<ServerStatus>("server_status", { profileId, address }),
   continueList: (profileId: string) => call<ContinueItem[]>("continue_list", { profileId }),
   profileScreenshots: (profileId: string, limit: number) =>
     call<ScreenshotInfo[]>("profile_screenshots", { profileId, limit }),
@@ -239,6 +241,9 @@ export const api = {
   /** Клип — в корзину Windows. */
   clipDelete: (profileId: string, file: string) => call<void>("clip_delete", { profileId, file }),
   /** Проводник с выделенным клипом. */
+  /** Кладёт готовую вертикальную копию рядом с клипом и отдаёт имя файла. */
+  clipSaveVertical: (profileId: string, file: string, data: Uint8Array) =>
+    call<string>("clip_save_vertical", data, { headers: { "x-profile": encodeURIComponent(profileId), "x-file": encodeURIComponent(file) } }),
   clipReveal: (profileId: string, file: string) => call<void>("clip_reveal", { profileId, file }),
   /** Адрес видео для `<video>`: файл отдаёт бэкенд кусками. */
   clipUrl: async (profileId: string, file: string) => (await load()).clipUrl(profileId, file),

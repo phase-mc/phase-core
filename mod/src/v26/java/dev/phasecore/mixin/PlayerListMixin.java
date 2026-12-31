@@ -7,7 +7,10 @@ import dev.phasecore.Features;
 import dev.phasecore.compat.GuiPose;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+//? if >=26.2 {
 import net.minecraft.client.gui.Hud;
+//?} else
+/*import net.minecraft.client.gui.Gui;*/
 import net.minecraft.client.gui.components.PlayerTabOverlay;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.Scoreboard;
@@ -18,9 +21,10 @@ import org.spongepowered.asm.mixin.injection.At;
 /** Smooth UI: the player list slides in and out. */
 //? if >=26.4 {
 /*@Mixin(PlayerTabOverlay.class)
-*///?} else {
+*///?} else if >=26.2 {
 @Mixin(Hud.class)
-//?}
+//?} else
+/*@Mixin(Gui.class)*/
 public abstract class PlayerListMixin {
     //? if >=26.4 {
     /*@Unique

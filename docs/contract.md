@@ -47,7 +47,7 @@
   "profileId": "default",
   "profileName": "Основной",
   "fpsPreset": "balanced",
-  "launcherVersion": "0.11.0",
+  "launcherVersion": "0.12.0",
   "accent": "sun",
   "theme": "dark"
 }
@@ -385,6 +385,7 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 | `drop_inspect` | `profileId, paths` | `DropItem[]` | файлы, брошенные на окно; только читает: `mod` (.jar с `fabric.mod.json`), `resourcepack`, `shader`, `world` (.zip или папка с `level.dat`), `modpack` (.mrpack), `skin` (.png 64×64 или 64×32), `unknown` + код в `error`; `mcOk` только у мода; не больше 64 путей; `invalid_input`, `not_found` |
 | `drop_install` | `profileId, paths` | `DropResult` | ставит `mod`, `resourcepack`, `shader`, `world`; модпаки и скины идут своими командами; ошибка одного файла остальных не останавливает; повтор пути пропускается; `game_running`, `busy`, `invalid_input`, `not_found` |
 | `profile_servers` | `profileId` | `ServerInfo[]` | `servers.dat` (NBT), порядок файла; `quickPlay: false` — адрес не годится для быстрого входа |
+| `server_status` | `profileId, address` | `ServerStatus` | `{ online, players, maxPlayers, pingMs }`: запрос статуса Minecraft самому серверу (SRV `_minecraft._tcp`, до 5 с). Только адреса из `servers.dat` профиля, иначе `not_found`. Не ответил — `online: false`, остальное `null`; `players: null` — сервер скрывает число |
 | `continue_list` | `profileId` | `ContinueItem[]` | ≤ 20, миры и серверы по времени, серверы без времени — после |
 | `profile_screenshots` | `profileId, limit` | `ScreenshotInfo[]` | новые первыми, `limit` 1..200 |
 | `backdrop_screenshots` | `limit` | `ScreenshotInfo[]` | по всем профилям |
@@ -393,6 +394,7 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 | `screenshot_reveal` | `profileId, file` | — | Проводник с выделенным снимком |
 | `profile_clips` | `profileId, limit` | `ClipInfo[]` | `<gameDir>/clips/*.mp4`, новые первыми, `limit` 1..200. Само видео плеер берёт не командой, а по адресу `convertFileSrc("<profileId>/<file>", "clip")` (в Windows `http://clip.localhost/…`): только `.mp4` из `clips` существующего профиля, кусками до 2 МБ (`Range`, ответ всегда 206). В CSP для этого есть `media-src`. |
 | `clip_delete` | `profileId, file` | — | клип уходит в корзину Windows; если корзины у диска нет — ошибка, файл остаётся |
+| `clip_save_vertical` | тело — байты MP4, заголовки `x-profile`, `x-file` (`encodeURIComponent`) | `string` | вертикальная копия 1080×1920, которую собрало окно (WebCodecs); ложится рядом как `<клип>-vertical.mp4`, при повторе `_1`, `_2`; `invalid_input` — не MP4, `not_found` — исходного клипа нет |
 | `clip_reveal` | `profileId, file` | — | Проводник с выделенным клипом |
 | `profile_crash` | `profileId` | `CrashInfo \| null` | последний `crash-reports/*.txt` новее последнего удачного запуска или `Incompatible mods found!` из `logs/latest.log`; подозреваемый отключается `content_set_enabled` с `fileName = suspect.file` (обратимо) |
 | `content_updates` | `profileId` | `UpdateItem[]` | Modrinth `POST /v2/version_files/update` по sha1 (fabric, версия профиля), таймаут 30 с, `network`. Моды ядра (`core: true`) в список не попадают: их обновляет sync ядра при запуске. Закреплённые моды в список не попадают. |
@@ -513,7 +515,7 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 - **Сеть.** Таймауты: подключение 15 с, чтение 30 с. Не больше 3 повторов. Бесконечных ожиданий нет.
 
 ### Обновление лаунчера
-- Описание выпуска — `https://github.com/phase-mc/phase-core/releases/latest/download/latest.json`: `{"version":"0.11.0","file":"Phase.Core_0.11.0_x64-setup.exe","sha256":"…","signature":"…"}`. Его пишет `launcher/scripts/update-manifest.mjs` в сборке выпуска. Проверка — один раз при старте; без сети ничего не показывается, данных о пользователе запрос не несёт.
+- Описание выпуска — `https://github.com/phase-mc/phase-core/releases/latest/download/latest.json`: `{"version":"0.12.0","file":"Phase.Core_0.12.0_x64-setup.exe","sha256":"…","signature":"…"}`. Его пишет `launcher/scripts/update-manifest.mjs` в сборке выпуска. Проверка — один раз при старте; без сети ничего не показывается, данных о пользователе запрос не несёт.
 - `signature` — подпись minisign с версией внутри: старый подписанный установщик под видом нового не проходит. Закрытый ключ — только в секрете репозитория `TAURI_SIGNING_PRIVATE_KEY`, открытый — в переменной `PHASE_UPDATE_PUBKEY` и попадает в сборку.
 - Нет ключа в сборке или подписи в выпуске — лаунчер ничего не ставит сам, только открывает страницу выпуска.
 

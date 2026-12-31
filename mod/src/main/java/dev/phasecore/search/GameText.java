@@ -14,7 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.BundleContents;
 import net.minecraft.world.item.component.ItemContainerContents;
-//? if >=1.21.11
+//? if >=1.21.9
 /*import net.minecraft.world.item.component.TooltipDisplay;*/
 
 import java.util.ArrayList;
@@ -145,7 +145,7 @@ public final class GameText {
     }
 
     private static boolean shows(ItemStack stack, DataComponentType<?> part) {
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*return stack.getOrDefault(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT).shows(part);
         *///?} else {
         return !stack.has(DataComponents.HIDE_ADDITIONAL_TOOLTIP);

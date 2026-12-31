@@ -6,7 +6,7 @@ import dev.phasecore.compat.GameCompat;
 import dev.phasecore.compat.Keys;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
-//? if >=1.21.11 {
+//? if >=1.21.9 {
 /*import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 *///?}
@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Module toggle hotkeys from the ClickGUI, in game only; with a screen open, the keys of the search and of clips. */
 @Mixin(KeyboardHandler.class)
 public abstract class KeyboardMixin {
-    //? if >=1.21.11 {
+    //? if >=1.21.9 {
     /*@Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
     private void phasecore$moduleKeys(long window, int action, KeyEvent event, CallbackInfo ci) {
         int key = Keys.fromGame(event.key());
@@ -40,7 +40,7 @@ public abstract class KeyboardMixin {
             Features.clips.screenKey(key);
         }
         if (action != 0 && screen != null && Features.search != null) {
-            //? if >=1.21.11 {
+            //? if >=1.21.9 {
             /*if (Features.search.key(screen, key, modifiers, action != GLFW.GLFW_PRESS, field -> field.keyPressed(event))) {
             *///?} else {
             if (Features.search.key(screen, key, modifiers, action != GLFW.GLFW_PRESS,
@@ -58,7 +58,7 @@ public abstract class KeyboardMixin {
 
     /** While the cursor is in the search field, typed characters go there and nowhere else. */
     @Inject(method = "charTyped", at = @At("HEAD"), cancellable = true)
-    //? if >=1.21.11 {
+    //? if >=1.21.9 {
     /*private void phasecore$searchText(long window, CharacterEvent event, CallbackInfo ci) {
     *///?} else {
     private void phasecore$searchText(long window, int codePoint, int modifiers, CallbackInfo ci) {
@@ -72,7 +72,7 @@ public abstract class KeyboardMixin {
         if (field == null) {
             return;
         }
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*field.charTyped(event);
         *///?} else {
         for (char c : Character.toChars(codePoint)) {

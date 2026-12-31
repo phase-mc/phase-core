@@ -18,6 +18,7 @@ use crate::launch::QuickPlay;
 use crate::mod_groups::{self, ModGroup, ModGroupToggle};
 use crate::paths::Paths;
 use crate::mrpack::{self, PackImportResult};
+use crate::server_ping;
 use crate::profiles::{self, FpsPreset, ProfileBase, ProfileLog, ProfileOverview, ProfilesState};
 use crate::clips::{self, ClipInfo};
 use crate::screenshots::{self, ScreenshotInfo};
@@ -427,6 +428,17 @@ pub async fn profile_servers(state: S<'_>, profile_id: String) -> ApiResult<Vec<
     Ok(servers)
 }
 
+/// Статус сервера из списка игрока. Чужие адреса не опрашиваются: только те, что есть в `servers.dat` профиля.
+#[tauri::command]
+pub async fn server_status(state: S<'_>, profile_id: String, address: String) -> ApiResult<server_ping::ServerStatus> {
+    let dir = game_dir_of(&state, &profile_id)?;
+    let known = blocking(move || worlds::list_servers(&dir)).await?;
+    if !known.iter().any(|s| s.address == address) {
+        return Err(ApiError::not_found("Сервер не найден"));
+    }
+    Ok(server_ping::status(&address).await)
+}
+
 #[tauri::command]
 pub async fn continue_list(state: S<'_>, profile_id: String) -> ApiResult<Vec<ContinueItem>> {
     let dir = game_dir_of(&state, &profile_id)?;
@@ -491,6 +503,21 @@ pub async fn clip_delete(state: S<'_>, profile_id: String, file: String) -> ApiR
 pub async fn clip_reveal(state: S<'_>, profile_id: String, file: String) -> ApiResult<()> {
     let dir = game_dir_of(&state, &profile_id)?;
     blocking(move || reveal(clips::file_path(&dir, &file)?)).await?
+}
+
+/// Вертикальная копия клипа. Само видео идёт телом запроса, профиль и файл — заголовками (`encodeURIComponent`).
+#[tauri::command]
+pub async fn clip_save_vertical(state: S<'_>, request: tauri::ipc::Request<'_>) -> ApiResult<String> {
+    let header = |name: &str| {
+        let value = request.headers().get(name).and_then(|v| v.to_str().ok()).unwrap_or_default();
+        percent_encoding::percent_decode_str(value).decode_utf8().map(|v| v.to_string()).unwrap_or_default()
+    };
+    let (profile_id, file) = (header("x-profile"), header("x-file"));
+    let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
+        return Err(ApiError::invalid_input("Нет видео"));
+    };
+    let (dir, data) = (game_dir_of(&state, &profile_id)?, data.clone());
+    blocking(move || clips::save_vertical(&dir, &file, &data)).await?
 }
 
 /// Проводник с выделенным файлом.

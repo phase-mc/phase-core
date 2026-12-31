@@ -5,10 +5,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.client.resources.PlayerSkin;
-//? if >=1.21.11
+//? if >=1.21.9
 /*import net.minecraft.core.ClientAsset;*/
 import net.minecraft.resources.ResourceLocation;
-//? if >=1.21.11
+//? if >=1.21.9
 /*import net.minecraft.world.entity.player.PlayerModelType;*/
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -197,7 +197,7 @@ public final class LocalSkin {
 
     /** Skin texture and model for previews; falls back to the default skin of the session UUID. */
     public ResourceLocation skinTexture() {
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*return skin != null ? skin : fallback().body().texturePath();
         *///?} else {
         return skin != null ? skin : fallback().texture();
@@ -205,7 +205,7 @@ public final class LocalSkin {
     }
 
     public boolean slim() {
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*return skin != null ? slim : fallback().model() == PlayerModelType.SLIM;
         *///?} else {
         return skin != null ? slim : fallback().model() == PlayerSkin.Model.SLIM;
@@ -231,7 +231,7 @@ public final class LocalSkin {
         if (!local) {
             return null;
         }
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*return new PlayerSkin(
                 skin != null ? new ClientAsset.ResourceTexture(skin, skin) : original.body(),
                 cape != null ? new ClientAsset.ResourceTexture(cape, cape) : original.cape(),

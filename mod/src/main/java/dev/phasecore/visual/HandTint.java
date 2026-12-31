@@ -7,7 +7,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.Sheets;
 
-//? if >=1.21.11 && <26.1
+//? if >=1.21.9 && <26.1
 /*import it.unimi.dsi.fastutil.objects.Object2ObjectSortedMaps;*/
 
 import java.util.IdentityHashMap;
@@ -20,7 +20,7 @@ import java.util.Map;
  */
 //? if >=26.1 {
 /*public final class HandTint {
-*///?} else if >=1.21.11 {
+*///?} else if >=1.21.9 {
 /*public final class HandTint extends MultiBufferSource.BufferSource {
 *///?} else {
 public final class HandTint implements MultiBufferSource {
@@ -31,8 +31,9 @@ public final class HandTint implements MultiBufferSource {
     private final Map<RenderType, Tinted> wrappers = new IdentityHashMap<>();
     //? if >=26.1 {
     /*private boolean tinting;
-    *///?} else if >=1.21.11 {
+    *///?} else if >=1.21.9 {
     /*private MultiBufferSource.BufferSource base;
+    private Object collected;
     private boolean tinting;
     *///?} else {
     private MultiBufferSource base;
@@ -44,7 +45,7 @@ public final class HandTint implements MultiBufferSource {
     private float alpha = 1f;
 
     private HandTint() {
-        //? if >=1.21.11 && <26.1
+        //? if >=1.21.9 && <26.1
         /*super(null, Object2ObjectSortedMaps.emptyMap());*/
     }
 
@@ -87,19 +88,37 @@ public final class HandTint implements MultiBufferSource {
     public static VertexConsumer through(RenderType layer, VertexConsumer vertices) {
         return INSTANCE.tinting ? INSTANCE.wrap(layer, vertices) : vertices;
     }
-    *///?} else if >=1.21.11 {
-    /*/^* The game collects both hands and draws them at once; from here to {@link #end} its provider is wrapped. ^/
-    public static void start() {
+    *///?} else if >=1.21.9 {
+    /*/^*
+     * Both hands are collected into {@code nodes} and drawn from there: by the game at once, by a shader mod with nodes
+     * of its own sometimes only later. So the tint belongs to the nodes and ends when they are drawn.
+     ^/
+    public static void start(Object nodes) {
         INSTANCE.tinting = prepare();
+        INSTANCE.collected = nodes;
     }
 
-    /^* The provider to draw with now: the game's own when nothing is tinted. ^/
-    public static MultiBufferSource.BufferSource through(MultiBufferSource.BufferSource consumers) {
-        if (!INSTANCE.tinting || consumers == INSTANCE) {
+    /^* The provider to draw {@code nodes} with: the game's own when these are not the tinted hands. ^/
+    public static MultiBufferSource.BufferSource through(MultiBufferSource.BufferSource consumers, Object nodes) {
+        if (!INSTANCE.tinting || INSTANCE.collected != nodes || consumers == INSTANCE) {
             return consumers;
         }
         INSTANCE.base = consumers;
         return INSTANCE;
+    }
+
+    /^* The nodes are drawn. ^/
+    public static void drawn(Object nodes) {
+        if (INSTANCE.collected == nodes) {
+            end();
+        }
+    }
+
+    /^* The hands are collected; without a shader pack the game has drawn them by now too. ^/
+    public static void collected() {
+        if (!ShadowPass.shaderPackInUse()) {
+            end();
+        }
     }
     *///?} else {
     /** The provider to draw one hand with: the game's own when nothing is tinted. */
@@ -138,7 +157,9 @@ public final class HandTint implements MultiBufferSource {
         seeThrough = false;
         //? if <26.1
         INSTANCE.base = null;
-        //? if >=1.21.11
+        //? if >=1.21.9 && <26.1
+        /*INSTANCE.collected = null;*/
+        //? if >=1.21.9
         /*INSTANCE.tinting = false;*/
     }
 
@@ -168,7 +189,7 @@ public final class HandTint implements MultiBufferSource {
         return t;
     }
 
-    //? if >=1.21.11 && <26.1 {
+    //? if >=1.21.9 && <26.1 {
     /*@Override
     public void endLastBatch() {
         base.endLastBatch();
@@ -221,14 +242,16 @@ public final class HandTint implements MultiBufferSource {
             return this;
         }
 
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*@Override
         public VertexConsumer setColor(int argb) {
             delegate.setColor(tinted(argb));
             return this;
         }
+        *///?}
 
-        @Override
+        //? if >=1.21.11 {
+        /*@Override
         public VertexConsumer setLineWidth(float width) {
             delegate.setLineWidth(width);
             return this;

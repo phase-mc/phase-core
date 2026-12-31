@@ -12,7 +12,12 @@
   import { formatLength } from "../lib/format";
   import { t } from "../lib/i18n/index.svelte";
 
-  let { clip }: { clip: ClipInfo } = $props();
+  /** `hold` — поверх открыто другое окно: клип стоит на паузе. */
+  let { clip, hold = false }: { clip: ClipInfo; hold?: boolean } = $props();
+
+  $effect(() => {
+    if (hold) video?.pause();
+  });
 
   let root: HTMLDivElement;
   let video = $state<HTMLVideoElement | null>(null);
@@ -248,41 +253,11 @@
   .slide {
     flex: 1;
     min-width: 0;
-    height: 24px;
-    margin: 0;
-    background: none;
-    cursor: pointer;
-    appearance: none;
-  }
-  .slide:disabled {
-    cursor: default;
-    opacity: 0.4;
   }
   .volume {
     flex: 0 0 84px;
   }
-  .slide::-webkit-slider-runnable-track {
-    height: 4px;
-    border-radius: 2px;
-    background: linear-gradient(90deg, var(--acc) var(--p), var(--track) var(--p));
-  }
   .full .slide::-webkit-slider-runnable-track {
     background: linear-gradient(90deg, var(--acc) var(--p), color-mix(in srgb, var(--on-art) 28%, transparent) var(--p));
-  }
-  .slide::-webkit-slider-thumb {
-    width: 14px;
-    height: 14px;
-    margin-top: -5px;
-    border: 0;
-    border-radius: 9999px;
-    background: var(--acc);
-    appearance: none;
-  }
-  .slide:focus-visible {
-    outline: none;
-  }
-  .slide:focus-visible::-webkit-slider-thumb {
-    outline: 2px solid var(--acc);
-    outline-offset: 2px;
   }
 </style>

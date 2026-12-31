@@ -133,7 +133,7 @@ public final class FriendInvite {
         /*boolean ok = server.publishServer(MinecraftServer.MultiplayerScope.LAN, false, port);
         *///?} else {
         GameType mode = client.gameMode != null ? client.gameMode.getPlayerMode() : GameType.SURVIVAL;
-        //? if >=26.1 {
+        //? if >=26.2 {
         /*boolean ok = server.publishServer(MinecraftServer.MultiplayerScope.LAN, mode, false, port);
         *///?} else {
         boolean ok = server.publishServer(mode, false, port);

@@ -883,3 +883,37 @@ dialog.modal.wide {
   animation-delay: 0ms !important;
   transition-duration: 1ms !important;
 }
+
+/* Ползунок: дорожка с заполнением до `--p`. Родной рисует тёмную дорожку и в светлой теме. */
+.slide {
+  height: 24px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  appearance: none;
+}
+.slide:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+.slide::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--acc) var(--p), var(--track) var(--p));
+}
+.slide::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--acc);
+  appearance: none;
+}
+.slide:focus-visible {
+  outline: none;
+}
+.slide:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}

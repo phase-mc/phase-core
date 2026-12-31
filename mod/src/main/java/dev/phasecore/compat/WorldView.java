@@ -37,7 +37,7 @@ public final class WorldView {
     public static void refresh(Minecraft client) {
         //? if >=26.1 {
         /*// here the HUD is collected before the world is drawn, so the frame's matrix is put together as the world does it
-        GameRenderState state = client.gameRenderer.gameRenderState();
+        GameRenderState state = client.gameRenderer.getGameRenderState();
         CameraRenderState camera = state.levelRenderState.cameraRenderState;
         BOB.pushPose();
         GameRendererAccessor renderer = (GameRendererAccessor) client.gameRenderer;

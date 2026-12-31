@@ -7,10 +7,15 @@ import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+//? if >=26.2 {
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import net.minecraft.client.renderer.BindGroupLayouts;
+//?} else {
+/*import com.mojang.blaze3d.shaders.UniformType;
+import com.mojang.blaze3d.vertex.VertexFormat;
+*///?}
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.LayeringTransform;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
@@ -23,7 +28,7 @@ import net.minecraft.resources.Identifier;
 //? if >=26.3 && <26.4 {
 /*import net.minecraft.client.renderer.oit.OitPipelineSet;
 *///?}
-//? if <26.4 {
+//? if >=26.2 && <26.4 {
 import com.mojang.renderpearl.api.GpuFormat;
 //?}
 
@@ -37,11 +42,16 @@ import java.util.Optional;
  * the better transparency of 26.3 every see-through layer is drawn in three stages, each with a pipeline of its own.
  */
 public final class LayerTypes {
-    private static final DepthStencilState TESTED = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false);
-    private static final DepthStencilState WRITTEN = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true);
+    /** Nearer to the eye: the game keeps its depth the other way round since 26.2. */
+    //? if >=26.2 {
+    private static final CompareOp NEARER = CompareOp.GREATER_THAN_OR_EQUAL;
+    //?} else
+    /*private static final CompareOp NEARER = CompareOp.LESS_THAN_OR_EQUAL;*/
+    private static final DepthStencilState TESTED = new DepthStencilState(NEARER, false);
+    private static final DepthStencilState WRITTEN = new DepthStencilState(NEARER, true);
     private static final DepthStencilState IGNORED = new DepthStencilState(CompareOp.ALWAYS_PASS, false);
     private static final ColorTargetState BLENDED = new ColorTargetState(BlendFunction.TRANSLUCENT);
-    //? if >=26.4 {
+    //? if >=26.4 || <26.2 {
     /*private static final ColorTargetState UNSEEN = new ColorTargetState(Optional.of(BlendFunction.TRANSLUCENT), 0);
     *///?} else {
     private static final ColorTargetState UNSEEN = new ColorTargetState(Optional.of(BlendFunction.TRANSLUCENT), GpuFormat.RGBA8_UNORM, 0);
@@ -62,12 +72,18 @@ public final class LayerTypes {
     private static RenderPipeline.Builder quadPipeline(String name) {
         return RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
                 .withLocation(Identifier.fromNamespaceAndPath("phase-core", "pipeline/" + name))
+                //? if >=26.2 {
                 .withBindGroupLayout(BindGroupLayouts.PROJECTION)
                 .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
-                .withVertexShader("core/position_color")
-                .withFragmentShader("core/position_color")
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
                 .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                //?} else {
+                /*.withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+                .withUniform("Projection", UniformType.UNIFORM_BUFFER)
+                .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS)
+                *///?}
+                .withVertexShader("core/position_color")
+                .withFragmentShader("core/position_color")
                 .withCull(false);
     }
 

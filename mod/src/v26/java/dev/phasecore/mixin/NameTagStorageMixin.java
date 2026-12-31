@@ -7,11 +7,15 @@ import dev.phasecore.compat.NameTags;
 //? if >=26.3 {
 /*import net.minecraft.client.gui.Font;
 *///?}
+//? if >=26.2 {
 import net.minecraft.client.renderer.SubmitNodeCollection;
+//?} else
+/*import net.minecraft.client.renderer.SubmitNodeStorage;*/
 //? if <26.3 {
 import net.minecraft.client.renderer.feature.NameTagFeatureRenderer;
 //?}
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 //? if >=26.3 {
@@ -20,9 +24,18 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Names above players (Nametags): size, plate and shadow of a name when the game takes it for drawing. */
+//? if >=26.2 {
 @Mixin(SubmitNodeCollection.class)
+//?} else
+/*@Mixin(NameTagFeatureRenderer.Storage.class)*/
 public abstract class NameTagStorageMixin {
-    @Inject(method = "submitNameTag", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;scale(FFF)V",
+    @Unique
+    //? if >=26.2 {
+    private static final String TAKE = "submitNameTag";
+    //?} else
+    /*private static final String TAKE = "add";*/
+
+    @Inject(method = TAKE, at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;scale(FFF)V",
             shift = At.Shift.AFTER))
     private void phasecore$size(CallbackInfo ci, @Local(argsOnly = true) PoseStack matrices) {
         float size = NameTags.size();
@@ -33,7 +46,7 @@ public abstract class NameTagStorageMixin {
         }
     }
 
-    @ModifyExpressionValue(method = "submitNameTag", at = @At(value = "INVOKE",
+    @ModifyExpressionValue(method = TAKE, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/state/OptionsRenderState;getBackgroundOpacity(F)F"))
     private float phasecore$plate(float opacity) {
         return NameTags.plate(opacity);
@@ -49,11 +62,20 @@ public abstract class NameTagStorageMixin {
     }
     *///?} else {
     /** The first text made here is the bright one, drawn without its plate; only a name seen through walls has it. */
-    @ModifyExpressionValue(method = "submitNameTag", at = @At(value = "NEW", ordinal = 0,
+    //? if >=26.2 {
+    @ModifyExpressionValue(method = TAKE, at = @At(value = "NEW", ordinal = 0,
             target = "net/minecraft/client/renderer/feature/NameTagFeatureRenderer$Submit"))
     private NameTagFeatureRenderer.Submit phasecore$shadow(NameTagFeatureRenderer.Submit bright) {
         NameTags.bright(bright);
         return bright;
     }
+    //?} else {
+    /*@ModifyExpressionValue(method = TAKE, at = @At(value = "NEW", ordinal = 0,
+            target = "net/minecraft/client/renderer/SubmitNodeStorage$NameTagSubmit"))
+    private SubmitNodeStorage.NameTagSubmit phasecore$shadow(SubmitNodeStorage.NameTagSubmit bright) {
+        NameTags.bright(bright);
+        return bright;
+    }
+    *///?}
     //?}
 }

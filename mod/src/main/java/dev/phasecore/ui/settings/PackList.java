@@ -50,7 +50,7 @@ final class PackList implements Form.Block {
     private PackSelectionModel organizer() {
         if (organizer == null) {
             Minecraft mc = Minecraft.getInstance();
-            //? if >=1.21.11 {
+            //? if >=1.21.9 {
             /*organizer = new PackSelectionModel(entry -> {
             }, this::icon, mc.getResourcePackRepository(), manager -> mc.options.updateResourcePacks(manager));
             *///?} else {

@@ -11,7 +11,7 @@
   import Moon from "../components/ui/Moon.svelte";
   import Popover from "../components/ui/Popover.svelte";
   import Segmented from "../components/ui/Segmented.svelte";
-  import { api, type ContinueItem, type CrashInfo, type FpsPreset, type ScreenshotInfo } from "../lib/api";
+  import { api, type ContinueItem, type CrashInfo, type FpsPreset, type ScreenshotInfo, type ServerStatus } from "../lib/api";
   import { cardKey, continueCards, pickCurrent } from "../lib/continue";
   import { formatAgo, formatDuration, formatGb, formatNumber } from "../lib/format";
   import { t, tk } from "../lib/i18n/index.svelte";
@@ -160,6 +160,41 @@
     return parts.join(" · ");
   }
 
+  // Живой статус серверов из ряда: пока раздел на экране, раз в минуту и только вне игры.
+  let statuses = $state<Record<string, ServerStatus>>({});
+  const watched = $derived(cards.filter((c) => c.kind === "server").map((c) => c.target).join("\n"));
+  const watching = $derived(app.page === "play" && phase === "idle");
+  $effect(() => {
+    const id = profile?.id;
+    const list = watched ? watched.split("\n") : [];
+    if (!id || !list.length || !watching) return;
+    let alive = true;
+    const ask = () => {
+      if (document.hidden) return;
+      for (const address of list) {
+        api
+          .serverStatus(id, address)
+          .then((s) => alive && (statuses[address] = s))
+          .catch(() => alive && delete statuses[address]);
+      }
+    };
+    ask();
+    const timer = setInterval(ask, 60_000);
+    document.addEventListener("visibilitychange", ask);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", ask);
+    };
+  });
+
+  function serverText(s: ServerStatus): string {
+    if (!s.online) return t("play.srvOffline");
+    const parts = [s.players !== null && s.maxPlayers !== null ? t("play.srvPlayers", { n: formatNumber(s.players), max: formatNumber(s.maxPlayers) }) : t("play.srvOnline")];
+    if (s.pingMs !== null) parts.push(t("play.srvPing", { ms: s.pingMs }));
+    return parts.join(" · ");
+  }
+
   function whenOf(c: ContinueItem): string {
     if (c.lastPlayedAt) return formatAgo(c.lastPlayedAt, now);
     return c.kind === "server" ? t("play.notJoined") : "";
@@ -212,6 +247,10 @@
     <div class="meta fade-up">
       {#if current}
         <span>{metaOf(current)}</span>
+        {#if current.kind === "server" && statuses[current.target]}
+          {@const live = statuses[current.target]}
+          <span class="live"><i class:up={live.online} aria-hidden="true"></i>{serverText(live)}</span>
+        {/if}
         {#if whenOf(current)}<span class="when">{whenOf(current)}</span>{/if}
       {:else if profile}
         <span>{profile.core ? t("play.coreMeta", { preset: tk(`presets.${profile.fpsPreset}`) }) : t("play.noCore")}</span>
@@ -321,6 +360,7 @@
           {#each cards as c, i (cardKey(c))}
             {@const on = current !== null && cardKey(current) === cardKey(c)}
             {@const src = cover(c, i)}
+            {@const live = c.kind === "server" ? statuses[c.target] : undefined}
             <button
               class="ccard"
               class:on
@@ -339,7 +379,11 @@
               <span class="kind">{#if c.kind === "server"}<Server size={11} />{/if}{c.kind === "world" ? t("play.kindWorld") : t("play.kindServer")}</span>
               <span class="cbody">
                 <span class="cname truncate-1">{c.name}</span>
-                <span class="cwhen truncate-1">{whenOf(c) || metaOf(c)}</span>
+                {#if live}
+                  <span class="cwhen live"><i class:up={live.online} aria-hidden="true"></i><span class="truncate-1">{serverText(live)}</span></span>
+                {:else}
+                  <span class="cwhen truncate-1">{whenOf(c) || metaOf(c)}</span>
+                {/if}
               </span>
             </button>
           {/each}
@@ -752,6 +796,24 @@
     margin-top: 3px;
     color: #c9c4bb;
     font-size: 12.5px;
+  }
+  .live {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .live i {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    border: 1.5px solid currentColor;
+  }
+  .live i.up {
+    border-color: transparent;
+    background: var(--ok);
   }
 
   /* ---------------------------------------------------------------- фон: листание и версия */

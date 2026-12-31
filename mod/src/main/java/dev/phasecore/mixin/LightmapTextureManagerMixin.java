@@ -22,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.At;
 //?}
 public abstract class LightmapTextureManagerMixin {
     /** Which option read by the update is the gamma: it comes after the darkness effect. */
-    //? if >=1.21.11 && <26.1 {
+    //? if >=1.21.9 && <26.1 {
     /*private static final int GAMMA = 2;
     *///?} else {
     private static final int GAMMA = 1;

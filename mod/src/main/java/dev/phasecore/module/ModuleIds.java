@@ -33,6 +33,13 @@ public final class ModuleIds {
     /** Sprint status on the HUD; its widget has the same id. */
     public static final String SPRINT_STATUS = "sprint_status";
 
+    /** The chat: time of a message, repeats in one line, a longer history. */
+    public static final String CHAT = "chat";
+    public static final String CLOCK = "clock";
+    public static final String SPEED = "speed";
+    public static final String COMBO = "combo";
+    public static final String REACH = "reach";
+
     public static final String CROSSHAIR = "crosshair";
     public static final String TARGET_HUD = "target_hud";
     public static final String HIT_EFFECTS = "hit_effects";
@@ -64,7 +71,7 @@ public final class ModuleIds {
     public static final List<String> MODS = List.of(
             ZOOM, FREELOOK, FULLBRIGHT, HITBOX,
             CPS, KEYSTROKES, ARMOR, POTIONS, COOLDOWNS, ITEM_COUNTER,
-            FPS, PING, COORDINATES, SATURATION, SPRINT_STATUS,
+            FPS, PING, COORDINATES, SATURATION, SPRINT_STATUS, CLOCK, SPEED, COMBO, REACH, CHAT,
             TOGGLE_SPRINT, LOCK_SLOT, CONTAINER_PREVIEW, SEARCH, SCREENSHOTS, SOUNDS, STREAMER,
             QUIET_BACKGROUND, FAST_SCREENS);
 

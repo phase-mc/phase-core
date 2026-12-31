@@ -2,14 +2,14 @@ package dev.phasecore.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.phasecore.Features;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.ScreenEffectRenderer;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.world.effect.MobEffects;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -17,8 +17,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Clean view: first-person fire is lowered, or hidden when it cannot hurt; no water texture on the screen. */
 @Mixin(ScreenEffectRenderer.class)
 public abstract class InGameOverlayRendererMixin {
-    @Inject(method = "submitFire", at = @At("HEAD"), cancellable = true)
-    private static void phasecore$fireStart(PoseStack matrices, SubmitNodeCollector queue, TextureAtlasSprite sprite, CallbackInfo ci) {
+    @Unique
+    //? if >=26.2 {
+    private static final String FIRE = "submitFire";
+    //?} else
+    /*private static final String FIRE = "renderFire";*/
+
+    @Unique
+    //? if >=26.2 {
+    private static final String WATER = "submitWater";
+    //?} else
+    /*private static final String WATER = "renderWater";*/
+
+    @Inject(method = FIRE, at = @At("HEAD"), cancellable = true)
+    private static void phasecore$fireStart(CallbackInfo ci, @Local(argsOnly = true) PoseStack matrices) {
         Minecraft client = Minecraft.getInstance();
         Features.fireShifted = false;
         if (Features.on(Features.cleanView) && Features.cleanView.safeFire.on() && client.player != null
@@ -33,15 +45,15 @@ public abstract class InGameOverlayRendererMixin {
         }
     }
 
-    @Inject(method = "submitWater", at = @At("HEAD"), cancellable = true)
+    @Inject(method = WATER, at = @At("HEAD"), cancellable = true)
     private static void phasecore$noWater(CallbackInfo ci) {
         if (Features.on(Features.cleanView) && Features.cleanView.water.on()) {
             ci.cancel();
         }
     }
 
-    @Inject(method = "submitFire", at = @At("RETURN"))
-    private static void phasecore$fireEnd(PoseStack matrices, SubmitNodeCollector queue, TextureAtlasSprite sprite, CallbackInfo ci) {
+    @Inject(method = FIRE, at = @At("RETURN"))
+    private static void phasecore$fireEnd(CallbackInfo ci, @Local(argsOnly = true) PoseStack matrices) {
         if (Features.fireShifted) {
             Features.fireShifted = false;
             matrices.popPose();

@@ -124,13 +124,19 @@ public final class GameCompat {
 
     /** Whether the player has hidden the HUD (F1). */
     public static boolean hudHidden(Minecraft client) {
+        //? if >=26.2 {
         return client.gui.hud.isHidden();
+        //?} else
+        /*return client.options.hideGui;*/
     }
 
     public static void hideHud(Minecraft client, boolean hidden) {
+        //? if >=26.2 {
         if (client.gui.hud.isHidden() != hidden) {
             client.gui.hud.toggle();
         }
+        //?} else
+        /*client.options.hideGui = hidden;*/
     }
 
     /** Opens a folder in the file manager of the system. */
@@ -162,7 +168,10 @@ public final class GameCompat {
     // ---- camera ---------------------------------------------------------------------------------
 
     public static Camera camera(Minecraft client) {
+        //? if >=26.2 {
         return client.gameRenderer.mainCamera();
+        //?} else
+        /*return client.gameRenderer.getMainCamera();*/
     }
 
     /** What the camera is in. */
@@ -210,12 +219,18 @@ public final class GameCompat {
 
     /** Builds every visible part of the world anew. */
     public static void rebuildWorld(Minecraft client) {
+        //? if >=26.2 {
         client.levelExtractor.allChanged();
+        //?} else
+        /*client.levelRenderer.allChanged();*/
     }
 
     /** True when the world around the player is drawn and nothing is still being built. */
     public static boolean worldDrawn(Minecraft client) {
+        //? if >=26.2 {
         return client.levelExtractor.countRenderedSections() > 10 && client.levelRenderer.hasRenderedAllSections();
+        //?} else
+        /*return client.levelRenderer.countRenderedSections() > 10 && client.levelRenderer.hasRenderedAllSections();*/
     }
 
     /** Phase of the moon in the sky of this world, 0 (full) to 7. */
@@ -305,7 +320,10 @@ public final class GameCompat {
 
     /** The picture the game is drawn into. */
     public static RenderTarget frame(Minecraft client) {
+        //? if >=26.2 {
         return client.gameRenderer.mainRenderTarget();
+        //?} else
+        /*return client.getMainRenderTarget();*/
     }
 
     /** Hands the picture of {@code target} to {@code ready}, which owns it from then on. */

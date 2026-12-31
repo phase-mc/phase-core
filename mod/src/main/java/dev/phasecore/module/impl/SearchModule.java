@@ -1,5 +1,6 @@
 package dev.phasecore.module.impl;
 
+import dev.phasecore.compat.ChatMessages;
 import dev.phasecore.compat.GuiPose;
 import dev.phasecore.mixin.ChatLinesAccessor;
 import dev.phasecore.mixin.ContainerBoundsAccessor;
@@ -216,11 +217,7 @@ public final class SearchModule extends Module {
             return message;
         }
         Component content = GameText.highlight(message.content(), query, ThemeAccent.current());
-        //? if >=26.1 {
-        /*return new GuiMessage(message.addedTime(), content, message.signature(), message.source(), message.tag());
-        *///?} else {
-        return new GuiMessage(message.addedTime(), content, message.signature(), message.tag());
-        //?}
+        return ChatMessages.with(message, content);
     }
 
     // ---- containers -----------------------------------------------------------------------------
@@ -395,7 +392,7 @@ public final class SearchModule extends Module {
             *///?} else {
             ScreenEvents.afterRender(screen).register((s, context, mouseX, mouseY, delta) -> draw(s, context));
             //?}
-            //? if >=1.21.11 {
+            //? if >=1.21.9 {
             /*ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> click(s, event.x(), event.y(), field -> field.mouseClicked(event, false)));
             ScreenMouseEvents.allowMouseRelease(screen).register((s, event) -> release());
             *///?} else {

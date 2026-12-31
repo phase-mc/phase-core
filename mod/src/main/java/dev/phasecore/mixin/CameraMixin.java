@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
-//? if >=1.21.11
+//? if >=1.21.9
 /*import org.spongepowered.asm.mixin.injection.Slice;*/
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
@@ -20,7 +20,7 @@ public abstract class CameraMixin {
     //? if >=26.1 {
     /*@ModifyArg(method = "alignWithEntity", index = 0, slice = @Slice(to = @At(value = "CONSTANT", args = "floatValue=180.0", ordinal = 0)),
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setRotation(FF)V"))
-    *///?} else if >=1.21.11 {
+    *///?} else if >=1.21.9 {
     /*@ModifyArg(method = "setup", index = 0, slice = @Slice(to = @At(value = "CONSTANT", args = "floatValue=180.0", ordinal = 0)),
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setRotation(FF)V"))
     *///?} else {
@@ -34,7 +34,7 @@ public abstract class CameraMixin {
     //? if >=26.1 {
     /*@ModifyArg(method = "alignWithEntity", index = 1, slice = @Slice(to = @At(value = "CONSTANT", args = "floatValue=180.0", ordinal = 0)),
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setRotation(FF)V"))
-    *///?} else if >=1.21.11 {
+    *///?} else if >=1.21.9 {
     /*@ModifyArg(method = "setup", index = 1, slice = @Slice(to = @At(value = "CONSTANT", args = "floatValue=180.0", ordinal = 0)),
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setRotation(FF)V"))
     *///?} else {

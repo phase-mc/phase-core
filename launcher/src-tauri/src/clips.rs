@@ -174,6 +174,26 @@ pub fn delete(game_dir: &Path, file: &str, recycle: impl FnOnce(&Path) -> ApiRes
     Ok(())
 }
 
+/// Вертикальная копия клипа, которую собрало окно: `<клип>-vertical.mp4` рядом, при повторе — `_1`, `_2`…
+/// Пишется через временный файл, поэтому обрыв не оставит в списке половину видео.
+pub fn save_vertical(game_dir: &Path, file: &str, data: &[u8]) -> ApiResult<String> {
+    let source = file_path(game_dir, file)?;
+    if data.get(4..8) != Some(b"ftyp".as_slice()) || movie_head(&mut std::io::Cursor::new(data)).is_none() {
+        return Err(ApiError::invalid_input("Это не видео MP4"));
+    }
+    let stem = source.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+    let dir = game_dir.join("clips");
+    let name = (0..1000)
+        .map(|n| if n == 0 { format!("{stem}-vertical.mp4") } else { format!("{stem}-vertical_{n}.mp4") })
+        .find(|n| std::fs::symlink_metadata(dir.join(n)).is_err())
+        .ok_or_else(|| ApiError::new(ErrorCode::Io, "Слишком много копий этого клипа"))?;
+    if !is_clip_name(&name) {
+        return Err(ApiError::invalid_input("Недопустимое имя файла"));
+    }
+    crate::net::write_atomic(&dir.join(&name), data)?;
+    Ok(name)
+}
+
 /// Профиль и файл из адреса видео; само имя проверяет `file_path`.
 fn target(path: &str) -> Option<(String, String)> {
     let path = percent_encoding::percent_decode_str(path.strip_prefix('/')?).decode_utf8().ok()?;
@@ -278,6 +298,21 @@ mod tests {
         assert_eq!(list("default", d.path(), 1).len(), 1);
         let v = serde_json::to_value(&l[1]).unwrap();
         assert!(v["profileId"] == "default" && v["durationMs"] == 30_400 && v["takenAt"].as_i64().unwrap() > 0);
+    }
+
+    #[test]
+    fn saves_vertical_copy_next_to_the_clip() {
+        let d = TempDir::new("clips-vertical");
+        let dir = d.path().join("clips");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("a.mp4"), clip(1000)).unwrap();
+        assert_eq!(save_vertical(d.path(), "a.mp4", &clip(500)).unwrap(), "a-vertical.mp4");
+        assert_eq!(save_vertical(d.path(), "a.mp4", &clip(700)).unwrap(), "a-vertical_1.mp4");
+        assert_eq!(std::fs::read(dir.join("a-vertical.mp4")).unwrap(), clip(500));
+        for (file, data) in [("a.mp4", b"not a movie".to_vec()), ("b.mp4", clip(1)), ("../a.mp4", clip(1)), ("a.exe", clip(1))] {
+            assert!(save_vertical(d.path(), file, &data).is_err(), "{file}");
+        }
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 3);
     }
 
     #[test]

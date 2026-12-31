@@ -29,12 +29,15 @@ public final class CombatEvents {
 
     public static final FriendHits FRIEND_HITS = new FriendHits();
     public static final TotemCounter TOTEMS = new TotemCounter();
+    public static final HitStreak STREAK = new HitStreak();
 
     private static LivingEntity pending;
     private static int pendingTicks;
     private static int hurtBefore;
     private static Vec3 pendingAt = Vec3.ZERO;
     private static boolean pendingCrit;
+    private static double pendingReach;
+    private static ClientLevel streakWorld;
 
     private static LivingEntity lastHit;
     private static int lastHitTicks;
@@ -57,6 +60,8 @@ public final class CombatEvents {
         hurtBefore = living.hurtTime;
         pendingAt = client.hitResult instanceof EntityHitResult hit && hit.getEntity() == target
                 ? hit.getLocation() : target.getBoundingBox().getCenter();
+        pendingReach = client.hitResult instanceof EntityHitResult hit && hit.getEntity() == target
+                ? player.getEyePosition().distanceTo(pendingAt) : -1;
         pendingCrit = critical(player);
         lastHit = living;
         lastHitTicks = TargetRules.KEEP_AFTER_HIT;
@@ -71,6 +76,10 @@ public final class CombatEvents {
     public static void tick(Minecraft client) {
         ClientLevel world = client.level;
         TOTEMS.world(world);
+        if (world != streakWorld) {
+            streakWorld = world;
+            STREAK.clear();
+        }
         if (world == null || client.player == null) {
             pending = null;
             lastHit = null;
@@ -111,6 +120,7 @@ public final class CombatEvents {
         pending = null;
         boolean seen = client.player != null && !target.isInvisibleTo(client.player);
         damaged(target.getId());
+        STREAK.hit(pendingReach, Motion.millis());
         if (Features.on(Features.hitParticles) && seen) {
             Features.hitParticles.hit(pendingAt, pendingCrit);
         }
@@ -143,6 +153,10 @@ public final class CombatEvents {
             return;
         }
         int me = player.getId();
+        // falls and fire do not end a row, someone's hit does
+        if (packet.entityId() == me && packet.sourceCauseId() >= 0 && packet.sourceCauseId() != me) {
+            STREAK.taken();
+        }
         if (packet.sourceCauseId() == me && packet.entityId() != me) {
             if (pending != null && pending.getId() == packet.entityId()) {
                 confirm(client);

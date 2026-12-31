@@ -17,6 +17,7 @@ import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerCapeModel;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
@@ -46,7 +47,10 @@ public final class PlayerFigure {
 
     /** Tells the game how to draw the picture; once, at the start of the client. */
     public static void register() {
+        //? if >=26.2 {
         PictureInPictureRendererRegistry.register(context -> new Renderer());
+        //?} else
+        /*PictureInPictureRendererRegistry.register(context -> new Renderer(context.bufferSource()));*/
     }
 
     /**
@@ -102,8 +106,19 @@ public final class PlayerFigure {
                            ScreenRectangle bounds) implements PictureInPictureRenderState {
     }
 
+    /** Takes the parts of the figure: since 26.2 the game wants their vertices later, before it at once. */
+    private interface Shapes {
+        void add(PoseStack at, RenderType layer, SubmitNodeCollector.CustomGeometryRenderer shape);
+    }
+
     private static final class Renderer extends PictureInPictureRenderer<Picture> {
         private GpuBuffer studio;
+
+        //? if <26.2 {
+        /*Renderer(net.minecraft.client.renderer.MultiBufferSource.BufferSource consumers) {
+            super(consumers);
+        }
+        *///?}
 
         @Override
         public Class<Picture> getRenderStateClass() {
@@ -121,13 +136,22 @@ public final class PlayerFigure {
         }
 
         @Override
+        //? if >=26.2 {
         protected void renderToTexture(Picture p, PoseStack m, SubmitNodeCollector collector) {
+            Shapes shapes = collector::submitCustomGeometry;
+        //?} else {
+        /*protected void renderToTexture(Picture p, PoseStack m) {
+            Shapes shapes = (at, layer, shape) -> {
+                shape.render(at.last(), bufferSource.getBuffer(layer));
+                bufferSource.endBatch(layer);
+            };
+        *///?}
             m.translate(p.dx(), p.dy(), 0f);
             m.translate(0f, 0.9f, 0f);
             m.mulPose(new Quaternionf().rotateZ((float) Math.PI));
             m.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-6f)));
             studioLight();
-            p.figure().submit(m, collector, p);
+            p.figure().submit(m, shapes, p);
         }
 
         /**
@@ -155,20 +179,20 @@ public final class PlayerFigure {
     }
 
     /** The game takes the shapes now and their vertices later, when another figure may have moved the same model: so it is posed there. */
-    private void submit(PoseStack m, SubmitNodeCollector collector, Picture p) {
+    private void submit(PoseStack m, Shapes shapes, Picture p) {
         Look look = p.look();
         m.mulPose(Axis.YP.rotationDegrees(180f - (180f + look.yaw())));
         m.scale(-1f, -1f, 1f);
         m.scale(0.9375f, 0.9375f, 0.9375f);
         m.translate(0f, -1.501f, 0f);
         int light = 0xF000F0;
-        collector.submitCustomGeometry(m, RenderTypes.entityTranslucent(p.skin()), (at, out) -> {
+        shapes.add(m, RenderTypes.entityTranslucent(p.skin()), (at, out) -> {
             PlayerModel model = model(p.thin());
             pose(model, look);
             model.renderToBuffer(stack(at), out, light, OverlayTexture.NO_OVERLAY, -1);
         });
         if (p.cape() != null && look.shown().test(PlayerModelPart.CAPE)) {
-            collector.submitCustomGeometry(m, RenderTypes.entitySolid(p.cape()), (at, out) -> {
+            shapes.add(m, RenderTypes.entitySolid(p.cape()), (at, out) -> {
                 if (capeModel == null) {
                     capeModel = new PlayerCapeModel(Minecraft.getInstance().getEntityModels().bakeLayer(ModelLayers.PLAYER_CAPE));
                 }

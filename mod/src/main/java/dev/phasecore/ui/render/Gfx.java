@@ -742,7 +742,7 @@ public final class Gfx {
         int y1 = (int) Math.floor((y + offsetY) * unitToGui);
         int x2 = (int) Math.ceil((x + offsetX + w) * unitToGui);
         int y2 = (int) Math.ceil((y + offsetY + h) * unitToGui);
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*// here the game moves the clip area with the matrix, and this one is in GUI pixels already
         ctx.pose().pushMatrix().identity();
         ctx.enableScissor(x1, y1, Math.max(x1, x2), Math.max(y1, y2));
