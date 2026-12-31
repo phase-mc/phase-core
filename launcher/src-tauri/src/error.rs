@@ -18,6 +18,8 @@ pub enum ErrorCode {
     GameRunning,
     Java,
     Launch,
+    /// Fabric не запустит моды профиля: нет библиотеки, не та версия, конфликт.
+    ModsBroken,
     /// Вход Microsoft: отменён, устарел или не удался — и причины, понятные игроку.
     AuthCancelled,
     AuthExpired,

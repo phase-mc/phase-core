@@ -23,6 +23,9 @@ pub struct FabricMeta {
     pub depends: BTreeMap<String, Vec<String>>,
     #[serde(default)]
     pub breaks: BTreeMap<String, Vec<String>>,
+    /// `*`, `client` или `server`; пусто — не указано.
+    #[serde(default)]
+    pub environment: String,
 }
 
 fn preds(v: &serde_json::Value) -> Option<Vec<String>> {
@@ -39,8 +42,14 @@ fn pred_map(v: Option<&serde_json::Value>) -> BTreeMap<String, Vec<String>> {
         .unwrap_or_default()
 }
 
+fn parse_value(text: &str) -> Option<serde_json::Value> {
+    let text = text.trim_start_matches('\u{feff}');
+    // Переносы строк внутри значений Fabric принимает, а строгий разбор — нет.
+    serde_json::from_str(text).or_else(|_| serde_json::from_str(&text.replace(|c: char| c.is_control(), " "))).ok()
+}
+
 pub fn parse_json(text: &str) -> Option<FabricMeta> {
-    let v: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
+    let v = parse_value(text)?;
     let id = v.get("id")?.as_str()?.trim().to_string();
     let version = v.get("version")?.as_str()?.trim().to_string();
     if id.is_empty() || version.is_empty() {
@@ -64,6 +73,7 @@ pub fn parse_json(text: &str) -> Option<FabricMeta> {
         provides,
         depends: pred_map(v.get("depends")),
         breaks: pred_map(v.get("breaks")),
+        environment: v.get("environment").and_then(|e| e.as_str()).unwrap_or_default().to_string(),
     })
 }
 
@@ -78,28 +88,53 @@ pub fn read_zip<R: Read + Seek>(reader: R) -> Option<FabricMeta> {
     parse_json(&text)
 }
 
+/// Мод ли это для Fabric, даже если его описание не разобралось.
+pub fn is_fabric_jar(path: &Path) -> bool {
+    let zip = std::fs::File::open(path).ok().and_then(|f| zip::ZipArchive::new(f).ok());
+    zip.is_some_and(|mut z| z.by_name("fabric.mod.json").is_ok())
+}
+
 pub fn read_jar(path: &Path) -> Option<FabricMeta> {
     read_zip(std::fs::File::open(path).ok()?)
 }
 
-/// Мод и библиотеки, вложенные в его jar (`META-INF/jars/*.jar`, один уровень).
+/// Мод и библиотеки, вложенные в его jar (`META-INF/jars/*.jar`), вместе с вложенными в них.
 pub fn read_jar_with_nested(path: &Path) -> Option<(FabricMeta, Vec<FabricMeta>)> {
-    const MAX_NESTED: u64 = 32 << 20;
     let meta = read_jar(path)?;
-    let mut zip = zip::ZipArchive::new(std::fs::File::open(path).ok()?).ok()?;
     let mut nested = Vec::new();
+    collect_nested(std::fs::File::open(path).ok()?, 3, &mut nested);
+    Some((meta, nested))
+}
+
+fn nested_paths<R: Read + Seek>(zip: &mut zip::ZipArchive<R>) -> Vec<String> {
+    let Ok(entry) = zip.by_name("fabric.mod.json") else { return Vec::new() };
+    let mut text = String::new();
+    if entry.take(MAX_JSON).read_to_string(&mut text).is_err() {
+        return Vec::new();
+    }
+    let jars = parse_value(&text).and_then(|v| v.get("jars")?.as_array().cloned()).unwrap_or_default();
+    jars.iter().filter_map(|j| Some(j.get("file")?.as_str()?.to_string())).collect()
+}
+
+fn collect_nested<R: Read + Seek>(reader: R, depth: u8, nested: &mut Vec<FabricMeta>) {
+    const MAX_NESTED: u64 = 32 << 20;
+    let Ok(mut zip) = zip::ZipArchive::new(reader) else { return };
+    // Обычно библиотеки лежат в META-INF/jars, но Fabric берёт путь из описания мода.
+    let listed = nested_paths(&mut zip);
     for i in 0..zip.len() {
         let Ok(entry) = zip.by_index(i) else { continue };
-        let inner = entry.name().is_ok_and(|n| n.starts_with("META-INF/jars/") && n.ends_with(".jar"));
+        let inner = entry.name().is_ok_and(|n| n.ends_with(".jar") && (n.starts_with("META-INF/jars/") || listed.iter().any(|l| *l == *n)));
         if !inner || entry.size() > MAX_NESTED {
             continue;
         }
         let mut bytes = Vec::new();
         if entry.take(MAX_NESTED).read_to_end(&mut bytes).is_ok() {
             nested.extend(read_jar_bytes(&bytes));
+            if depth > 1 {
+                collect_nested(std::io::Cursor::new(&bytes), depth - 1, nested);
+            }
         }
     }
-    Some((meta, nested))
 }
 
 /// Связи мода: на какие id отвечает (свой, `provides`, вложенные библиотеки) и какие ему нужны.
@@ -204,8 +239,12 @@ impl SemVer {
                 return None;
             }
         }
-        if parts.iter().rev().skip(1).any(|p| p.is_none()) {
-            return None;
+        // `1.x.x` — то же, что `1.x`; в начале и вместе с пре-релизом Fabric подстановку не принимает.
+        if let Some(first) = parts.iter().position(|p| p.is_none()) {
+            if first == 0 || pre.is_some() {
+                return None;
+            }
+            parts.truncate(first + 1);
         }
         Some(SemVer { parts, pre })
     }
@@ -259,6 +298,11 @@ fn cmp_pre(a: &str, b: &str) -> Ordering {
             }
         }
     }
+}
+
+/// Семантическая ли версия: только такие можно сравнивать.
+pub fn is_semver(version: &str) -> bool {
+    SemVer::parse(version, false).is_some()
 }
 
 /// Подходит ли версия хотя бы под один вариант.
@@ -315,12 +359,23 @@ fn matches_term(version: &str, term: &str) -> bool {
 /// Jar с одним `fabric.mod.json` (для тестов).
 #[cfg(test)]
 pub fn test_jar(json: &str) -> Vec<u8> {
+    test_jar_with(json, &[])
+}
+
+/// То же с вложенными библиотеками: имя файла и его `fabric.mod.json`.
+#[cfg(test)]
+pub fn test_jar_with(json: &str, nested: &[(&str, &str)]) -> Vec<u8> {
     use std::io::Write;
     let mut buf = std::io::Cursor::new(Vec::new());
     {
         let mut z = zip::ZipWriter::new(&mut buf);
-        z.start_file("fabric.mod.json", zip::write::SimpleFileOptions::default()).unwrap();
+        let options = zip::write::SimpleFileOptions::default();
+        z.start_file("fabric.mod.json", options).unwrap();
         z.write_all(json.as_bytes()).unwrap();
+        for (name, inner) in nested {
+            z.start_file(format!("META-INF/jars/{name}.jar"), options).unwrap();
+            z.write_all(&test_jar(inner)).unwrap();
+        }
         z.finish().unwrap();
     }
     buf.into_inner()
@@ -344,6 +399,7 @@ mod tests {
         assert!(matches("0.8.15+mc1.21.1", "0.8.x"));
         assert!(matches("0.8.0", "0.8.x"));
         assert!(!matches("0.9.0", "0.8.x"));
+        assert!(matches("1.20.1", "1.x.x") && !matches("2.0", "1.x.x"));
         assert!(matches("0.20.1", ">=0.20.1"));
         assert!(!matches("0.17.2", ">=0.20.1"));
         assert!(matches("1.8.13", "<1.8.14"));
@@ -380,6 +436,12 @@ mod tests {
         assert!(matches("abc", "abc"));
         assert!(!matches("abc", "abd"));
         assert!(!matches("abc", ">=1.0"));
+    }
+
+    #[test]
+    fn a_line_break_inside_a_value_is_not_an_error() {
+        let m = parse_json("{\"id\":\"a\",\n\"version\":\"1\",\"description\":\"one\ntwo\"}").unwrap();
+        assert_eq!((m.id.as_str(), m.version.as_str()), ("a", "1"));
     }
 
     fn meta(json: &str) -> FabricMeta {

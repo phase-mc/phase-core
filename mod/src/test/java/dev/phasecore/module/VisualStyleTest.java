@@ -103,7 +103,7 @@ class VisualStyleTest {
                 .load(new com.google.gson.JsonPrimitive(7f));
         Map<String, String> before = snapshot(modules);
         VisualStyle.Snapshot own = new VisualStyle.Snapshot(modules);
-        VisualStyle.ALL.getFirst().apply(modules);
+        VisualStyle.ALL.get(0).apply(modules);
         assertFalse(before.equals(snapshot(modules)));
         own.restore(modules);
         assertEquals(before, snapshot(modules));

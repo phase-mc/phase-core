@@ -10,6 +10,7 @@
   import { formatCompact, formatNumber } from "../../lib/format";
   import { t, tk } from "../../lib/i18n/index.svelte";
   import { app, errorText } from "../../lib/stores/app.svelte";
+  import ProjectDialog from "./ProjectDialog.svelte";
 
   let { target }: { target: Profile | undefined } = $props();
 
@@ -90,12 +91,38 @@
       category = null;
     }
   });
+  // Запрос, с которым раздел открыли из другого места: например, недостающий мод.
+  $effect(() => {
+    const q = app.modsQuery;
+    if (!active || q === null) return;
+    untrack(() => {
+      app.modsQuery = null;
+      query = q;
+      category = null;
+      clearTimeout(debounce);
+      void load();
+    });
+  });
   function onInput() {
     clearTimeout(debounce);
     debounce = setTimeout(() => load(), 350);
   }
 
-  async function install(hit: CatalogHit) {
+  // Открытая страница проекта. Закрывается, если тип или профиль под ней сменились.
+  let opened = $state<CatalogHit | null>(null);
+  $effect(() => {
+    void kind;
+    void target?.id;
+    if (!active) opened = null;
+    return () => (opened = null);
+  });
+
+  function installStatus(id: string) {
+    if (isPack && app.packProgress && app.packProgress.stage !== "download") return tk(`profiles.wizard.stage.${app.packProgress.stage}`);
+    return `${t("catalog.installing")} ${pct(id)}%`;
+  }
+
+  async function install(hit: CatalogHit, versionId: string | null = null) {
     const profile = target;
     const k = kind;
     if (!profile || installing[hit.projectId]) return;
@@ -107,13 +134,13 @@
     installing = { ...installing, [hit.projectId]: true };
     try {
       if (k === "modpack") {
-        const res = await api.catalogInstallModpack(hit.projectId, null, profile.mcVersion);
+        const res = await api.catalogInstallModpack(hit.projectId, null, profile.mcVersion, versionId);
         app.profiles = res.profiles;
         app.profilesSelected = res.profileId;
         app.toast("ok", t("catalog.packToast", { name: hit.title }));
         if (res.skipped.length) app.toast("info", t("profiles.wizard.skippedToast", { n: res.skipped.length }));
       } else {
-        app.setContent(profile.id, k, await api.catalogInstall(profile.id, hit.projectId, k));
+        app.setContent(profile.id, k, await api.catalogInstall(profile.id, hit.projectId, k, versionId));
         app.toast("ok", t("catalog.installedToast", { name: hit.title, profile: profile.name }), {
           label: t("mods.showInstalled"),
           run: () => app.openMods(profile.id, k, "installed"),
@@ -202,7 +229,7 @@
                     {#if hit.iconUrl}<img src={hit.iconUrl} alt="" loading="lazy" />{:else}<KindIcon size={18} />{/if}
                   </span>
                   <div class="htitle">
-                    <h3 class="truncate-1" title={hit.title}>{hit.title}</h3>
+                    <h3 class="truncate-1" title={hit.title}><button class="open" onclick={() => (opened = hit)}>{hit.title}</button></h3>
                     <span class="caption truncate-1">{hit.author}</span>
                   </div>
                 </div>
@@ -213,13 +240,7 @@
                   {#if hit.installed}
                     <span class="done"><Check size={15} />{isPack ? t("catalog.packInstalled") : t("catalog.installed")}</span>
                   {:else if installing[hit.projectId]}
-                    <span class="installing num truncate-1">
-                      {#if isPack && app.packProgress && app.packProgress.stage !== "download"}
-                        {tk(`profiles.wizard.stage.${app.packProgress.stage}`)}
-                      {:else}
-                        {t("catalog.installing")} {pct(hit.projectId)}%
-                      {/if}
-                    </span>
+                    <span class="installing num truncate-1">{installStatus(hit.projectId)}</span>
                   {:else}
                     <button
                       class="btn btn-accent btn-sm"
@@ -245,6 +266,19 @@
     </div>
   </div>
 </div>
+
+{#if target}
+  <ProjectDialog
+    hit={opened}
+    {kind}
+    profile={target}
+    busy={!!opened && !!installing[opened.projectId]}
+    locked={lockedByGame || (isPack && Object.keys(installing).length > 0)}
+    status={opened ? installStatus(opened.projectId) : ""}
+    oninstall={install}
+    onclose={() => (opened = null)}
+  />
+{/if}
 
 <Popover bind:this={sortPop} placement="bottom-end" width={230}>
   {#snippet children(close)}
@@ -352,7 +386,36 @@
     gap: 12px;
     padding-bottom: 8px;
   }
+  /* Вся карточка открывает страницу проекта; кнопка установки лежит выше. */
+  .open {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .open::after {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--r-card);
+    content: "";
+  }
+  .open:focus-visible {
+    outline: none;
+  }
+  .open:focus-visible::after {
+    outline: 2px solid var(--acc);
+    outline-offset: -2px;
+  }
+  .hfoot .btn {
+    position: relative;
+    z-index: 1;
+  }
   .hit {
+    position: relative;
     display: flex;
     flex-direction: column;
     overflow: hidden;

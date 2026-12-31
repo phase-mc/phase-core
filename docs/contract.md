@@ -47,7 +47,7 @@
   "profileId": "default",
   "profileName": "Основной",
   "fpsPreset": "balanced",
-  "launcherVersion": "0.12.0",
+  "launcherVersion": "0.13.0",
   "accent": "sun",
   "theme": "dark"
 }
@@ -155,6 +155,7 @@ type ErrorCode =
   | "invalid_nick" | "nick_not_found" | "network" | "io" | "invalid_image"
   | "invalid_input" | "not_found" | "busy" | "last_profile" | "game_running"
   | "java" | "launch" | "unknown"
+  | "mods_broken"  // Fabric не запустит моды профиля, подробности — `mods_check`
   | "auth_cancelled" | "auth_expired" | "auth_failed" | "auth_no_game" | "auth_no_xbox" | "auth_age" | "auth_region"  // вход Microsoft
   | "update_rejected";  // обновление лаунчера не подписано нашим ключом
 
@@ -230,6 +231,8 @@ interface CatalogHit {
   iconUrl: string | null; galleryUrl: string | null; categories: string[];
   installed: boolean;                 // уже есть в указанном профиле; для модпака — есть профиль с pack.projectId
 }
+interface ProjectVersion { id: string; number: string; channel: "release" | "beta" | "alpha"; published: string; sizeBytes: number | null; installed: boolean }
+interface ProjectPage { body: string; shots: { url: string; title: string | null }[]; license: string | null; updated: string | null; versions: ProjectVersion[] }
 interface CatalogPage { hits: CatalogHit[]; total: number; offset: number; limit: number }
 
 interface SkinEntry { id: string; name: string; source: "mojang" | "file" | "builtin"; nick: string | null; slim: boolean; addedAt: number }
@@ -290,6 +293,7 @@ type LanSession =
   | { role: "guest"; online: boolean; address: string; world: string; mcVersion: string | null; hostName: string | null }
 interface CompanionStatus { available: boolean; version: string | null; fileName: string | null; error: string | null }  // есть ли сборка для fabric и версии активного профиля
 
+interface ModProblem { kind: "missing" | "disabled" | "version" | "conflict" | "game" | "loader" | "java"; file: string; id: string; name: string; need: string; needName: string; wants: string[]; found: string | null; needFile: string | null; fixFile: string | null }  // мод name не запустится из-за need; wants — подходящие версии (пусто — любая), found — стоящая; needFile — её файл, если это отдельный мод; fixFile — выключенный файл, который достаточно включить
 interface CulpritSearch { step: number; stepsLeft: number; on: string[]; off: string[]; found: string[] | null; unread: string[] }  // on/off — имена подозреваемых, включённых и выключенных сейчас; found — ответ; unread — файлы без читаемого fabric.mod.json, в поиске не участвуют
 interface VersionChangeItem { file: string; name: string; iconUrl: string | null; result: "keep" | "update" | "disable"; newVersion: string | null }
 interface VersionChange { mods: VersionChangeItem[]; unpinned: string[] } // unpinned — моды, с которых смена версии снимет закрепление
@@ -325,6 +329,8 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 | `profiles_list` | — | `ProfilesState` | |
 | `list_game_versions` | — | `GameVersion[]` | релизы Mojang от 1.16.5, под которые есть стабильный Fabric, новые сверху; кэш `<appData>/game-versions.json` на час; если списка нет ни в сети, ни в кэше, создание профиля на другой версии отвечает `network` |
 | `profile_create` | `name, base?: ProfileBase, mcVersion?: string` | `ProfilesState` | имя 1..32 символа после trim; `base` по умолчанию `phase`, `mcVersion` — `1.21.1`; новый профиль становится активным |
+| `mods_check` | `profileId, refused: boolean` | `ModProblem[]` | моды, с которыми Fabric остановит запуск; `refused: false` не считает проблемой то, что лаунчер сам ставит при старте |
+| `mods_install_need` | `profileId, need, wants: string[], replace?: string` | `InstalledItem[]` | ставит мод по id из `fabric.mod.json`: берёт проект Modrinth с таким слагом и верит только содержимому файла; если самая свежая версия не подходит под `wants`, смотрит до четырёх прежних (такая закрепляется); `replace` — файл не той версии, он выключается; нет точного совпадения — `not_found`; `game_running` |
 | `culprit_state` | `profileId` | `CulpritSearch \| null` | идёт ли поиск виновного мода |
 | `culprit_start` | `profileId` | `CulpritSearch` | меньше двух включённых модов — `invalid_input`; поиск уже идёт — `busy` |
 | `culprit_answer` | `profileId, broken: boolean` | `CulpritSearch` | осталась ли проблема с тем, что включено сейчас |
@@ -353,8 +359,9 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 | `mod_group_delete` | `profileId, id` | `ModGroup[]` | сами моды не трогает |
 | `mod_group_set_enabled` | `profileId, id, enabled` | `{ items: InstalledItem[], groups: ModGroup[] }` | все моды набора или ни одного: если файл не переименовался, уже переименованные возвращаются, а команда отдаёт `io`; `game_running`, `busy` (идёт поиск виновного мода) |
 | `catalog_search` | `query: CatalogQuery, profileId, mcVersion?: string` | `CatalogPage` | Modrinth `/v2/search`, фасеты из раздела 5; плохая `category` — `invalid_input` |
-| `catalog_install` | `profileId, projectId, kind` | `InstalledItem[]` | версия под Minecraft профиля (release → beta → alpha), обязательные зависимости модов, проверка хэша, события `content://progress`. Закреплённый мод — `invalid_input`. |
-| `catalog_install_modpack` | `projectId, name?: string \| null, mcVersion?: string` | `PackImportResult` | последняя версия под `mcVersion` (по умолчанию — версия активного профиля) + fabric, primary `.mrpack` только с `https://cdn.modrinth.com/`, проверка хэша, затем импорт как `profile_import_mrpack`; `pack.projectId = projectId`, `pack.version` — номер версии; `not_found`, если подходящей версии нет |
+| `catalog_project` | `profileId, projectId, kind` | `ProjectPage` | страница проекта: описание (Markdown автора до 60 КБ, интерфейс показывает из него только текст), снимки с `https://cdn.modrinth.com/`, версии под Minecraft профиля в порядке предпочтения |
+| `catalog_install` | `profileId, projectId, kind, versionId?: string \| null` | `InstalledItem[]` | версия под Minecraft профиля (release → beta → alpha), обязательные зависимости модов, проверка хэша, события `content://progress`. Закреплённый мод без `versionId` — `invalid_input`. `versionId` — версия, выбранная игроком: если она не первая в списке, мод закрепляется. |
+| `catalog_install_modpack` | `projectId, name?: string \| null, mcVersion?: string \| null, versionId?: string \| null` | `PackImportResult` | последняя версия под `mcVersion` (по умолчанию — версия активного профиля) + fabric, primary `.mrpack` только с `https://cdn.modrinth.com/`, проверка хэша, затем импорт как `profile_import_mrpack`; `pack.projectId = projectId`, `pack.version` — номер версии; `not_found`, если подходящей версии нет |
 | `core_status` | `profileId` | `CoreModStatus[]` | без сети |
 | `skins_list` | — | `SkinLibrary` | |
 | `skin_add_nick` | `nick` | `SkinLibrary` | Mojang API + кэш; `invalid_nick`, `nick_not_found`, `network`; новый скин становится активным |
@@ -372,7 +379,7 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 | `cape_texture` | `id` | `string` | data URL |
 | `system_info` | — | `SystemInfo` | |
 | `cache_info` / `cache_clear` | — | `CacheInfo` | чистит только `<appData>/cache` и кэш поиска |
-| `game_play` | `profileId, quick?: QuickPlay` | `PlayResult` | `busy`, если уже `preparing`/`running`; весь конвейер раздела 5; возвращается после старта процесса. `quick` — сразу в мир (`--quickPlaySingleplayer <папка>`, папка должна быть в `saves`, иначе `not_found`) или на сервер (`--quickPlayMultiplayer <host[:port]>`, только `[A-Za-z0-9.-]`, порт 1–65535, ≤ 255 символов, иначе `invalid_input`); вход на сервер пишется в `.phase/play.json`. Версии до 1.20 прямого входа не умеют: игра открывается в главном меню, ответ `quickPlay: false` |
+| `game_play` | `profileId, quick?: QuickPlay, anyway?: boolean` | `PlayResult` | `busy`, если уже `preparing`/`running`; `mods_broken`, если с этими модами Fabric не запустится (`anyway` пропускает проверку); весь конвейер раздела 5; возвращается после старта процесса. `quick` — сразу в мир (`--quickPlaySingleplayer <папка>`, папка должна быть в `saves`, иначе `not_found`) или на сервер (`--quickPlayMultiplayer <host[:port]>`, только `[A-Za-z0-9.-]`, порт 1–65535, ≤ 255 символов, иначе `invalid_input`); вход на сервер пишется в `.phase/play.json`. Версии до 1.20 прямого входа не умеют: игра открывается в главном меню, ответ `quickPlay: false` |
 | `shortcut_create` | `profileId, target: QuickPlay \| null, name` | `{ fileName }` | `.lnk` на рабочем столе: `phase-core-launcher.exe --play <profileId>` и `--world <папка>` или `--server <адрес>`; профиль и цель проверяются до записи; чужой файл с таким именем не перезаписывается; `invalid_input`, если версия игры не умеет прямой вход |
 | `launch_intent` | — | `LaunchIntent \| null` | просьба ярлыка, отдаётся один раз; игру запускает интерфейс через `game_play` |
 | `profile_worlds` | `profileId` | `WorldInfo[]` | `saves/*/level.dat` (gzip NBT), по `lastPlayed` убыв.; битые миры пропускаются |
@@ -515,7 +522,7 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 - **Сеть.** Таймауты: подключение 15 с, чтение 30 с. Не больше 3 повторов. Бесконечных ожиданий нет.
 
 ### Обновление лаунчера
-- Описание выпуска — `https://github.com/phase-mc/phase-core/releases/latest/download/latest.json`: `{"version":"0.12.0","file":"Phase.Core_0.12.0_x64-setup.exe","sha256":"…","signature":"…"}`. Его пишет `launcher/scripts/update-manifest.mjs` в сборке выпуска. Проверка — один раз при старте; без сети ничего не показывается, данных о пользователе запрос не несёт.
+- Описание выпуска — `https://github.com/phase-mc/phase-core/releases/latest/download/latest.json`: `{"version":"0.13.0","file":"Phase.Core_0.13.0_x64-setup.exe","sha256":"…","signature":"…"}`. Его пишет `launcher/scripts/update-manifest.mjs` в сборке выпуска. Проверка — один раз при старте; без сети ничего не показывается, данных о пользователе запрос не несёт.
 - `signature` — подпись minisign с версией внутри: старый подписанный установщик под видом нового не проходит. Закрытый ключ — только в секрете репозитория `TAURI_SIGNING_PRIVATE_KEY`, открытый — в переменной `PHASE_UPDATE_PUBKEY` и попадает в сборку.
 - Нет ключа в сборке или подписи в выпуске — лаунчер ничего не ставит сам, только открывает страницу выпуска.
 

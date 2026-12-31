@@ -22,6 +22,12 @@ import org.lwjgl.glfw.GLFW;
  * in game), immediate-mode input, one popover at a time and a toast line.
  */
 public abstract class PhaseScreen extends GameScreen {
+    //? if <1.21 {
+    /*private static final net.minecraft.client.renderer.PanoramaRenderer PANORAMA =
+            new net.minecraft.client.renderer.PanoramaRenderer(net.minecraft.client.gui.screens.TitleScreen.CUBE_MAP);
+    private static final net.minecraft.resources.ResourceLocation PANORAMA_OVERLAY =
+            new net.minecraft.resources.ResourceLocation("textures/gui/title/background/panorama_overlay.png");
+    *///?}
     protected final Screen parent;
     protected final Ui ui = new Ui();
     protected UiScale scale;
@@ -98,9 +104,13 @@ public abstract class PhaseScreen extends GameScreen {
             /*extractPanorama(context);
             *///?} else if >=26.1 {
             /*extractPanorama(context, delta);
-            *///?} else {
+            *///?} else if >=1.21 {
             renderPanorama(context, delta);
-            //?}
+            //?} else {
+            /*PANORAMA.render(delta, 1f);
+            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+            context.blit(PANORAMA_OVERLAY, 0, 0, width, height, 0f, 0f, 16, 128, 16, 128);
+            *///?}
             if (!Motion.instant()) {
                 blurBehind(context, delta);
             }

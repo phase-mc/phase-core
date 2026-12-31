@@ -169,10 +169,10 @@ public final class ChinaHat extends Module {
             float z0 = WorldLayers.SIN[s] * r;
             float x1 = WorldLayers.COS[s + 1] * r;
             float z1 = WorldLayers.SIN[s + 1] * r;
-            v.addVertex(e, 0f, ty, 0f).setColor(tip);
-            v.addVertex(e, x0, y0, z0).setColor(fill[s]);
-            v.addVertex(e, x1, y0, z1).setColor(fill[s + 1]);
-            v.addVertex(e, 0f, ty, 0f).setColor(tip);
+            WorldLayers.point(v, e, 0f, ty, 0f, tip);
+            WorldLayers.point(v, e, x0, y0, z0, fill[s]);
+            WorldLayers.point(v, e, x1, y0, z1, fill[s + 1]);
+            WorldLayers.point(v, e, 0f, ty, 0f, tip);
         }
         // the brim: a thin flat band just outside the cone, sloping on with it
         float ro = r + RIM * k;
@@ -182,10 +182,10 @@ public final class ChinaHat extends Module {
             float s0 = WorldLayers.SIN[s];
             float c1 = WorldLayers.COS[s + 1];
             float s1 = WorldLayers.SIN[s + 1];
-            v.addVertex(e, c0 * r, y0, s0 * r).setColor(rim[s]);
-            v.addVertex(e, c0 * ro, yo, s0 * ro).setColor(rim[s]);
-            v.addVertex(e, c1 * ro, yo, s1 * ro).setColor(rim[s + 1]);
-            v.addVertex(e, c1 * r, y0, s1 * r).setColor(rim[s + 1]);
+            WorldLayers.point(v, e, c0 * r, y0, s0 * r, rim[s]);
+            WorldLayers.point(v, e, c0 * ro, yo, s0 * ro, rim[s]);
+            WorldLayers.point(v, e, c1 * ro, yo, s1 * ro, rim[s + 1]);
+            WorldLayers.point(v, e, c1 * r, y0, s1 * r, rim[s + 1]);
         }
     }
 }

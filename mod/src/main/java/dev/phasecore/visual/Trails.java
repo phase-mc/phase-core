@@ -296,10 +296,10 @@ public final class Trails extends Module {
             float yB = py[i] - sy * w;
             float zB = pz[i] - sz * w;
             if (i > 0 && strips == 1) {
-                v.addVertex(e, lxA, lyA, lzA).setColor(cAPrev);
-                v.addVertex(e, xA, yA, zA).setColor(cA);
-                v.addVertex(e, xB, yB, zB).setColor(cB);
-                v.addVertex(e, lxB, lyB, lzB).setColor(cBPrev);
+                WorldLayers.point(v, e, lxA, lyA, lzA, cAPrev);
+                WorldLayers.point(v, e, xA, yA, zA, cA);
+                WorldLayers.point(v, e, xB, yB, zB, cB);
+                WorldLayers.point(v, e, lxB, lyB, lzB, cBPrev);
             } else if (i > 0) {
                 // shader packs may paint a whole triangle with the colour of one vertex: a warm and a dark edge on the
                 // same quad would turn into saw teeth, so here every strip has one colour across
@@ -307,10 +307,10 @@ public final class Trails extends Module {
                     float k0 = (float) s / strips;
                     float k1 = (float) (s + 1) / strips;
                     int c = Colors.lerp(cA, cB, (s + 0.5f) / strips);
-                    v.addVertex(e, lxA + (lxB - lxA) * k0, lyA + (lyB - lyA) * k0, lzA + (lzB - lzA) * k0).setColor(c);
-                    v.addVertex(e, xA + (xB - xA) * k0, yA + (yB - yA) * k0, zA + (zB - zA) * k0).setColor(c);
-                    v.addVertex(e, xA + (xB - xA) * k1, yA + (yB - yA) * k1, zA + (zB - zA) * k1).setColor(c);
-                    v.addVertex(e, lxA + (lxB - lxA) * k1, lyA + (lyB - lyA) * k1, lzA + (lzB - lzA) * k1).setColor(c);
+                    WorldLayers.point(v, e, lxA + (lxB - lxA) * k0, lyA + (lyB - lyA) * k0, lzA + (lzB - lzA) * k0, c);
+                    WorldLayers.point(v, e, xA + (xB - xA) * k0, yA + (yB - yA) * k0, zA + (zB - zA) * k0, c);
+                    WorldLayers.point(v, e, xA + (xB - xA) * k1, yA + (yB - yA) * k1, zA + (zB - zA) * k1, c);
+                    WorldLayers.point(v, e, lxA + (lxB - lxA) * k1, lyA + (lyB - lyA) * k1, lzA + (lzB - lzA) * k1, c);
                 }
             }
             lxA = xA;

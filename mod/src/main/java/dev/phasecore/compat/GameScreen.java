@@ -49,6 +49,17 @@ public abstract class GameScreen extends Screen {
         //?}
     }
 
+    //? if <1.21 {
+    /*@Override
+    public final boolean mouseScrolled(double mouseX, double mouseY, double amount) {
+        return mouseScrolled(mouseX, mouseY, 0, amount);
+    }
+
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        return false;
+    }
+    *///?}
+
     protected boolean typed(char chr) {
         return false;
     }
@@ -70,9 +81,11 @@ public abstract class GameScreen extends Screen {
             context.nextStratum();
             renderBlurredBackground(context);
         }
-        *///?} else {
+        *///?} else if >=1.21 {
         renderBlurredBackground(delta);
-        //?}
+        //?} else {
+        /*MenuBlur.draw(context, delta);
+        *///?}
     }
 
     /** Draws the whole screen; the cursor is in GUI pixels, {@code delta} in ticks since the last frame. */
@@ -177,7 +190,10 @@ public abstract class GameScreen extends Screen {
     }
     *///?} else {
     @Override
+    //? if >=1.21 {
     public final void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    //?} else
+    /*public final void renderBackground(GuiGraphics context) {*/
         // drawn in frame()
     }
 

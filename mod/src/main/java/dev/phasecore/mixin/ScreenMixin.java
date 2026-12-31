@@ -10,6 +10,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** "Fast screens": menus skip the full-screen blur pass. */
 @Mixin(Screen.class)
 public abstract class ScreenMixin {
+    // before 1.21 the game draws no blur of its own, and MenuBlur looks at the module itself
+    //? if >=1.21 {
     //? if >=26.1 {
     /*@Inject(method = "extractBlurredBackground", at = @At("HEAD"), cancellable = true)
     *///?} else {
@@ -20,4 +22,5 @@ public abstract class ScreenMixin {
             ci.cancel();
         }
     }
+    //?}
 }

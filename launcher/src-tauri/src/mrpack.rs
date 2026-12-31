@@ -554,13 +554,16 @@ pub async fn install_from_catalog(
     project_id: String,
     name: Option<String>,
     mc: &str,
+    version_id: Option<&str>,
 ) -> ApiResult<PackImportResult> {
     if !is_modrinth_id(&project_id) {
         return Err(ApiError::invalid_input("Некорректный id проекта"));
     }
     emit(sink.as_ref(), "read", 0, 1, Some("Ищем версию модпака".into()));
     let found = content::fetch_versions_for(&state.client, &project_id, &["fabric"], mc).await?;
-    let (version, file) = content::pick_version_for(&found, &["fabric"], ".mrpack", mc)
+    let (version, file) = content::suitable_versions_for(&found, &["fabric"], ".mrpack", mc)
+        .into_iter()
+        .find(|(v, _)| version_id.is_none_or(|id| v.id == id))
         .ok_or_else(|| ApiError::not_found(format!("У модпака нет версии под Minecraft {mc} и Fabric")))?;
     if !is_cdn_url(&file.url) {
         return Err(ApiError::invalid_input("Файл модпака не с официального CDN Modrinth"));

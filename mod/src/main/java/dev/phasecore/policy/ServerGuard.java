@@ -1,5 +1,6 @@
 package dev.phasecore.policy;
 
+import dev.phasecore.compat.ServerState;
 import dev.phasecore.hud.Notices;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.ModuleIds;
@@ -73,7 +74,7 @@ public final class ServerGuard {
     private void join(ClientPacketListener handler, Minecraft client) {
         ServerData info = handler.getServerData();
         boolean own = client.hasSingleplayerServer();
-        boolean fresh = SESSION.joined(handler.getConnection(), !own && (info == null || !info.isRealm()));
+        boolean fresh = SESSION.joined(handler.getConnection(), !own && (info == null || !ServerState.realm(info)));
         InetAddress remote = handler.getConnection().getRemoteAddress() instanceof InetSocketAddress a ? a.getAddress() : null;
         apply(own ? Where.OWN_WORLD : new Where(false, info != null && info.isLan(), SESSION.host(),
                 info == null ? null : info.ip, remote));

@@ -59,10 +59,18 @@ public abstract class CameraMixin {
 
     //? if >=26.1 {
     /*@ModifyArg(method = "alignWithEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;getMaxZoom(F)F"))
-    *///?} else {
-    @ModifyArg(method = "setup", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;getMaxZoom(F)F"))
-    //?}
     private float phasecore$distance(float distance) {
         return distance * Features.smooth.cameraDistance();
     }
+    *///?} else if >=1.21 {
+    @ModifyArg(method = "setup", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;getMaxZoom(F)F"))
+    private float phasecore$distance(float distance) {
+        return distance * Features.smooth.cameraDistance();
+    }
+    //?} else {
+    /*@ModifyArg(method = "setup", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;getMaxZoom(D)D"))
+    private double phasecore$distance(double distance) {
+        return distance * Features.smooth.cameraDistance();
+    }
+    *///?}
 }

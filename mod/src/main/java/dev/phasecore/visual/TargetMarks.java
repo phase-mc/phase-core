@@ -35,10 +35,10 @@ final class TargetMarks {
                 continue;
             }
             float t0 = thick * 0.55f;
-            v.addVertex(e, WorldLayers.COS[s] * (r - t0), WorldLayers.SIN[s] * (r - t0), 0f).setColor(base);
-            v.addVertex(e, WorldLayers.COS[s] * r, WorldLayers.SIN[s] * r, 0f).setColor(base);
-            v.addVertex(e, WorldLayers.COS[s + 1] * r, WorldLayers.SIN[s + 1] * r, 0f).setColor(base);
-            v.addVertex(e, WorldLayers.COS[s + 1] * (r - t0), WorldLayers.SIN[s + 1] * (r - t0), 0f).setColor(base);
+            WorldLayers.point(v, e, WorldLayers.COS[s] * (r - t0), WorldLayers.SIN[s] * (r - t0), 0f, base);
+            WorldLayers.point(v, e, WorldLayers.COS[s] * r, WorldLayers.SIN[s] * r, 0f, base);
+            WorldLayers.point(v, e, WorldLayers.COS[s + 1] * r, WorldLayers.SIN[s + 1] * r, 0f, base);
+            WorldLayers.point(v, e, WorldLayers.COS[s + 1] * (r - t0), WorldLayers.SIN[s + 1] * (r - t0), 0f, base);
         }
         for (int k = 0; k < ARC; k++) {
             int s = Math.floorMod(lead - ARC + 1 + k, n);
@@ -48,10 +48,10 @@ final class TargetMarks {
             float w1 = thick * (0.55f + 0.75f * u1 * u1);
             int c0 = Colors.withAlpha(edge(accent, 0.35f * u0 * u0), alpha * (0.2f + 0.8f * u0 * u0));
             int c1 = Colors.withAlpha(edge(accent, 0.35f * u1 * u1), alpha * (0.2f + 0.8f * u1 * u1));
-            v.addVertex(e, WorldLayers.COS[s] * (r - w0), WorldLayers.SIN[s] * (r - w0), 0f).setColor(c0);
-            v.addVertex(e, WorldLayers.COS[s] * r, WorldLayers.SIN[s] * r, 0f).setColor(c0);
-            v.addVertex(e, WorldLayers.COS[s + 1] * r, WorldLayers.SIN[s + 1] * r, 0f).setColor(c1);
-            v.addVertex(e, WorldLayers.COS[s + 1] * (r - w1), WorldLayers.SIN[s + 1] * (r - w1), 0f).setColor(c1);
+            WorldLayers.point(v, e, WorldLayers.COS[s] * (r - w0), WorldLayers.SIN[s] * (r - w0), 0f, c0);
+            WorldLayers.point(v, e, WorldLayers.COS[s] * r, WorldLayers.SIN[s] * r, 0f, c0);
+            WorldLayers.point(v, e, WorldLayers.COS[s + 1] * r, WorldLayers.SIN[s + 1] * r, 0f, c1);
+            WorldLayers.point(v, e, WorldLayers.COS[s + 1] * (r - w1), WorldLayers.SIN[s + 1] * (r - w1), 0f, c1);
         }
         // the terminator itself: a short bright stroke across the ring at the head of the arc
         int s = Math.floorMod(lead + 1, n);
@@ -82,10 +82,10 @@ final class TargetMarks {
             }
             float r0 = r + w * Math.max(0f, c0);
             float r1 = r + w * Math.max(0f, c1);
-            v.addVertex(e, c0 * r, WorldLayers.SIN[s] * r, 0f).setColor(rim);
-            v.addVertex(e, c0 * r0, WorldLayers.SIN[s] * r0, 0f).setColor(rim);
-            v.addVertex(e, c1 * r1, WorldLayers.SIN[s + 1] * r1, 0f).setColor(rim);
-            v.addVertex(e, c1 * r, WorldLayers.SIN[s + 1] * r, 0f).setColor(rim);
+            WorldLayers.point(v, e, c0 * r, WorldLayers.SIN[s] * r, 0f, rim);
+            WorldLayers.point(v, e, c0 * r0, WorldLayers.SIN[s] * r0, 0f, rim);
+            WorldLayers.point(v, e, c1 * r1, WorldLayers.SIN[s + 1] * r1, 0f, rim);
+            WorldLayers.point(v, e, c1 * r, WorldLayers.SIN[s + 1] * r, 0f, rim);
         }
     }
 

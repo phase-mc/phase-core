@@ -19,6 +19,9 @@ import type {
   CoreModStatus,
   CrashInfo,
   CulpritSearch,
+  CatalogKind,
+  ModProblem,
+  ProjectPage,
   EventMap,
   FriendList,
   GameState,
@@ -49,6 +52,34 @@ import type {
 // ?noconfigs=1 — без конфигов, ?nofriends=1 — без друзей.
 let culprit: CulpritSearch | null = null;
 const params = new URLSearchParams(typeof location === "undefined" ? "" : location.search);
+const modProblem = (kind: ModProblem["kind"], name: string, more: Partial<ModProblem>): ModProblem => ({
+  kind,
+  file: `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.jar`,
+  id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+  name,
+  need: "",
+  needName: "",
+  wants: [],
+  found: null,
+  needFile: null,
+  fixFile: null,
+  ...more,
+});
+let modProblems: ModProblem[] = !params.has("modproblems")
+  ? []
+  : [
+      modProblem("missing", "Litematica", { need: "malilib", needName: "malilib", wants: [">=0.21.0"] }),
+      modProblem("version", "MiniHUD", { need: "cloth-config", needName: "Cloth Config", wants: [">=15.0"], found: "11.1.118", needFile: "cloth-config.jar" }),
+      modProblem("conflict", "Better Clouds", { need: "sodium-extra", needName: "Sodium Extra", found: "0.6.0", needFile: "sodium-extra.jar" }),
+      ...(params.get("modproblems") === "many"
+        ? [
+            modProblem("game", "Falling Leaves", { need: "minecraft", needName: "Minecraft", wants: ["~1.20.1"], found: "1.21.1" }),
+            modProblem("disabled", "Mod Menu", { need: "placeholder-api", needName: "Placeholder API", fixFile: "placeholder-api.jar.disabled" }),
+            modProblem("missing", "Rare Mod With A Very Long Name For The Card", { need: "secret_lib", needName: "secret_lib" }),
+            modProblem("java", "Next Gen", { need: "java", needName: "Java", wants: [">=25"], found: "21" }),
+          ]
+        : []),
+    ];
 
 const listeners = new Map<string, Set<(p: unknown) => void>>();
 
@@ -408,7 +439,7 @@ function contentOf(pid: string) {
       }));
     if (pid === "default") {
       mods.push(
-        { fileName: "phase-core-0.12.0.jar", name: "Phase Core", version: "0.12.0", enabled: true, managed: true, projectId: null, iconUrl: null, sizeBytes: 412_000, pinned: false },
+        { fileName: "phase-core-0.13.0.jar", name: "Phase Core", version: "0.13.0", enabled: true, managed: true, projectId: null, iconUrl: null, sizeBytes: 412_000, pinned: false },
         { fileName: "appleskin-fabric-mc1.21-3.0.6.jar", name: "AppleSkin", version: "3.0.6", enabled: true, managed: false, projectId: "EsAfCjCV", iconUrl: null, sizeBytes: 96_000, pinned: false },
         { fileName: "xaeros-minimap-25.2.jar.disabled", name: "Xaero's Minimap", version: "25.2", enabled: false, managed: false, projectId: "1bokaNcj", iconUrl: null, sizeBytes: 2_640_000, pinned: false },
       );
@@ -572,7 +603,7 @@ const SOUNDS: Record<string, ProfileSounds> = {
 const soundsOf = (pid: string) => (SOUNDS[pid] ??= { hit: [], kill: [] });
 
 /** Версии, под которые собран мод Phase Core. */
-const MOD_VERSIONS: string[] = ["1.21", "1.21.1", "1.21.10", "1.21.11", "26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4", "26.4.1"];
+const MOD_VERSIONS: string[] = ["1.20.1", "1.21", "1.21.1", "1.21.10", "1.21.11", "26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4", "26.4.1"];
 
 /** Версии для предпросмотра. */
 const GAME_VERSIONS: GameVersion[] = (
@@ -633,7 +664,7 @@ async function runGame(profileId: string) {
   emit("game://state", game);
   const lines = [
     "[main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.14",
-    "[main/INFO]: Loading 15 mods: phase-core 0.12.0, sodium 0.6.13, lithium 0.15.1, …",
+    "[main/INFO]: Loading 15 mods: phase-core 0.13.0, sodium 0.6.13, lithium 0.15.1, …",
     "[Render thread/INFO]: Setting user: Phase_Player",
     "[Render thread/INFO]: Backend library: LWJGL version 3.3.3",
     "[Render thread/WARN]: Missing sound for event: minecraft:item.goat_horn.play",
@@ -714,6 +745,36 @@ const findProfile = (id: string) => profiles.profiles.find((p) => p.id === id) ?
 const clone = <T>(v: T): T => structuredClone(v);
 
 const handlers: Record<string, (a: never) => unknown> = {
+  // ?modproblems — профиль с модами, с которыми Fabric не запустится; ?modproblems=many — длинный список.
+  mods_check: () => modProblems,
+  mods_install_need: async ({ profileId, need }: { profileId: string; need: string }) => {
+    await new Promise((r) => setTimeout(r, 900));
+    if (need === "secret_lib") fail("not_found", "На Modrinth нет точного совпадения");
+    modProblems = modProblems.filter((p) => p.need !== need && !(p.kind === "game" && p.id === need));
+    return contentOf(profileId).mod;
+  },
+  catalog_project: async ({ profileId, projectId, kind }: { profileId: string; projectId: string; kind: CatalogKind }): Promise<ProjectPage> => {
+    if (params.has("offline")) fail("network");
+    const get = async (path: string) => (await fetch(`https://api.modrinth.com/v2/project/${projectId}${path}`)).json();
+    const loaders = { mod: ["fabric"], modpack: ["fabric"], resourcepack: ["minecraft"], shader: ["iris", "optifine"] }[kind];
+    const q = new URLSearchParams({ loaders: JSON.stringify(loaders), game_versions: JSON.stringify([findProfile(profileId).mcVersion]) });
+    const [p, vs] = await Promise.all([get(""), get(`/version?${q}`)]);
+    const has = kind !== "modpack" && contentOf(profileId)[kind].some((i) => i.projectId === projectId);
+    return {
+      body: p.body,
+      shots: (p.gallery as { url: string; title: string | null; featured: boolean }[]).sort((a, b) => Number(b.featured) - Number(a.featured)).map(({ url, title }) => ({ url, title })),
+      license: p.license?.name || null,
+      updated: p.updated,
+      versions: (vs as Record<string, unknown>[]).map((v, i) => ({
+        id: v.id as string,
+        number: v.version_number as string,
+        channel: v.version_type as "release",
+        published: v.date_published as string,
+        sizeBytes: (v.files as { size: number }[])[0]?.size ?? null,
+        installed: has && i === 0,
+      })),
+    };
+  },
   culprit_state: () => culprit,
   culprit_start: () => (culprit = { step: 1, stepsLeft: 3, on: ["AppleSkin", "Litematica", "Mod Menu"], off: ["MiniHUD", "Replay Mod", "Xaero's Minimap"], found: null, unread: [] }),
   culprit_answer: ({ broken }: { broken: boolean }) => {
@@ -738,9 +799,9 @@ const handlers: Record<string, (a: never) => unknown> = {
   },
   profile_export_mrpack: async () => {
     await new Promise((r) => setTimeout(r, 900));
-    return { linked: 23, inside: ["phase-core-0.12.0.jar", "my-own-mod.jar"], skipped: [] };
+    return { linked: 23, inside: ["phase-core-0.13.0.jar", "my-own-mod.jar"], skipped: [] };
   },
-  launcher_update_check: () => (params.has("update") ? { version: "0.12.0", canInstall: params.get("update") !== "page" } : null),
+  launcher_update_check: () => (params.has("update") ? { version: "0.13.0", canInstall: params.get("update") !== "page" } : null),
   launcher_update_install: async () => {
     for (let i = 0; i <= 100; i += 5) {
       await new Promise((r) => setTimeout(r, 80));
@@ -756,7 +817,7 @@ const handlers: Record<string, (a: never) => unknown> = {
       skins,
       capes,
       system: {
-        appVersion: "0.12.0",
+        appVersion: "0.13.0",
         os: "windows",
         arch: "x86_64",
         totalMemoryMb: 16_384,
@@ -827,7 +888,7 @@ const handlers: Record<string, (a: never) => unknown> = {
     return {
       lines: [
         "[12:04:11] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.14",
-        "[12:04:12] [main/INFO]: Loading 15 mods: phase-core 0.12.0, sodium 0.6.13, lithium 0.15.1, …",
+        "[12:04:12] [main/INFO]: Loading 15 mods: phase-core 0.13.0, sodium 0.6.13, lithium 0.15.1, …",
         "[12:04:15] [Render thread/INFO]: Setting user: Phase_Player",
         "[12:04:16] [Render thread/WARN]: Missing sound for event: minecraft:item.goat_horn.play",
         "[12:04:18] [Render thread/INFO]: [Phase Core] skin.json: скин Phase, плащ Полумесяц",
@@ -1111,8 +1172,9 @@ const handlers: Record<string, (a: never) => unknown> = {
   system_info: () => handlers.app_bootstrap({} as never) && (handlers.app_bootstrap({} as never) as Bootstrap).system,
   cache_info: () => ({ bytes: 46_700_000 }),
   cache_clear: () => ({ bytes: 0 }),
-  game_play: ({ profileId, quick }: { profileId: string; quick: QuickPlay | null }) => {
+  game_play: ({ profileId, quick, anyway }: { profileId: string; quick: QuickPlay | null; anyway?: boolean }) => {
     if (game.phase !== "idle") fail("busy");
+    if (modProblems.length && !anyway) fail("mods_broken", `Fabric не запустит моды: ${modProblems.map((p) => p.name).join(", ")}`);
     if (quick?.kind === "world" && !(WORLDS[profileId] ?? []).some((w) => w.folder === quick.target)) fail("not_found");
     void runGame(profileId);
     return { quickPlay: quick !== null && quickPlayIn(profileId) };

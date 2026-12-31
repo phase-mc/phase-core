@@ -19,8 +19,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class EntityRendererMixin {
     @Inject(method = "renderNameTag", at = @At(value = "INVOKE",
             target = "Lcom/mojang/blaze3d/vertex/PoseStack;scale(FFF)V", shift = At.Shift.AFTER))
-    private void phasecore$size(Entity entity, Component text, PoseStack matrices, MultiBufferSource consumers, int light, float delta,
-                                CallbackInfo ci) {
+    private void phasecore$size(Entity entity, Component text, PoseStack matrices, MultiBufferSource consumers, int light,
+                                /*? if >=1.21 {*/float delta, /*?}*/CallbackInfo ci) {
         float size = Nametags.size(entity);
         if (size != 1f) {
             // the text hangs from its upper edge; growing upwards keeps it clear of the head

@@ -30,6 +30,7 @@ export type ErrorCode =
   | "game_running"
   | "java"
   | "launch"
+  | "mods_broken"
   | "auth_cancelled"
   | "auth_expired"
   | "auth_failed"
@@ -210,6 +211,24 @@ export interface CatalogHit {
   installed: boolean;
 }
 
+export interface ProjectVersion {
+  id: string;
+  number: string;
+  channel: "release" | "beta" | "alpha";
+  published: string;
+  sizeBytes: number | null;
+  installed: boolean;
+}
+
+/** Страница проекта: `body` — чужой Markdown (показываем только текст), версии — подходящие профилю, первая советуется. */
+export interface ProjectPage {
+  body: string;
+  shots: { url: string; title: string | null }[];
+  license: string | null;
+  updated: string | null;
+  versions: ProjectVersion[];
+}
+
 export interface CatalogPage {
   hits: CatalogHit[];
   total: number;
@@ -302,6 +321,24 @@ export interface CulpritSearch {
   found: string[] | null;
   /** Файлы без читаемого описания: в поиске не участвуют. */
   unread: string[];
+}
+
+export type ModProblemKind = "missing" | "disabled" | "version" | "conflict" | "game" | "loader" | "java";
+
+/** Причина, по которой Fabric остановит запуск: мод `name` и то, что ему нужно или мешает (`need`). */
+export interface ModProblem {
+  kind: ModProblemKind;
+  file: string;
+  id: string;
+  name: string;
+  need: string;
+  needName: string;
+  /** Подходящие версии; пусто — любая. */
+  wants: string[];
+  found: string | null;
+  needFile: string | null;
+  /** Выключенный файл, который достаточно включить. */
+  fixFile: string | null;
 }
 
 /** Что станет с модом на другой версии Minecraft. */

@@ -30,7 +30,11 @@ public final class WorldDraw {
         WorldRenderEvents.AFTER_ENTITIES.register(context -> {
             if (context.consumers() instanceof MultiBufferSource.BufferSource consumers && context.matrixStack() != null) {
                 draw.accept(new Frame(context.matrixStack(), consumers, context.camera(),
+                        //? if >=1.21 {
                         context.tickCounter().getGameTimeDeltaPartialTick(false)));
+                        //?} else {
+                        /*context.tickDelta()));
+                        *///?}
             }
         });
     }

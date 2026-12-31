@@ -7,6 +7,7 @@
 // The game folder is build/prod-run/<minecraft>; put a shader pack into its shaderpacks folder and set it in
 // config/iris.properties there (enableShaders=true, shaderPack=<file>.zip). Results of v0.4: docs/checks/v0.4-live.md.
 def shaderMods = [
+        '1.20.1' : ['maven.modrinth:sodium:mc1.20.1-0.5.13-fabric', 'maven.modrinth:iris:1.7.6+1.20.1-fabric'],
         '1.21.1' : ['maven.modrinth:sodium:mc1.21.1-0.8.13-fabric', 'maven.modrinth:iris:1.8.14-beta.1+1.21.1-fabric'],
         '1.21.10': ['maven.modrinth:sodium:mc1.21.10-0.7.3-fabric', 'maven.modrinth:iris:1.9.7+1.21.10-fabric'],
         '1.21.11': ['maven.modrinth:sodium:mc1.21.11-0.8.15-fabric', 'maven.modrinth:iris:1.10.8+1.21.11-fabric'],

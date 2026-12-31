@@ -59,6 +59,15 @@ public final class WorldLayers {
         LayerTypes.lineVertex(v, e, x1, y1, z1, dx, dy, dz, pixels, color);
     }
 
+    /** One corner of a {@link #QUADS} shape: a place and a colour. */
+    static void point(VertexConsumer v, PoseStack.Pose e, float x, float y, float z, int color) {
+        //? if >=1.21 {
+        v.addVertex(e, x, y, z).setColor(color);
+        //?} else {
+        /*v.vertex(e.pose(), x, y, z).color(color).endVertex();
+        *///?}
+    }
+
     /** A soft translucent fill of a box in the current frame of the stack (the hitbox fill). */
     public static void fillBox(MultiBufferSource consumers, PoseStack m, AABB b, int color) {
         box(consumers.getBuffer(QUADS), m.last(), (float) b.minX, (float) b.minY, (float) b.minZ, (float) b.maxX, (float) b.maxY,
@@ -70,47 +79,47 @@ public final class WorldLayers {
         for (int s = 0; s < SEGMENTS; s++) {
             float w0 = moon ? thick * (1f + COS[s]) : thick;
             float w1 = moon ? thick * (1f + COS[s + 1]) : thick;
-            v.addVertex(entry, COS[s] * (r - w0), SIN[s] * (r - w0), 0f).setColor(color);
-            v.addVertex(entry, COS[s] * r, SIN[s] * r, 0f).setColor(color);
-            v.addVertex(entry, COS[s + 1] * r, SIN[s + 1] * r, 0f).setColor(color);
-            v.addVertex(entry, COS[s + 1] * (r - w1), SIN[s + 1] * (r - w1), 0f).setColor(color);
+            point(v, entry, COS[s] * (r - w0), SIN[s] * (r - w0), 0f, color);
+            point(v, entry, COS[s] * r, SIN[s] * r, 0f, color);
+            point(v, entry, COS[s + 1] * r, SIN[s + 1] * r, 0f, color);
+            point(v, entry, COS[s + 1] * (r - w1), SIN[s + 1] * (r - w1), 0f, color);
         }
     }
 
     /** A quad in the XY plane from four corners, all of one colour. */
     static void quad(VertexConsumer v, PoseStack.Pose entry, float x0, float y0, float x1, float y1, float x2, float y2,
                      float x3, float y3, int color) {
-        v.addVertex(entry, x0, y0, 0f).setColor(color);
-        v.addVertex(entry, x1, y1, 0f).setColor(color);
-        v.addVertex(entry, x2, y2, 0f).setColor(color);
-        v.addVertex(entry, x3, y3, 0f).setColor(color);
+        point(v, entry, x0, y0, 0f, color);
+        point(v, entry, x1, y1, 0f, color);
+        point(v, entry, x2, y2, 0f, color);
+        point(v, entry, x3, y3, 0f, color);
     }
 
     /** The six faces of a box, for soft fills. */
     static void box(VertexConsumer v, PoseStack.Pose e, float x0, float y0, float z0, float x1, float y1, float z1, int c) {
-        v.addVertex(e, x0, y0, z0).setColor(c);
-        v.addVertex(e, x1, y0, z0).setColor(c);
-        v.addVertex(e, x1, y0, z1).setColor(c);
-        v.addVertex(e, x0, y0, z1).setColor(c);
-        v.addVertex(e, x0, y1, z0).setColor(c);
-        v.addVertex(e, x0, y1, z1).setColor(c);
-        v.addVertex(e, x1, y1, z1).setColor(c);
-        v.addVertex(e, x1, y1, z0).setColor(c);
-        v.addVertex(e, x0, y0, z0).setColor(c);
-        v.addVertex(e, x0, y1, z0).setColor(c);
-        v.addVertex(e, x1, y1, z0).setColor(c);
-        v.addVertex(e, x1, y0, z0).setColor(c);
-        v.addVertex(e, x0, y0, z1).setColor(c);
-        v.addVertex(e, x1, y0, z1).setColor(c);
-        v.addVertex(e, x1, y1, z1).setColor(c);
-        v.addVertex(e, x0, y1, z1).setColor(c);
-        v.addVertex(e, x0, y0, z0).setColor(c);
-        v.addVertex(e, x0, y0, z1).setColor(c);
-        v.addVertex(e, x0, y1, z1).setColor(c);
-        v.addVertex(e, x0, y1, z0).setColor(c);
-        v.addVertex(e, x1, y0, z0).setColor(c);
-        v.addVertex(e, x1, y1, z0).setColor(c);
-        v.addVertex(e, x1, y1, z1).setColor(c);
-        v.addVertex(e, x1, y0, z1).setColor(c);
+        point(v, e, x0, y0, z0, c);
+        point(v, e, x1, y0, z0, c);
+        point(v, e, x1, y0, z1, c);
+        point(v, e, x0, y0, z1, c);
+        point(v, e, x0, y1, z0, c);
+        point(v, e, x0, y1, z1, c);
+        point(v, e, x1, y1, z1, c);
+        point(v, e, x1, y1, z0, c);
+        point(v, e, x0, y0, z0, c);
+        point(v, e, x0, y1, z0, c);
+        point(v, e, x1, y1, z0, c);
+        point(v, e, x1, y0, z0, c);
+        point(v, e, x0, y0, z1, c);
+        point(v, e, x1, y0, z1, c);
+        point(v, e, x1, y1, z1, c);
+        point(v, e, x0, y1, z1, c);
+        point(v, e, x0, y0, z0, c);
+        point(v, e, x0, y0, z1, c);
+        point(v, e, x0, y1, z1, c);
+        point(v, e, x0, y1, z0, c);
+        point(v, e, x1, y0, z0, c);
+        point(v, e, x1, y1, z0, c);
+        point(v, e, x1, y1, z1, c);
+        point(v, e, x1, y0, z1, c);
     }
 }

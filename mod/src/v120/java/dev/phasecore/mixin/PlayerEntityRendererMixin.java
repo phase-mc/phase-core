@@ -16,7 +16,11 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 @Mixin(PlayerRenderer.class)
 public abstract class PlayerEntityRendererMixin {
     /** A score below the name leaves room for a name of another size. */
+    //? if >=1.21 {
     @ModifyArg(method = "renderNameTag(Lnet/minecraft/client/player/AbstractClientPlayer;Lnet/minecraft/network/chat/Component;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IF)V",
+    //?} else {
+    /*@ModifyArg(method = "renderNameTag(Lnet/minecraft/client/player/AbstractClientPlayer;Lnet/minecraft/network/chat/Component;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+    *///?}
             index = 1, at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;translate(FFF)V"))
     private float phasecore$lineHeight(float y, @Local(argsOnly = true) AbstractClientPlayer player) {
         return y * Nametags.size(player);

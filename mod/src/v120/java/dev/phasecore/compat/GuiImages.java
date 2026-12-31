@@ -22,11 +22,13 @@ public final class GuiImages {
         RenderSystem.disableBlend();
     }
 
+    //? if >=1.21 {
     /** A sprite of the GUI atlas. */
     public static void sprite(GuiGraphics context, ResourceLocation id, int x, int y, int w, int h, float alpha) {
         TextureAtlasSprite sprite = Minecraft.getInstance().getGuiSprites().getSprite(id);
         context.blit(x, y, 0, w, h, sprite, 1f, 1f, 1f, alpha);
     }
+    //?}
 
     /** The icon of a potion effect. */
     public static void effect(GuiGraphics context, Holder<MobEffect> effect, int x, int y, int size) {

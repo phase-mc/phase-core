@@ -1,5 +1,6 @@
 package dev.phasecore.mixin;
 
+//? if >=1.21 {
 import com.mojang.blaze3d.font.GlyphProvider;
 import com.mojang.blaze3d.font.TrueTypeGlyphProvider;
 import dev.phasecore.ui.render.FontRaster;
@@ -30,3 +31,25 @@ public abstract class TrueTypeFontLoaderMixin {
         }
     }
 }
+//?} else {
+/*import com.mojang.blaze3d.font.GlyphProvider;
+import dev.phasecore.ui.render.StbFace;
+import net.minecraft.client.gui.font.providers.TrueTypeGlyphProviderDefinition;
+import net.minecraft.server.packs.resources.ResourceManager;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/^* Marks the faces that come from Phase font files. ^/
+@Mixin(TrueTypeGlyphProviderDefinition.class)
+public abstract class TrueTypeFontLoaderMixin {
+    @Inject(method = "load", at = @At("RETURN"))
+    private void phasecore$markFace(ResourceManager resourceManager, CallbackInfoReturnable<GlyphProvider> cir) {
+        TrueTypeGlyphProviderDefinition self = (TrueTypeGlyphProviderDefinition) (Object) this;
+        if (cir.getReturnValue() instanceof StbFace face && "phase-core".equals(self.location().getNamespace())) {
+            face.phasecore$use(self.size());
+        }
+    }
+}
+*///?}

@@ -1,6 +1,7 @@
 package dev.phasecore.mixin;
 
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import com.llamalad7.mixinextras.sugar.Local;
 import dev.phasecore.Features;
 import net.minecraft.client.GuiMessage;
 import net.minecraft.client.Minecraft;
@@ -22,6 +23,14 @@ import java.util.List;
  */
 @Mixin(ChatComponent.class)
 public abstract class ChatHudMixin {
+    //? if >=1.21 {
+    private static final String ADD_LINES = "addMessageToDisplayQueue";
+    private static final String REBUILD = "refreshTrimmedMessages";
+    //?} else {
+    /*private static final String ADD_LINES = "addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;ILnet/minecraft/client/GuiMessageTag;Z)V";
+    private static final String REBUILD = "refreshTrimmedMessage";
+    *///?}
+
     @Shadow
     @Final
     private Minecraft minecraft;
@@ -43,24 +52,32 @@ public abstract class ChatHudMixin {
     private GuiMessage.Line phasecore$newest;
 
     @Shadow
+    protected abstract boolean isChatFocused();
+
+    @Shadow
     private int getLineHeight() {
         throw new AssertionError();
     }
 
     /** The chat is visible and has lines from here on; the matrix is still the plain GUI one. */
+    //? if >=1.21 {
     @Inject(method = "render", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/util/profiling/ProfilerFiller;push(Ljava/lang/String;)V", shift = At.Shift.AFTER))
-    private void phasecore$plate(GuiGraphics context, int tick, int mouseX, int mouseY, boolean focused, CallbackInfo ci) {
+    //?} else {
+    /*@Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;guiHeight()I", ordinal = 0))
+    *///?}
+    private void phasecore$plate(CallbackInfo ci, @Local(argsOnly = true) GuiGraphics context, @Local(argsOnly = true, ordinal = 0) int tick) {
         if (Features.glass.chatOn()) {
-            Features.glass.chatPlate(context, minecraft, (ChatComponent) (Object) this, trimmedMessages, chatScrollbarPos, getLineHeight(), tick, focused);
+            Features.glass.chatPlate(context, minecraft, (ChatComponent) (Object) this, trimmedMessages, chatScrollbarPos, getLineHeight(), tick,
+                    isChatFocused());
         }
     }
 
     /** New lines rise from behind the lower edge of the chat, never over the hotbar. */
     @Inject(method = "render", at = @At(value = "INVOKE",
             target = "Lcom/mojang/blaze3d/vertex/PoseStack;translate(FFF)V", ordinal = 0, shift = At.Shift.AFTER))
-    private void phasecore$slide(GuiGraphics context, int tick, int mouseX, int mouseY, boolean focused, CallbackInfo ci) {
-        float shift = focused ? 0f : Features.smooth.chatShift();
+    private void phasecore$slide(CallbackInfo ci, @Local(argsOnly = true) GuiGraphics context) {
+        float shift = isChatFocused() ? 0f : Features.smooth.chatShift();
         phasecore$clipped = shift > 0.001f;
         if (phasecore$clipped) {
             context.enableScissor(0, 0, context.guiWidth(), context.guiHeight() - 40);
@@ -69,7 +86,7 @@ public abstract class ChatHudMixin {
     }
 
     @Inject(method = "render", at = @At("TAIL"))
-    private void phasecore$endSlide(GuiGraphics context, int tick, int mouseX, int mouseY, boolean focused, CallbackInfo ci) {
+    private void phasecore$endSlide(CallbackInfo ci, @Local(argsOnly = true) GuiGraphics context) {
         if (phasecore$clipped) {
             phasecore$clipped = false;
             context.disableScissor();
@@ -83,13 +100,13 @@ public abstract class ChatHudMixin {
         return !Features.glass.chatOn();
     }
 
-    @Inject(method = "addMessageToDisplayQueue", at = @At("HEAD"))
-    private void phasecore$beforeMessage(GuiMessage message, CallbackInfo ci) {
-        phasecore$newest = trimmedMessages.isEmpty() ? null : trimmedMessages.getFirst();
+    @Inject(method = ADD_LINES, at = @At("HEAD"))
+    private void phasecore$beforeMessage(CallbackInfo ci) {
+        phasecore$newest = trimmedMessages.isEmpty() ? null : trimmedMessages.get(0);
     }
 
-    @Inject(method = "addMessageToDisplayQueue", at = @At("TAIL"))
-    private void phasecore$afterMessage(GuiMessage message, CallbackInfo ci) {
+    @Inject(method = ADD_LINES, at = @At("TAIL"))
+    private void phasecore$afterMessage(CallbackInfo ci) {
         if (!phasecore$refreshing) {
             int added = 0;
             while (added < 3 && added < trimmedMessages.size() && trimmedMessages.get(added) != phasecore$newest) {
@@ -101,12 +118,12 @@ public abstract class ChatHudMixin {
     }
 
     /** A rebuild (new width, scale or language) adds every old line again; those must not slide. */
-    @Inject(method = "refreshTrimmedMessages", at = @At("HEAD"))
+    @Inject(method = REBUILD, at = @At("HEAD"))
     private void phasecore$refreshStart(CallbackInfo ci) {
         phasecore$refreshing = true;
     }
 
-    @Inject(method = "refreshTrimmedMessages", at = @At("TAIL"))
+    @Inject(method = REBUILD, at = @At("TAIL"))
     private void phasecore$refreshEnd(CallbackInfo ci) {
         phasecore$refreshing = false;
     }

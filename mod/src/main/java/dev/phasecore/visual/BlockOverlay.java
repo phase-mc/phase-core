@@ -169,9 +169,9 @@ public final class BlockOverlay extends Module {
 
     private static void quad(VertexConsumer v, PoseStack.Pose e, float x1, float y1, float z1, float x2, float y2, float z2,
                              float x3, float y3, float z3, float x4, float y4, float z4, int c) {
-        v.addVertex(e, x1, y1, z1).setColor(c);
-        v.addVertex(e, x2, y2, z2).setColor(c);
-        v.addVertex(e, x3, y3, z3).setColor(c);
-        v.addVertex(e, x4, y4, z4).setColor(c);
+        WorldLayers.point(v, e, x1, y1, z1, c);
+        WorldLayers.point(v, e, x2, y2, z2, c);
+        WorldLayers.point(v, e, x3, y3, z3, c);
+        WorldLayers.point(v, e, x4, y4, z4, c);
     }
 }

@@ -35,6 +35,14 @@ public final class ScreenReplacer {
         return core == null || core.config() == null ? new PhaseConfig.Screens() : core.config().data().screens;
     }
 
+    private static boolean showsMenu(PauseScreen screen) {
+        //? if >=1.21 {
+        return screen.showsPauseMenu();
+        //?} else {
+        /*return !screen.getTitle().equals(net.minecraft.network.chat.Component.translatable("menu.paused"));
+        *///?}
+    }
+
     public static Screen replace(Screen screen) {
         if (screen == null) {
             return null;
@@ -43,7 +51,7 @@ public final class ScreenReplacer {
             return new LobbyScreen();
         }
         // F3+Esc opens the pause screen without a menu; keep vanilla behaviour there.
-        if (screen.getClass() == PauseScreen.class && ((PauseScreen) screen).showsPauseMenu() && prefs().pause) {
+        if (screen.getClass() == PauseScreen.class && showsMenu((PauseScreen) screen) && prefs().pause) {
             if (vanillaPauseOnce) {
                 vanillaPauseOnce = false;
                 return screen;

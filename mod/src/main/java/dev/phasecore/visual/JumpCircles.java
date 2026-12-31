@@ -143,10 +143,10 @@ public final class JumpCircles extends Module {
         for (int s = 0; s < WorldLayers.SEGMENTS; s++) {
             int c0 = shade(s, az, alpha, accent);
             int c1 = shade(s + 1, az, alpha, accent);
-            v.addVertex(e, WorldLayers.COS[s] * (r - thick), WorldLayers.SIN[s] * (r - thick), 0f).setColor(c0);
-            v.addVertex(e, WorldLayers.COS[s] * r, WorldLayers.SIN[s] * r, 0f).setColor(c0);
-            v.addVertex(e, WorldLayers.COS[s + 1] * r, WorldLayers.SIN[s + 1] * r, 0f).setColor(c1);
-            v.addVertex(e, WorldLayers.COS[s + 1] * (r - thick), WorldLayers.SIN[s + 1] * (r - thick), 0f).setColor(c1);
+            WorldLayers.point(v, e, WorldLayers.COS[s] * (r - thick), WorldLayers.SIN[s] * (r - thick), 0f, c0);
+            WorldLayers.point(v, e, WorldLayers.COS[s] * r, WorldLayers.SIN[s] * r, 0f, c0);
+            WorldLayers.point(v, e, WorldLayers.COS[s + 1] * r, WorldLayers.SIN[s + 1] * r, 0f, c1);
+            WorldLayers.point(v, e, WorldLayers.COS[s + 1] * (r - thick), WorldLayers.SIN[s + 1] * (r - thick), 0f, c1);
         }
     }
 

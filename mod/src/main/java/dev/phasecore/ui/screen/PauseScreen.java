@@ -303,7 +303,11 @@ public final class PauseScreen extends PhaseScreen {
         }
         list.add(new Tile("pause#adv", Icon.TROPHY, Txt.tr("phase-core.pause.tile.advancements"), 0, null, () -> {
             if (minecraft.player != null) {
+                //? if >=1.21 {
                 minecraft.setScreen(new AdvancementsScreen(minecraft.player.connection.getAdvancements(), this));
+                //?} else {
+                /*minecraft.setScreen(new AdvancementsScreen(minecraft.player.connection.getAdvancements()));
+                *///?}
             }
         }));
         list.add(new Tile("pause#stats", Icon.CHART, Txt.tr("phase-core.pause.tile.stats"), 0, null, () -> {

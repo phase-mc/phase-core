@@ -146,9 +146,11 @@ final class Pages {
                     i -> o.attackIndicator().set(AttackIndicatorStatus.values()[i])).hint(tr("attack_indicator.hint"));
             f.toggle("video.autosave", tr("autosave_indicator"), () -> o.showAutosaveIndicator().get(),
                     v -> o.showAutosaveIndicator().set(v)).hint(tr("autosave_indicator.hint"));
+            //? if >=1.21 {
             f.slider("video.menu_blur", tr("menu_blur"), 0, 10, 1, () -> o.menuBackgroundBlurriness().get(),
                     v -> o.menuBackgroundBlurriness().set((int) Math.round(v)),
                     v -> offOr(v, Integer.toString((int) Math.round(v))), true).hint(tr("menu_blur.hint"));
+            //?}
         } else if (tab == 1) {
             f.section(tr("section.graphics"));
             boolean fabulous = GraphicsOptions.offersFabulous(mc);

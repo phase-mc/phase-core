@@ -226,8 +226,8 @@ public final class Ambient extends Module {
     }
 
     private void put(VertexConsumer v, PoseStack.Pose e, float u, float w, int color) {
-        v.addVertex(e, (float) (cx + right.x * u + up.x * w), (float) (cy + right.y * u + up.y * w),
-                (float) (cz + right.z * u + up.z * w)).setColor(color);
+        WorldLayers.point(v, e, (float) (cx + right.x * u + up.x * w), (float) (cy + right.y * u + up.y * w),
+                (float) (cz + right.z * u + up.z * w), color);
     }
 
     /**

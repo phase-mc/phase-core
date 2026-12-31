@@ -223,6 +223,7 @@
     else if (a === "menu") void app.play(null, f.profileId);
     else if (a === "logs") app.openProfile(f.profileId, "logs");
     else if (a === "accounts") app.openSettings("accounts");
+    else if (a === "mods") app.openProfile(f.profileId);
     else if (a === "folder") api.openFolder(f.view.code === "io" ? "data" : "game", f.profileId).catch((e) => app.fail(e));
     else if (a === "stop") void app.stop();
   }
@@ -303,6 +304,10 @@
           <p class="fhint">{tk(failure.view.hintKey)}</p>
           {#if failure.view.action !== "none"}
             <button class="link" onclick={runAction}>{tk(`launchErr.action.${failure.view.action}`)}</button>
+          {/if}
+          {#if failure.view.code === "mods_broken"}
+            {@const f = failure}
+            <button class="link quiet" onclick={() => app.play(f.quick, f.profileId, true)}>{t("modcheck.anyway")}</button>
           {/if}
         </div>
       {:else if !app.activeAccount}
@@ -603,7 +608,7 @@
   .sline .link {
     margin-left: 0;
   }
-  .sline .link.quiet {
+  .link.quiet {
     color: inherit;
     font-weight: 500;
   }

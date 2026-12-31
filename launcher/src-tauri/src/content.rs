@@ -15,7 +15,7 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 pub const DISABLED_SUFFIX: &str = ".disabled";
-const API: &str = "https://api.modrinth.com/v2";
+pub const API: &str = "https://api.modrinth.com/v2";
 const MAX_PLAN: usize = 12;
 const SEARCH_TTL: Duration = Duration::from_secs(300);
 const SEARCH_CACHE_MAX: usize = 64;
@@ -465,6 +465,8 @@ pub struct MrFile {
     #[serde(default)]
     pub primary: bool,
     #[serde(default)]
+    pub size: Option<u64>,
+    #[serde(default)]
     pub hashes: MrHashes,
 }
 
@@ -516,7 +518,7 @@ pub fn suitable_versions<'a>(versions: &'a [MrVersion], kind: ContentKind, mc: &
     suitable_versions_for(versions, kind.loaders(), kind.extension(), mc)
 }
 
-fn suitable_versions_for<'a>(
+pub fn suitable_versions_for<'a>(
     versions: &'a [MrVersion],
     loaders: &[&str],
     ext: &str,
@@ -667,6 +669,18 @@ pub enum CatalogKind {
     Resourcepack,
     Shader,
     Modpack,
+}
+
+impl CatalogKind {
+    /// Во что ставится: модпак становится профилем, а не файлом.
+    pub fn content(self) -> Option<ContentKind> {
+        match self {
+            CatalogKind::Mod => Some(ContentKind::Mod),
+            CatalogKind::Resourcepack => Some(ContentKind::Resourcepack),
+            CatalogKind::Shader => Some(ContentKind::Shader),
+            CatalogKind::Modpack => None,
+        }
+    }
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -899,15 +913,18 @@ struct Planned {
     project_id: String,
     version: MrVersion,
     file: MrFile,
+    /// Игрок сам выбрал не ту версию, что мы советуем: обновления не должны её заменить.
+    chosen: bool,
 }
 
-/// Находит версию проекта и обязательные зависимости (для модов).
+/// Находит версию проекта и обязательные зависимости (для модов). `version` — id версии самого проекта.
 async fn plan(
     client: &reqwest::Client,
     project_id: &str,
     kind: ContentKind,
     installed: &HashSet<String>,
     mc: &str,
+    version: Option<&str>,
 ) -> Result<Vec<Planned>> {
     let mut out: Vec<Planned> = Vec::new();
     let mut queue = vec![project_id.to_string()];
@@ -930,17 +947,27 @@ async fn plan(
                 format!("Не удалось получить зависимость {pid}")
             }
         })?;
-        let Some((v, f)) = pick_version(&versions, kind, mc) else {
+        let best = pick_version(&versions, kind, mc);
+        let picked = match version.filter(|_| is_root) {
+            Some(id) => suitable_versions(&versions, kind, mc).into_iter().find(|(v, _)| v.id == id),
+            None => best,
+        };
+        let Some((v, f)) = picked else {
+            if is_root && version.is_some() {
+                bail!(ApiError::not_found(format!("Этой версии под Minecraft {mc} больше нет")));
+            }
             if is_root {
-                bail!("Нет версии под Minecraft {mc}");
+                bail!(ApiError::not_found(format!("Нет версии под Minecraft {mc}")));
             }
             bail!("У зависимости {pid} нет версии под Minecraft {mc}");
         };
         if kind == ContentKind::Mod {
             queue.extend(required_deps(v));
         }
+        let chosen = kind == ContentKind::Mod && best.is_some_and(|(b, _)| b.id != v.id);
         let (v, f) = (v.clone(), f.clone());
         out.push(Planned {
+            chosen,
             project_id: if v.project_id.is_empty() { pid } else { v.project_id.clone() },
             version: v,
             file: f,
@@ -952,7 +979,7 @@ async fn plan(
 }
 
 /// Базовые имена файлов проекта, которые есть на диске.
-fn project_files(game_dir: &Path, kind: ContentKind, project_id: &str) -> Vec<String> {
+pub fn project_files(game_dir: &Path, kind: ContentKind, project_id: &str) -> Vec<String> {
     let dir = kind.dir(game_dir);
     let prefix = format!("{}/", kind.dir_name());
     ContentIndex::load(game_dir)
@@ -1011,6 +1038,8 @@ fn emit(sink: &dyn ContentSink, profile_id: &str, project_id: &str, stage: &str,
     });
 }
 
+/// `version` — id версии, которую выбрал игрок; `None` — та, что советуем. Отдаёт имя файла самого проекта.
+#[allow(clippy::too_many_arguments)]
 pub async fn install(
     client: &reqwest::Client,
     sink: &dyn ContentSink,
@@ -1019,16 +1048,18 @@ pub async fn install(
     project_id: &str,
     kind: ContentKind,
     mc: &str,
-) -> Result<()> {
+    version: Option<&str>,
+) -> Result<String> {
     emit(sink, profile_id, project_id, "resolve", 0, 0, None);
-    let result = install_inner(client, sink, profile_id, game_dir, project_id, kind, mc).await;
+    let result = install_inner(client, sink, profile_id, game_dir, project_id, kind, mc, version).await;
     match &result {
-        Ok(()) => emit(sink, profile_id, project_id, "done", 1, 1, None),
+        Ok(_) => emit(sink, profile_id, project_id, "done", 1, 1, None),
         Err(e) => emit(sink, profile_id, project_id, "error", 0, 0, Some(format!("{e:#}"))),
     }
     result
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn install_inner(
     client: &reqwest::Client,
     sink: &dyn ContentSink,
@@ -1037,7 +1068,8 @@ async fn install_inner(
     project_id: &str,
     kind: ContentKind,
     mc: &str,
-) -> Result<()> {
+    version: Option<&str>,
+) -> Result<String> {
     if !is_modrinth_id(project_id) {
         return Err(ApiError::invalid_input("Некорректный id проекта").into());
     }
@@ -1046,11 +1078,11 @@ async fn install_inner(
     sweep_staged(&dir, STAGED_KEEP);
     let index = ContentIndex::load(game_dir);
     let pinned = index.find(kind, None, Some(project_id)).is_some_and(|(base, r)| r.pinned && existing_path(&dir, &base).is_some());
-    if pinned {
+    if pinned && version.is_none() {
         return Err(ApiError::invalid_input("Версия мода закреплена. Открепите, чтобы поставить другую").into());
     }
     let installed = installed_project_ids(game_dir);
-    let planned = plan(client, project_id, kind, &installed, mc).await?;
+    let planned = plan(client, project_id, kind, &installed, mc, version).await?;
 
     for p in &planned {
         let pid = p.project_id.as_str();
@@ -1084,7 +1116,7 @@ async fn install_inner(
             version: Some(p.version.version_number.clone()).filter(|s| !s.is_empty()),
             icon_url: info.and_then(|i| i.icon_url),
             core: false,
-            pinned: false,
+            pinned: p.chosen,
         };
         let placed = place_download(game_dir, kind, staged.as_deref(), &p.file.filename, rec, had);
         if let Some(part) = staged.filter(|_| placed.is_err()) {
@@ -1095,7 +1127,8 @@ async fn install_inner(
             emit(sink, profile_id, pid, "done", 1, 1, None);
         }
     }
-    Ok(())
+    // Сам проект в плане последний: зависимости идут раньше.
+    planned.last().map(|p| p.file.filename.clone()).context("Нечего устанавливать")
 }
 
 #[cfg(test)]

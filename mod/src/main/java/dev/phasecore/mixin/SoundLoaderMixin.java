@@ -1,10 +1,13 @@
 package dev.phasecore.mixin;
 
+//? if <1.21
+/*import com.mojang.blaze3d.audio.OggAudioStream;*/
 import com.mojang.blaze3d.audio.SoundBuffer;
 import dev.phasecore.Features;
 import dev.phasecore.combat.SoundFiles;
 import dev.phasecore.module.impl.HitSounds;
 import net.minecraft.Util;
+//? if >=1.21
 import net.minecraft.client.sounds.JOrbisAudioStream;
 import net.minecraft.client.sounds.SoundBufferLibrary;
 import net.minecraft.resources.ResourceLocation;
@@ -48,11 +51,17 @@ public abstract class SoundLoaderMixin {
             if (file.getParent() == null || !SoundFiles.usable(file.getParent(), file.getFileName().toString())) {
                 throw new CompletionException(new IOException("Not a usable sound file: " + file.getFileName()));
             }
+            //? if >=1.21 {
             try (InputStream in = Files.newInputStream(file); JOrbisAudioStream ogg = new JOrbisAudioStream(in)) {
+            //?} else
+            /*try (InputStream in = Files.newInputStream(file); OggAudioStream ogg = new OggAudioStream(in)) {*/
                 return new SoundBuffer(ogg.readAll(), ogg.getFormat());
             } catch (IOException e) {
                 throw new CompletionException(e);
             }
+        //? if >=1.21 {
         }, Util.nonCriticalIoPool())));
+        //?} else
+        /*}, Util.backgroundExecutor())));*/
     }
 }

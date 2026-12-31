@@ -194,9 +194,11 @@ public final class NetworkPanel {
             label = Txt.tr("phase-core.network.desktop.site");
             //? if >=26.1 {
             /*action = () -> ConfirmLinkScreen.confirmLinkNow(screen, java.net.URI.create(SITE));
-            *///?} else {
+            *///?} else if >=1.21 {
             action = () -> ConfirmLinkScreen.confirmLinkNow(screen, SITE);
-            //?}
+            //?} else {
+            /*action = () -> ConfirmLinkScreen.confirmLinkNow(SITE, screen, true);
+            *///?}
         }
         float bw = label == null ? 0 : W.labelWidth(g, label, null, Txt.BODY) + 24;
         List<String> body = Txt.wrap(g, Txt.tr("phase-core.network.desktop.hint"), Txt.SMALL, w - 60 - bw, 2);

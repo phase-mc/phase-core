@@ -14,7 +14,10 @@ import net.minecraft.client.Options;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.User;
 import net.minecraft.client.gui.components.EditBox;
+//? if >=1.21 {
 import net.minecraft.client.gui.screens.GenericMessageScreen;
+//?} else
+/*import net.minecraft.client.gui.screens.GenericDirtMessageScreen;*/
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.ServerStatusPinger;
@@ -79,7 +82,10 @@ public final class GameCompat {
 
     /** Part of the current tick that has passed, 0..1. */
     public static float partialTick(Minecraft client) {
+        //? if >=1.21 {
         return client.getTimer().getGameTimeDeltaPartialTick(false);
+        //?} else
+        /*return client.getFrameTime();*/
     }
 
     /** True for a session without a Microsoft account. */
@@ -120,15 +126,26 @@ public final class GameCompat {
         if (client.level != null) {
             client.level.disconnect();
         }
+        //? if >=1.21 {
         if (singleplayer) {
             client.disconnect(new GenericMessageScreen(Component.translatable("menu.savingLevel")));
         } else {
             client.disconnect();
         }
+        //?} else {
+        /*if (singleplayer) {
+            client.clearLevel(new GenericDirtMessageScreen(Component.translatable("menu.savingLevel")));
+        } else {
+            client.clearLevel();
+        }
+        *///?}
     }
 
     public static void ping(ServerStatusPinger pinger, ServerData server, Runnable save, Runnable done) throws UnknownHostException {
+        //? if >=1.21 {
         pinger.pingServer(server, save, done);
+        //?} else
+        /*pinger.pingServer(server, save); // ServerState sees the end of it by itself*/
     }
 
     // ---- camera ---------------------------------------------------------------------------------
@@ -173,7 +190,10 @@ public final class GameCompat {
 
     /** True when the world around the player is drawn and nothing is still being built. */
     public static boolean worldDrawn(Minecraft client) {
+        //? if >=1.21 {
         return client.levelRenderer.countRenderedSections() > 10 && client.levelRenderer.hasRenderedAllSections();
+        //?} else
+        /*return client.levelRenderer.countRenderedChunks() > 10 && client.levelRenderer.hasRenderedAllChunks();*/
     }
 
     /** Phase of the moon in the sky of this world, 0 (full) to 7. */
@@ -215,7 +235,10 @@ public final class GameCompat {
     }
 
     public static ResourceLocation skin(AbstractClientPlayer player) {
+        //? if >=1.21 {
         return player.getSkin().texture();
+        //?} else
+        /*return player.getSkinTextureLocation();*/
     }
 
     public static int selectedSlot(Inventory inventory) {

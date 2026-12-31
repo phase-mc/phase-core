@@ -1,7 +1,7 @@
 // Ошибки запуска (ApiError.code) человеческим языком: заголовок, подсказка и одно действие.
 import type { ErrorCode } from "./api/types";
 
-export type LaunchAction = "retry" | "menu" | "logs" | "accounts" | "folder" | "stop" | "none";
+export type LaunchAction = "retry" | "menu" | "logs" | "accounts" | "folder" | "stop" | "mods" | "none";
 
 export interface LaunchErrorView {
   code: ErrorCode;
@@ -18,6 +18,7 @@ const ACTIONS: Record<LaunchCode, LaunchAction> = {
   network: "retry",
   java: "retry",
   launch: "logs",
+  mods_broken: "mods",
   busy: "none",
   game_running: "stop",
   io: "folder",

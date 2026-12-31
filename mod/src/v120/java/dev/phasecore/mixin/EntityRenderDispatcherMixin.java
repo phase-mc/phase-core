@@ -21,6 +21,7 @@ import org.joml.Vector3f;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
 /** Hitbox frames of the Hitboxes module; every check of the game around them stays. */
@@ -36,19 +37,38 @@ public abstract class EntityRenderDispatcherMixin {
         return Features.on(Features.hitboxes) ? shouldRenderShadow && Features.hitboxes.shows(entity) : vanilla;
     }
 
+    //? if >=1.21 {
     /** The chosen line width, and a soft fill of the box after the frame. */
     @WrapOperation(method = "render", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;renderHitbox(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;Lnet/minecraft/world/entity/Entity;FFFF)V"))
     private void phasecore$frame(PoseStack matrices, VertexConsumer vertices, Entity entity, float tickDelta, float red, float green,
                                  float blue, Operation<Void> original, @Local(argsOnly = true) MultiBufferSource consumers) {
+        original.call(matrices, phasecore$lines(vertices, consumers), entity, tickDelta, red, green, blue);
+        phasecore$fill(matrices, entity, consumers);
+    }
+    //?} else {
+    /*/^* The chosen line width, and a soft fill of the box after the frame. ^/
+    @WrapOperation(method = "render", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;renderHitbox(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;Lnet/minecraft/world/entity/Entity;F)V"))
+    private void phasecore$frame(PoseStack matrices, VertexConsumer vertices, Entity entity, float tickDelta,
+                                 Operation<Void> original, @Local(argsOnly = true) MultiBufferSource consumers) {
+        original.call(matrices, phasecore$lines(vertices, consumers), entity, tickDelta);
+        phasecore$fill(matrices, entity, consumers);
+    }
+    *///?}
+
+    @Unique
+    private static VertexConsumer phasecore$lines(VertexConsumer vanilla, MultiBufferSource consumers) {
         if (!Features.on(Features.hitboxes)) {
-            original.call(matrices, vertices, entity, tickDelta, red, green, blue);
-            return;
+            return vanilla;
         }
         float scale = Math.max(1f, Minecraft.getInstance().getWindow().getHeight() / 1080f);
-        original.call(matrices, consumers.getBuffer(WorldLayers.lines(Features.hitboxes.width() * scale)), entity, tickDelta, red,
-                green, blue);
-        if (Features.hitboxes.fill.on()) {
+        return consumers.getBuffer(WorldLayers.lines(Features.hitboxes.width() * scale));
+    }
+
+    @Unique
+    private static void phasecore$fill(PoseStack matrices, Entity entity, MultiBufferSource consumers) {
+        if (Features.on(Features.hitboxes) && Features.hitboxes.fill.on()) {
             AABB box = entity.getBoundingBox().move(-entity.getX(), -entity.getY(), -entity.getZ());
             WorldLayers.fillBox(consumers, matrices, box,
                     Colors.withAlpha(Features.hitboxes.color(entity), Features.hitboxes.fillOpacity()));
@@ -74,6 +94,7 @@ public abstract class EntityRenderDispatcherMixin {
         return !Features.on(Features.hitboxes) || Features.hitboxes.eyes.on();
     }
 
+    //? if >=1.21 {
     /** The look line: off by default, and in the cold light of the palette instead of the pure blue of the game. */
     @WrapOperation(method = "renderHitbox", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;renderVector(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;Lorg/joml/Vector3f;Lnet/minecraft/world/phys/Vec3;I)V"))
@@ -85,4 +106,17 @@ public abstract class EntityRenderDispatcherMixin {
             original.call(matrices, vertices, offset, vec, Colors.ICE);
         }
     }
+    //?} else {
+    /*/^* The look line: off by default, and in the cold light of the palette instead of the pure blue of the game. ^/
+    @WrapOperation(method = "renderHitbox", at = @At(value = "INVOKE",
+            target = "Lcom/mojang/blaze3d/vertex/VertexConsumer;color(IIII)Lcom/mojang/blaze3d/vertex/VertexConsumer;"))
+    private static VertexConsumer phasecore$look(VertexConsumer vertices, int red, int green, int blue, int alpha,
+                                                 Operation<VertexConsumer> original) {
+        if (!Features.on(Features.hitboxes)) {
+            return original.call(vertices, red, green, blue, alpha);
+        }
+        int c = Colors.ICE;
+        return original.call(vertices, c >> 16 & 255, c >> 8 & 255, c & 255, Features.hitboxes.look.on() ? 255 : 0);
+    }
+    *///?}
 }

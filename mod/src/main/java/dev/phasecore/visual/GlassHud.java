@@ -10,16 +10,22 @@ import dev.phasecore.module.setting.FloatSetting;
 import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Txt;
+//? if <1.21
+/*import net.minecraft.ChatFormatting;*/
 import net.minecraft.client.GuiMessage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.network.chat.Component;
+//? if >=1.21
 import net.minecraft.network.chat.numbers.StyledFormat;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.scores.Objective;
+//? if >=1.21 {
 import net.minecraft.world.scores.PlayerScoreEntry;
+//?} else
+/*import net.minecraft.world.scores.Score;*/
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
 
@@ -32,6 +38,15 @@ public final class GlassHud extends Module {
     private static final int MAX_LINES = 15;
     private static final Comparator<PlayerScoreEntry> ORDER = Comparator.comparing(PlayerScoreEntry::value).reversed()
             .thenComparing(PlayerScoreEntry::owner, String.CASE_INSENSITIVE_ORDER);
+
+    //? if <1.21 {
+    /*/^* A line of the sidebar, as newer versions of the game hand it out. ^/
+    private record PlayerScoreEntry(String owner, int value) {
+        Component ownerName() {
+            return Component.literal(owner);
+        }
+    }
+    *///?}
 
     private final BoolSetting scoreboard = add(new BoolSetting("glass_scoreboard", true));
     private final ChoiceSetting scores = add(new ChoiceSetting("glass_scores", "auto", "auto", "show", "hide"));
@@ -107,11 +122,19 @@ public final class GlassHud extends Module {
     private void collect(Minecraft client, Objective objective, Font font) {
         Scoreboard board = objective.getScoreboard();
         entries.clear();
+        //? if >=1.21 {
         for (PlayerScoreEntry e : board.listPlayerScores(objective)) {
             if (!e.isHidden()) {
                 entries.add(e);
             }
         }
+        //?} else {
+        /*for (Score e : board.getPlayerScores(objective)) {
+            if (e.getOwner() != null && !e.getOwner().startsWith("#")) {
+                entries.add(new PlayerScoreEntry(e.getOwner(), e.getScore()));
+            }
+        }
+        *///?}
         entries.sort(ORDER);
         count = Math.min(MAX_LINES, entries.size());
         boolean people = false;
@@ -119,9 +142,12 @@ public final class GlassHud extends Module {
             values[i] = entries.get(i).value();
             people |= client.getConnection() != null && client.getConnection().getPlayerInfo(entries.get(i).owner()) != null;
         }
+        //? if >=1.21 {
         var format = objective.numberFormatOrDefault(StyledFormat.SIDEBAR_DEFAULT);
-        boolean hide = scores.is("hide")
-                || scores.is("auto") && format == StyledFormat.SIDEBAR_DEFAULT && !people && lineNumbers(values, count);
+        boolean ownFormat = format != StyledFormat.SIDEBAR_DEFAULT;
+        //?} else
+        /*boolean ownFormat = false;*/
+        boolean hide = scores.is("hide") || scores.is("auto") && !ownFormat && !people && lineNumbers(values, count);
         title = objective.getDisplayName();
         titleW = font.width(title);
         boardW = titleW;
@@ -129,7 +155,10 @@ public final class GlassHud extends Module {
         for (int i = 0; i < count; i++) {
             PlayerScoreEntry e = entries.get(i);
             names[i] = PlayerTeam.formatNameForTeam(board.getPlayersTeam(e.owner()), e.ownerName());
+            //? if >=1.21 {
             numbers[i] = hide ? null : e.formatValue(format);
+            //?} else
+            /*numbers[i] = hide ? null : Component.literal(Integer.toString(e.value())).withStyle(ChatFormatting.RED);*/
             numberW[i] = hide ? 0 : font.width(numbers[i]);
             boardW = Math.max(boardW, font.width(names[i]) + (numberW[i] > 0 ? gap + numberW[i] : 0));
         }

@@ -1,6 +1,10 @@
 package dev.phasecore.search;
 
+//? if <1.21
+/*import dev.phasecore.compat.ItemTags;*/
+//? if >=1.21
 import net.minecraft.core.component.DataComponentType;
+//? if >=1.21
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -12,7 +16,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+//? if >=1.21
 import net.minecraft.world.item.component.BundleContents;
+//? if >=1.21
 import net.minecraft.world.item.component.ItemContainerContents;
 //? if >=1.21.9
 /*import net.minecraft.world.item.component.TooltipDisplay;*/
@@ -101,7 +107,11 @@ public final class GameText {
         }
         List<Component> lines;
         try {
+            //? if >=1.21 {
             lines = stack.getTooltipLines(Item.TooltipContext.of(player.level()), player, TooltipFlag.NORMAL);
+            //?} else {
+            /*lines = stack.getTooltipLines(player, TooltipFlag.NORMAL);
+            *///?}
         } catch (RuntimeException e) {
             // a tooltip of another mod failed: the name is still on screen
             lines = List.of(stack.getHoverName());
@@ -120,6 +130,7 @@ public final class GameText {
         if (depth <= 0) {
             return;
         }
+        //? if >=1.21 {
         ItemContainerContents container = stack.get(DataComponents.CONTAINER);
         if (container != null && shows(stack, DataComponents.CONTAINER)) {
             //? if >=26.1 {
@@ -142,8 +153,23 @@ public final class GameText {
             }
             //?}
         }
+        //?} else {
+        /*if (ItemTags.hidesContents(stack)) {
+            return;
+        }
+        List<ItemStack> container = ItemTags.container(stack);
+        if (container != null) {
+            for (ItemStack inner : container) {
+                item(inner, player, depth - 1, out);
+            }
+        }
+        for (ItemStack inner : ItemTags.bundle(stack)) {
+            item(inner, player, depth - 1, out);
+        }
+        *///?}
     }
 
+    //? if >=1.21 {
     private static boolean shows(ItemStack stack, DataComponentType<?> part) {
         //? if >=1.21.9 {
         /*return stack.getOrDefault(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT).shows(part);
@@ -151,4 +177,5 @@ public final class GameText {
         return !stack.has(DataComponents.HIDE_ADDITIONAL_TOOLTIP);
         //?}
     }
+    //?}
 }

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { FolderOpen, Gauge, Image, MemoryStick, Package, Plus, ScrollText, SlidersHorizontal, Sparkles } from "@lucide/svelte";
   import CulpritCard from "../../components/CulpritCard.svelte";
+  import ModCheckCard from "../../components/ModCheckCard.svelte";
   import { api, type Profile, type ProfileOverview } from "../../lib/api";
   import { formatBytes, formatDuration, formatGb, formatNumber } from "../../lib/format";
   import { t, tk } from "../../lib/i18n/index.svelte";
@@ -49,6 +50,7 @@
   {/if}
 
   <CulpritCard {profile} />
+  <ModCheckCard {profile} />
 
   <div class="stats">
     {#if data}

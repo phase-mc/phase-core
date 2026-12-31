@@ -230,6 +230,7 @@ public final class HandTint implements MultiBufferSource {
     private final class Tinted implements VertexConsumer {
         VertexConsumer delegate;
 
+        //? if >=1.21 {
         @Override
         public VertexConsumer addVertex(float x, float y, float z) {
             delegate.addVertex(x, y, z);
@@ -294,5 +295,57 @@ public final class HandTint implements MultiBufferSource {
         public void addVertex(float x, float y, float z, int color, float u, float v, int overlay, int light, float nx, float ny, float nz) {
             delegate.addVertex(x, y, z, tinted(color), u, v, overlay, light, nx, ny, nz);
         }
+        //?} else {
+        /*@Override
+        public VertexConsumer vertex(double x, double y, double z) {
+            delegate.vertex(x, y, z);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer color(int red, int green, int blue, int alphaValue) {
+            delegate.color(r(red), g(green), b(blue), a(alphaValue));
+            return this;
+        }
+
+        @Override
+        public VertexConsumer uv(float u, float v) {
+            delegate.uv(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer overlayCoords(int u, int v) {
+            delegate.overlayCoords(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer uv2(int u, int v) {
+            delegate.uv2(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer normal(float x, float y, float z) {
+            delegate.normal(x, y, z);
+            return this;
+        }
+
+        @Override
+        public void endVertex() {
+            delegate.endVertex();
+        }
+
+        @Override
+        public void defaultColor(int red, int green, int blue, int alphaValue) {
+            delegate.defaultColor(r(red), g(green), b(blue), a(alphaValue));
+        }
+
+        @Override
+        public void unsetDefaultColor() {
+            delegate.unsetDefaultColor();
+        }
+        *///?}
     }
 }

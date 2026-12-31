@@ -34,7 +34,7 @@ class PresetManagerTest {
 
     @Test
     void aPresetMatchesItsOwnStatesOnly() {
-        ModulePreset pvp = PresetManager.builtIns().getFirst();
+        ModulePreset pvp = PresetManager.builtIns().get(0);
         Map<String, Boolean> states = statesOf(pvp);
         assertTrue(PresetManager.matches(pvp, states));
         // the look is not part of a preset

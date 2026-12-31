@@ -4,6 +4,7 @@ import dev.phasecore.PhaseCoreClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.resources.DefaultPlayerSkin;
+//? if >=1.21
 import net.minecraft.client.resources.PlayerSkin;
 //? if >=1.21.9
 /*import net.minecraft.core.ClientAsset;*/
@@ -199,19 +200,33 @@ public final class LocalSkin {
     public ResourceLocation skinTexture() {
         //? if >=1.21.9 {
         /*return skin != null ? skin : fallback().body().texturePath();
-        *///?} else {
+        *///?} else if >=1.21 {
         return skin != null ? skin : fallback().texture();
-        //?}
+        //?} else {
+        /*return skin != null ? skin : DefaultPlayerSkin.getDefaultSkin(uuid());
+        *///?}
     }
 
     public boolean slim() {
         //? if >=1.21.9 {
         /*return skin != null ? slim : fallback().model() == PlayerModelType.SLIM;
-        *///?} else {
+        *///?} else if >=1.21 {
         return skin != null ? slim : fallback().model() == PlayerSkin.Model.SLIM;
-        //?}
+        //?} else {
+        /*return skin != null ? slim : "slim".equals(DefaultPlayerSkin.getSkinModelName(uuid()));
+        *///?}
     }
 
+    private static boolean local(AbstractClientPlayer player) {
+        Minecraft client = Minecraft.getInstance();
+        if (player == client.player) {
+            return true;
+        }
+        UUID session = client.getUser().getProfileId();
+        return session != null && session.equals(player.getUUID());
+    }
+
+    //? if >=1.21 {
     private PlayerSkin fallback() {
         UUID uuid = Minecraft.getInstance().getUser().getProfileId();
         return DefaultPlayerSkin.get(uuid == null ? new UUID(0L, 0L) : uuid);
@@ -222,13 +237,7 @@ public final class LocalSkin {
         if (skin == null && cape == null || original == null) {
             return null;
         }
-        Minecraft client = Minecraft.getInstance();
-        boolean local = player == client.player;
-        if (!local) {
-            UUID session = client.getUser().getProfileId();
-            local = session != null && session.equals(player.getUUID());
-        }
-        if (!local) {
+        if (!local(player)) {
             return null;
         }
         //? if >=1.21.9 {
@@ -248,6 +257,30 @@ public final class LocalSkin {
                 original.secure());
         //?}
     }
+    //?} else {
+    /*private static UUID uuid() {
+        UUID uuid = Minecraft.getInstance().getUser().getProfileId();
+        return uuid == null ? new UUID(0L, 0L) : uuid;
+    }
+
+    /^* Replacement textures for the local player; everything not replaced stays as it is. ^/
+    public ResourceLocation skin(AbstractClientPlayer player, ResourceLocation original) {
+        return skin != null && local(player) ? skin : original;
+    }
+
+    public ResourceLocation cape(AbstractClientPlayer player, ResourceLocation original) {
+        return cape != null && local(player) ? cape : original;
+    }
+
+    /^* Without a texture of their own the wings take the one of the cape. ^/
+    public ResourceLocation elytra(AbstractClientPlayer player, ResourceLocation original) {
+        return cape != null && local(player) ? null : original;
+    }
+
+    public String model(AbstractClientPlayer player, String original) {
+        return skin != null && local(player) ? (slim ? "slim" : "default") : original;
+    }
+    *///?}
 
     public static String modId() {
         return PhaseCoreClient.MOD_ID;

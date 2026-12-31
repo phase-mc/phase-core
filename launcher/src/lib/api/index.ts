@@ -14,6 +14,9 @@ import type {
   CoreModStatus,
   CrashInfo,
   CulpritSearch,
+  CatalogKind,
+  ModProblem,
+  ProjectPage,
   EventMap,
   FolderTarget,
   FpsPreset,
@@ -105,6 +108,11 @@ export function toApiError(e: unknown): ApiError {
 }
 
 export const api = {
+  /** `refused` — запуск уже отказал: проверка без скидок на то, что лаунчер ставит сам. */
+  modsCheck: (profileId: string, refused: boolean) => call<ModProblem[]>("mods_check", { profileId, refused }),
+  /** Ставит с Modrinth мод по id из `fabric.mod.json`; нет точного совпадения — `not_found`. */
+  modsInstallNeed: (profileId: string, need: string, wants: string[], replace: string | null) =>
+    call<InstalledItem[]>("mods_install_need", { profileId, need, wants, replace }),
   culpritState: (profileId: string) => call<CulpritSearch | null>("culprit_state", { profileId }),
   culpritStart: (profileId: string) => call<CulpritSearch>("culprit_start", { profileId }),
   /** `broken` — проблема осталась с тем, что включено сейчас. */
@@ -189,10 +197,12 @@ export const api = {
   contentUpdate: (profileId: string, file: string) => call<InstalledItem[]>("content_update", { profileId, file }),
   catalogSearch: (query: CatalogQuery, profileId: string | null, mcVersion: string | null = null) =>
     call<CatalogPage>("catalog_search", { query, profileId, mcVersion }),
-  catalogInstall: (profileId: string, projectId: string, kind: ContentKind) =>
-    call<InstalledItem[]>("catalog_install", { profileId, projectId, kind }),
-  catalogInstallModpack: (projectId: string, name: string | null, mcVersion: string | null = null) =>
-    call<PackImportResult>("catalog_install_modpack", { projectId, name, mcVersion }),
+  catalogProject: (profileId: string, projectId: string, kind: CatalogKind) => call<ProjectPage>("catalog_project", { profileId, projectId, kind }),
+  /** `versionId` — выбранная игроком версия; не самая подходящая закрепится. */
+  catalogInstall: (profileId: string, projectId: string, kind: ContentKind, versionId: string | null = null) =>
+    call<InstalledItem[]>("catalog_install", { profileId, projectId, kind, versionId }),
+  catalogInstallModpack: (projectId: string, name: string | null, mcVersion: string | null = null, versionId: string | null = null) =>
+    call<PackImportResult>("catalog_install_modpack", { projectId, name, mcVersion, versionId }),
   coreStatus: (profileId: string) => call<CoreModStatus[]>("core_status", { profileId }),
 
   profileConfigs: (profileId: string) => call<ConfigInfo[]>("profile_configs", { profileId }),
@@ -231,7 +241,8 @@ export const api = {
   cacheInfo: () => call<CacheInfo>("cache_info"),
   cacheClear: () => call<CacheInfo>("cache_clear"),
 
-  gamePlay: (profileId: string, quick: QuickPlay | null = null) => call<PlayResult>("game_play", { profileId, quick }),
+  /** `anyway` — запустить, даже если проверка модов против. */
+  gamePlay: (profileId: string, quick: QuickPlay | null = null, anyway = false) => call<PlayResult>("game_play", { profileId, quick, anyway }),
   /** Снимок — в корзину Windows. */
   screenshotDelete: (profileId: string, file: string) => call<void>("screenshot_delete", { profileId, file }),
   /** Проводник с выделенным снимком. */

@@ -32,6 +32,7 @@ describe("describeLaunchError", () => {
     expect(describeLaunchError("launch", false).action).toBe("logs");
     expect(describeLaunchError("game_running", false).action).toBe("stop");
     expect(describeLaunchError("io", false).action).toBe("folder");
+    expect(describeLaunchError("mods_broken", true).action).toBe("mods");
   });
   it("treats unknown codes as unknown", () => {
     const v = describeLaunchError("weird", false);

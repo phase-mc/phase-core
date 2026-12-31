@@ -717,14 +717,14 @@ final class VisualsScreen {
             }
             case HUD_OPACITY -> {
                 List<HudStyle> styles = styles();
-                return styles.isEmpty() ? 0f : slider(ui, g, r, right, cy, styles.getFirst().opacity, hits, measure);
+                return styles.isEmpty() ? 0f : slider(ui, g, r, right, cy, styles.get(0).opacity, hits, measure);
             }
             case HUD_COLOR -> {
                 List<HudStyle> styles = styles();
                 if (styles.isEmpty()) {
                     return 0f;
                 }
-                ColorSetting first = styles.getFirst().accent;
+                ColorSetting first = styles.get(0).accent;
                 int value = first.get();
                 for (HudStyle s : styles) {
                     if (s.accent.get() != value) {
@@ -1254,7 +1254,7 @@ final class VisualsScreen {
         combat.draw(g, module, cx, feet, ph);
         character.draw(g, module, cx, feet, ph);
         if (card) {
-            HudElement e = module.hudElements().getFirst();
+            HudElement e = module.hudElements().get(0);
             hud(g, mc, e, x + 8f, y + h - 8f, w * 0.7f - ph * 0.22f - 14f, h * 0.34f, false);
         }
     }
@@ -1263,7 +1263,7 @@ final class VisualsScreen {
     private boolean widget(Gfx g, float x, float y, float w, float h) {
         Minecraft mc = Minecraft.getInstance();
         if (!module.hudElements().isEmpty()) {
-            HudElement e = module.hudElements().getFirst();
+            HudElement e = module.hudElements().get(0);
             if (hud(g, mc, e, x + w / 2f, y + h / 2f + 6f, w - 24f, h - 44f, true)) {
                 return true;
             }
@@ -1376,10 +1376,10 @@ final class VisualsScreen {
                 Module fps = modules().find(ModuleIds.FPS).orElse(null);
                 Module ping = modules().find(ModuleIds.PING).orElse(null);
                 if (fps != null && !fps.hudElements().isEmpty()) {
-                    hud(g, mc, fps.hudElements().getFirst(), cx, cy - 12f, w - 30f, h * 0.28f, true);
+                    hud(g, mc, fps.hudElements().get(0), cx, cy - 12f, w - 30f, h * 0.28f, true);
                 }
                 if (ping != null && !ping.hudElements().isEmpty()) {
-                    hud(g, mc, ping.hudElements().getFirst(), cx, cy + 16f, w - 30f, h * 0.28f, true);
+                    hud(g, mc, ping.hudElements().get(0), cx, cy + 16f, w - 30f, h * 0.28f, true);
                 }
             }
             case SCALE -> {
@@ -1792,7 +1792,7 @@ final class VisualsScreen {
             case HUD_OPACITY -> {
                 List<HudStyle> styles = styles();
                 if (!styles.isEmpty()) {
-                    FloatSetting first = styles.getFirst().opacity;
+                    FloatSetting first = styles.get(0).opacity;
                     float f = first.fraction() + dir * first.step() / (first.max() - first.min());
                     dragging = null;
                     slide(r, f);

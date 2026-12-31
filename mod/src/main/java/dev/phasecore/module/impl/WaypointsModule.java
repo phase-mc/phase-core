@@ -1,6 +1,7 @@
 package dev.phasecore.module.impl;
 
 import dev.phasecore.compat.GameCompat;
+import dev.phasecore.compat.ServerState;
 import dev.phasecore.hud.Notices;
 import dev.phasecore.lan.LanGuest;
 import dev.phasecore.module.ActionKeyModule;
@@ -115,7 +116,7 @@ public final class WaypointsModule extends ActionKeyModule implements Editable {
         ServerData info = connection.getServerData();
         if (info == null) {
             store.openServer(null);
-        } else if (info.isRealm()) {
+        } else if (ServerState.realm(info)) {
             store.openServer(WorldKey.realm(info.name));
         } else if (info.isLan()) {
             store.openServer(WorldKey.lan(info.name));

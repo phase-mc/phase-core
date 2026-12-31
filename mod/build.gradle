@@ -3,9 +3,9 @@ plugins {
     id 'net.fabricmc.fabric-loom' version '1.19.7' apply false
 }
 
-// From 26.1 on the game comes with its real names: nothing is remapped, and it runs on Java 25.
+// From 26.1 on the game comes with its real names: nothing is remapped, and it runs on Java 25. 1.20.1 runs on Java 17.
 def realNames = stonecutter.current.parsed.matches('>=26.1')
-def javaVersion = realNames ? 25 : 21
+def javaVersion = realNames ? 25 : stonecutter.current.parsed.matches('>=1.20.5') ? 21 : 17
 apply plugin: realNames ? 'net.fabricmc.fabric-loom' : 'net.fabricmc.fabric-loom-remap'
 
 version = project.mod_version
@@ -22,6 +22,21 @@ repositories {
 // Names that only changed or moved, by the version that did it. Everything else that differs between versions sits in
 // dev.phasecore.compat, in the mixins, in versions/<minecraft>/src/ and, for 26.1 and newer, in src/v26/.
 stonecutter {
+    // Registered for the old versions only: a replacement also works backwards on every other version, and there
+    // these names are too short (MobEffect) or get in the way of the replacements below (ResourceLocation).
+    if (current.parsed.matches('<1.21')) {
+        replacements.string(true) {
+            replace 'ResourceLocation.fromNamespaceAndPath(', 'new ResourceLocation('
+            replace 'ResourceLocation.withDefaultNamespace(', 'new ResourceLocation('
+            replace 'net.minecraft.client.gui.screens.options.OptionsScreen;', 'net.minecraft.client.gui.screens.OptionsScreen;'
+            replace 'isSameItemSameComponents(', 'isSameItemSameTags('
+            replace 'client.getDebugOverlay().showDebugScreen()', 'client.options.renderDebug'
+            replace 'client.gui.getDebugOverlay().showDebugScreen()', 'client.options.renderDebug'
+            replace 'Holder<MobEffect>', 'MobEffect'
+            replace 'getEffect().value()', 'getEffect()'
+            replace 'Math.clamp(', 'net.minecraft.util.Mth.clamp('
+        }
+    }
     replacements.string(current.parsed.matches('>=1.21.9')) {
         replace 'net.minecraft.client.resources.PlayerSkin;', 'net.minecraft.world.entity.player.PlayerSkin;'
         replace 'EditServerScreen', 'ManageServerScreen'
@@ -133,16 +148,13 @@ def generateFontDefinitions = tasks.register('generateFontDefinitions') {
     }
 }
 
-// What several versions share instead of a versions/<minecraft>/src/ each: src/v1219/ for 1.21.9 to 1.21.11, src/v26/
-// from 26.1 on. A source set of its own only so that Stonecutter goes through it; what it writes out is compiled
-// together with src/main/
-def family = realNames ? 'v26' : stonecutter.current.parsed.matches('>=1.21.9') ? 'v1219' : null
-if (family) {
-    sourceSets.create(family)
-    def shared = layout.buildDirectory.dir("generated/stonecutter/${family}")
-    ['java', 'resources'].each { kind ->
-        sourceSets.main[kind].srcDir(files(shared.map { it.dir(kind) }).builtBy("stonecutterGenerate${family.capitalize()}"))
-    }
+// What several versions share: src/v120/ for 1.20.1 to 1.21.1, src/v1219/ for 1.21.9 to 1.21.11, src/v26/ from 26.1 on.
+// A source set of its own only so that Stonecutter goes through it; what it writes out is compiled together with src/main/
+def family = realNames ? 'v26' : stonecutter.current.parsed.matches('>=1.21.9') ? 'v1219' : 'v120'
+sourceSets.create(family)
+def shared = layout.buildDirectory.dir("generated/stonecutter/${family}")
+['java', 'resources'].each { kind ->
+    sourceSets.main[kind].srcDir(files(shared.map { it.dir(kind) }).builtBy("stonecutterGenerate${family.capitalize()}"))
 }
 
 sourceSets.main.resources.srcDir(generateFontDefinitions)
@@ -155,6 +167,11 @@ processResources {
     def minecraftRange = project.findProperty('minecraft_range') ?: project.minecraft_version
     inputs.property 'minecraft_range', minecraftRange
     inputs.property 'java_version', javaVersion
+    if (javaVersion < 21) {
+        filesMatching('phase-core.mixins.json') {
+            filter { line -> line.replace('JAVA_21', "JAVA_${javaVersion}") }
+        }
+    }
     filesMatching('fabric.mod.json') {
         expand 'version': project.version, 'minecraft_range': minecraftRange, 'java_version': javaVersion
     }

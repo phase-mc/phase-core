@@ -3,6 +3,7 @@
   // обновления с Modrinth и «Играть в «…»».
   import { FolderOpen, PanelsTopLeft, ScrollText, SlidersHorizontal, Square } from "@lucide/svelte";
   import CrashCard from "../../components/CrashCard.svelte";
+  import ModCheckCard from "../../components/ModCheckCard.svelte";
   import ProfileArt from "../../components/ProfileArt.svelte";
   import Moon from "../../components/ui/Moon.svelte";
   import Segmented from "../../components/ui/Segmented.svelte";
@@ -121,6 +122,7 @@
           {#if crash}
             <CrashCard profileId={profile.id} {crash} />
           {/if}
+          <ModCheckCard {profile} />
           <UpdatesPanel {profile} />
           <dl class="facts">
             <div>

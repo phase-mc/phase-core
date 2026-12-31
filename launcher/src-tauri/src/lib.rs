@@ -21,6 +21,7 @@ mod lan_session;
 mod launch;
 mod mc;
 mod mod_groups;
+mod modcheck;
 mod msauth;
 mod mrpack;
 mod nbt;
@@ -32,6 +33,7 @@ mod presets;
 mod probe;
 mod profiles;
 mod progress;
+mod project_page;
 mod screenshots;
 mod selfupdate;
 mod server_ping;
@@ -129,6 +131,8 @@ pub fn run() {
             clip_save_vertical,
             continue_list,
             profile_crash,
+            mods_check,
+            mods_install_need,
             culprit_state,
             culprit_start,
             culprit_answer,
@@ -163,6 +167,7 @@ pub fn run() {
             sound_add,
             sound_remove,
             catalog_search,
+            catalog_project,
             catalog_install,
             catalog_install_modpack,
             core_status,

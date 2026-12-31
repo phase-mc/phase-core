@@ -179,7 +179,10 @@ public final class HitSounds extends Module {
             *///?} else {
             case "crystal" -> new Preset(SoundEvents.AMETHYST_BLOCK_HIT, 1.2f * low, 1f);
             //?}
+            //? if >=1.21 {
             case "click" -> new Preset(SoundEvents.COPPER_BULB_TURN_ON, 1.25f * low, 0.55f);
+            //?} else
+            /*case "click" -> new Preset(SoundEvents.STONE_BUTTON_CLICK_ON, 1.6f * low, 0.5f);*/
             case "thud" -> new Preset(SoundEvents.NOTE_BLOCK_BASEDRUM.value(), 0.72f * low, 0.8f);
             case "bell" -> new Preset(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.2f * low, 0.8f);
             case "toll" -> new Preset(SoundEvents.NOTE_BLOCK_BELL.value(), 0.84f * low, 0.75f);
@@ -210,7 +213,7 @@ public final class HitSounds extends Module {
             *///?} else {
             WeighedSoundEvents s = new WeighedSoundEvents(k, null);
             //?}
-            s.addSound(new Sound(k, ConstantFloat.of(1f), ConstantFloat.of(1f), 1,
+            s.addSound(new Sound(/*? if >=1.21 {*/k/*?} else {*//*k.toString()*//*?}*/, ConstantFloat.of(1f), ConstantFloat.of(1f), 1,
                     Sound.Type.FILE, false, false, 16));
             return s;
         });

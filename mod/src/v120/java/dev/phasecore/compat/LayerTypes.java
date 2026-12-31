@@ -55,6 +55,10 @@ public final class LayerTypes extends RenderType {
     /** One end of a line; the width is part of the layer here. */
     public static void lineVertex(VertexConsumer v, PoseStack.Pose e, float x, float y, float z, float dx, float dy, float dz, float pixels,
                                   int color) {
+        //? if >=1.21 {
         v.addVertex(e, x, y, z).setColor(color).setNormal(e, dx, dy, dz);
+        //?} else {
+        /*v.vertex(e.pose(), x, y, z).color(color).normal(e.normal(), dx, dy, dz).endVertex();
+        *///?}
     }
 }

@@ -219,7 +219,7 @@ public final class Mascot extends Module {
     }
 
     private void put(VertexConsumer v, PoseStack.Pose e, int i, float r) {
-        v.addVertex(e, UX[i] * r, UY[i] * r, UZ[i] * r).setColor(colors[i]);
+        WorldLayers.point(v, e, UX[i] * r, UY[i] * r, UZ[i] * r, colors[i]);
     }
 
     /** The lit side of the look, its night side and a warm touch on the terminator between them. */
@@ -252,10 +252,10 @@ public final class Mascot extends Module {
             float x1 = cx + ux * EYE_COS[i + 1] * ax + wx * EYE_SIN[i + 1] * ay;
             float y1 = cy + wy * EYE_SIN[i + 1] * ay;
             float z1 = cz + uz * EYE_COS[i + 1] * ax + wz * EYE_SIN[i + 1] * ay;
-            v.addVertex(e, cx, cy, cz).setColor(color);
-            v.addVertex(e, x0, y0, z0).setColor(color);
-            v.addVertex(e, x1, y1, z1).setColor(color);
-            v.addVertex(e, cx, cy, cz).setColor(color);
+            WorldLayers.point(v, e, cx, cy, cz, color);
+            WorldLayers.point(v, e, x0, y0, z0, color);
+            WorldLayers.point(v, e, x1, y1, z1, color);
+            WorldLayers.point(v, e, cx, cy, cz, color);
         }
     }
 }

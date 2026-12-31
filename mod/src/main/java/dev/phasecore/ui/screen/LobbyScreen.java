@@ -4,6 +4,7 @@ import dev.phasecore.PhaseCoreClient;
 import dev.phasecore.PhaseKeys;
 import dev.phasecore.compat.GameCompat;
 import dev.phasecore.compat.Keys;
+import dev.phasecore.compat.ServerState;
 import dev.phasecore.config.PhaseConfig;
 import dev.phasecore.lan.LanStatus;
 import dev.phasecore.skin.LocalSkin;
@@ -314,8 +315,8 @@ public final class LobbyScreen extends PhaseScreen {
     }
 
     private static ServerLine serverLine(ServerData info) {
-        return switch (info.state()) {
-            case SUCCESSFUL -> new ServerLine(Txt.tr("phase-core.qp.server_online",
+        return switch (ServerState.of(info)) {
+            case ONLINE -> new ServerLine(Txt.tr("phase-core.qp.server_online",
                     info.players != null ? info.players.online() : 0, info.ping), Colors.OK);
             case INCOMPATIBLE -> new ServerLine(Txt.tr("phase-core.qp.server_incompatible", info.version.getString()), Colors.CORAL);
             case UNREACHABLE -> new ServerLine(Txt.tr("phase-core.qp.server_offline"), Colors.DANGER);

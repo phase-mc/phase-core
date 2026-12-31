@@ -20,7 +20,11 @@ public final class GuiShapes {
     }
 
     public void vertex(float x, float y, int color) {
+        //? if >=1.21 {
         buffer.addVertex(matrix, x, y, 0f).setColor(color);
+        //?} else {
+        /*buffer.vertex(matrix, x, y, 0f).color(color).endVertex();
+        *///?}
     }
 
     /** Sends out the shapes and everything else that still waits in the GUI. */

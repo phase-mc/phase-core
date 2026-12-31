@@ -60,6 +60,11 @@ export function formatDateTime(ts: number, now = Date.now()): string {
   return new Intl.DateTimeFormat(i18n.locale, { day: "numeric", month: "short", year, hour: "2-digit", minute: "2-digit" }).format(ts);
 }
 
+/** «27 дек. 2026 г.» */
+export function formatDate(ts: number): string {
+  return Number.isFinite(ts) ? new Intl.DateTimeFormat(i18n.locale, { day: "numeric", month: "short", year: "numeric" }).format(ts) : "";
+}
+
 /** Короткий вид UUID: первые 8 символов. */
 export function shortId(uuid: string): string {
   return uuid.replace(/-/g, "").slice(0, 8);

@@ -3,6 +3,7 @@ package dev.phasecore.ui.screen;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.phasecore.PhaseCoreClient;
 import dev.phasecore.compat.GameCompat;
+import dev.phasecore.compat.ServerState;
 import dev.phasecore.config.PhaseConfig;
 import dev.phasecore.ui.render.Txt;
 import net.minecraft.Util;
@@ -112,7 +113,7 @@ public final class QuickPlay {
                     return;
                 }
                 List<LevelSummary> sorted = new ArrayList<>(summaries);
-                sorted.removeIf(s -> !s.primaryActionActive());
+                sorted.removeIf(s -> !opens(s));
                 // newest first: LevelSummary sorts by last played, latest first
                 sorted.sort(null);
                 totalWorlds = sorted.size();
@@ -235,7 +236,11 @@ public final class QuickPlay {
         }
         CompletableFuture.supplyAsync(() -> {
             try {
+                //? if >=1.21 {
                 CompoundTag root = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
+                //?} else {
+                /*CompoundTag root = NbtIo.readCompressed(file.toFile());
+                *///?}
                 long time = GameCompat.dayTime(root);
                 return time < 0L ? -1L : PauseInfo.day(time);
             } catch (Exception e) {
@@ -271,10 +276,10 @@ public final class QuickPlay {
     }
 
     private void ping(ServerData info) {
-        if (info.state() == ServerData.State.PINGING) {
+        if (ServerState.of(info) == ServerState.PINGING) {
             return;
         }
-        info.setState(ServerData.State.PINGING);
+        ServerState.PINGING.set(info);
         info.ping = -1L;
         ServerStatusPinger current = pinger;
         PINGER.submit(() -> {
@@ -283,10 +288,10 @@ public final class QuickPlay {
                     if (!closed && servers != null) {
                         servers.save();
                     }
-                }), () -> info.setState(info.protocol == GameCompat.protocol()
-                        ? ServerData.State.SUCCESSFUL : ServerData.State.INCOMPATIBLE));
+                }), () -> (info.protocol == GameCompat.protocol()
+                        ? ServerState.ONLINE : ServerState.INCOMPATIBLE).set(info));
             } catch (Exception e) {
-                info.setState(ServerData.State.UNREACHABLE);
+                ServerState.UNREACHABLE.set(info);
             }
         });
     }
@@ -400,15 +405,40 @@ public final class QuickPlay {
     }
 
     public void play(Screen parent, LevelSummary summary) {
-        if (summary instanceof LevelSummary.SymlinkLevelSummary || !summary.primaryActionActive()) {
+        if (summary instanceof LevelSummary.SymlinkLevelSummary || !opens(summary) || asksFirst(summary)) {
             client.setScreen(new SelectWorldScreen(parent));
             return;
         }
+        //? if >=1.21 {
         client.createWorldOpenFlows().openWorld(summary.getLevelId(), () -> client.setScreen(parent));
+        //?} else {
+        /*client.createWorldOpenFlows().loadLevel(parent, summary.getLevelId());
+        *///?}
+    }
+
+    private static boolean opens(LevelSummary summary) {
+        //? if >=1.21 {
+        return summary.primaryActionActive();
+        //?} else {
+        /*return !summary.isDisabled();
+        *///?}
+    }
+
+    /** Before 1.21 only the list of worlds offers a backup and warns about a world of a newer game. */
+    private static boolean asksFirst(LevelSummary summary) {
+        //? if >=1.21 {
+        return false;
+        //?} else {
+        /*return summary.backupStatus().shouldBackup() || summary.askToOpenWorld();
+        *///?}
     }
 
     public void connect(Screen parent, ServerData info) {
+        //? if >=1.21 {
         ConnectScreen.startConnecting(parent, client, ServerAddress.parseString(info.ip), info, false, null);
+        //?} else {
+        /*ConnectScreen.startConnecting(parent, client, ServerAddress.parseString(info.ip), info, false);
+        *///?}
     }
 
     /** Remembers a server the player has just joined, for «Continue»; worlds and LAN games are not servers here. */

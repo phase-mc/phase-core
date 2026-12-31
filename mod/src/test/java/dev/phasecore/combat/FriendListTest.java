@@ -26,7 +26,7 @@ class FriendListTest {
         assertTrue(list.contains("steve_42"));
         assertTrue(list.add("STEVE_42", null), "a known friend is no error");
         assertEquals(1, list.size());
-        assertEquals("STEVE_42", list.entries().getFirst().name, "the newest spelling is kept");
+        assertEquals("STEVE_42", list.entries().get(0).name, "the newest spelling is kept");
         assertTrue(list.remove("steve_42"));
         assertFalse(list.remove("steve_42"));
         assertEquals(0, list.size());
@@ -57,8 +57,8 @@ class FriendListTest {
         assertTrue(list.contains("Alex", null), "without a UUID the name decides");
         list.add("Renamed", A);
         assertEquals(1, list.size());
-        assertEquals("Renamed", list.entries().getFirst().name);
-        assertEquals(A.toString(), list.entries().getFirst().uuid);
+        assertEquals("Renamed", list.entries().get(0).name);
+        assertEquals(A.toString(), list.entries().get(0).uuid);
     }
 
     @Test
@@ -67,7 +67,7 @@ class FriendListTest {
         list.add("Kai", null);
         assertTrue(list.contains("Kai", B));
         list.add("Kai", B);
-        assertEquals(B.toString(), list.entries().getFirst().uuid);
+        assertEquals(B.toString(), list.entries().get(0).uuid);
         assertEquals(1, list.size());
     }
 
@@ -107,7 +107,7 @@ class FriendListTest {
         assertNull(list.entries().get(1).uuid, "a broken UUID is forgotten, the name stays");
         assertTrue(list.version() > before);
         List<FriendList.Entry> out = list.export();
-        out.getFirst().name = "changed";
-        assertEquals("Ok_1", list.entries().getFirst().name, "the export is a copy");
+        out.get(0).name = "changed";
+        assertEquals("Ok_1", list.entries().get(0).name, "the export is a copy");
     }
 }

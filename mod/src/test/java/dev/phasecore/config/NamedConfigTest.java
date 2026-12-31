@@ -51,7 +51,7 @@ class NamedConfigTest {
         setting(live, "crosshair", "crosshair_size").load(new JsonPrimitive(7.5f));
         setting(live, "crosshair", "crosshair_shape").load(new JsonPrimitive("ring"));
         Module island = live.find("phase_island").orElseThrow();
-        island.hudElements().getFirst().setPosition(new HudPosition(1f, 1f, -6, -10, 1.25f));
+        island.hudElements().get(0).setPosition(new HudPosition(1f, 1f, -6, -10, 1.25f));
 
         NamedConfig saved = ConfigSets.capture(live, "ice", "glass");
         saved.name = "Вечер PvP";
@@ -67,7 +67,7 @@ class NamedConfigTest {
         assertTrue(other.find("crosshair").orElseThrow().isEnabled());
         assertEquals(new JsonPrimitive(7.5f), setting(other, "crosshair", "crosshair_size").toJson());
         assertEquals(new JsonPrimitive("ring"), setting(other, "crosshair", "crosshair_shape").toJson());
-        HudPosition p = other.find("phase_island").orElseThrow().hudElements().getFirst().position();
+        HudPosition p = other.find("phase_island").orElseThrow().hudElements().get(0).position();
         assertEquals(1f, p.ax);
         assertEquals(1f, p.ay);
         assertEquals(-6, p.ox);
@@ -125,7 +125,7 @@ class NamedConfigTest {
         assertEquals(before, live.find("crosshair").orElseThrow().isEnabled());
         assertEquals(new JsonPrimitive(12f), setting(live, "crosshair", "crosshair_size").toJson(), "clamped to the slider");
         assertEquals(new JsonPrimitive("cross"), setting(live, "crosshair", "crosshair_shape").toJson(), "unknown option ignored");
-        HudPosition p = live.find("phase_island").orElseThrow().hudElements().getFirst().position();
+        HudPosition p = live.find("phase_island").orElseThrow().hudElements().get(0).position();
         assertEquals(NamedConfig.MAX_OFFSET, p.ox);
         assertEquals(HudPosition.MAX_SCALE, p.scale);
         assertTrue(ConfigSets.matches(c, live, "sun", "plate"), "values compare as the settings hold them");

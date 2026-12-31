@@ -3,7 +3,8 @@
 //! `PHASE_PROBE_SOURCE` — папка с уже скачанными assets/libraries/runtime/versions (только копируются),
 //! `PHASE_PROBE_MOD` — jar мода Phase Core; не подходит версии — запуск идёт без него.
 //! По желанию: `PHASE_PROBE_MC` — версия игры, `PHASE_PROBE_SHOT` и `PHASE_PROBE_OUT` — скрипт
-//! PowerShell и путь снимка окна игры, `PHASE_PROBE_LOG` — куда записать весь вывод игры.
+//! PowerShell и путь снимка окна игры, `PHASE_PROBE_LOG` — куда записать весь вывод игры,
+//! `PHASE_PROBE_EXTRA` — папка с модами, которые добавить к ядру.
 //!
 //! Тест проходит, если запустился звуковой движок (конец загрузки ресурсов) и игра после этого
 //! ещё 20 секунд жива без ошибок загрузчика. Сам по себе это не доказательство главного меню:
@@ -137,6 +138,18 @@ async fn launch(paths: &Paths, game_dir: &Path, mod_jar: &Path, mc_version: &str
         Some(jar) => core::install_local_mod(game_dir, &jar)?,
         None => println!("мод Phase Core не подходит версии {mc_version}"),
     }
+    if let Some(extra) = std::env::var_os("PHASE_PROBE_EXTRA") {
+        let index = ContentIndex::load(game_dir);
+        for e in std::fs::read_dir(extra)?.flatten() {
+            let to = game_dir.join("mods").join(e.file_name());
+            // Моды ядра уже стоят в своей версии.
+            let id = |p: &Path| fabric_meta::read_jar(p).map(|m| m.id);
+            let ours = index.items.keys().any(|k| id(&game_dir.join(k)).is_some_and(|i| Some(i) == id(&e.path())));
+            if !ours {
+                std::fs::copy(e.path(), to)?;
+            }
+        }
+    }
     presets::apply_preset(game_dir, FpsPreset::Balanced)?;
     presets::apply_launch_options(game_dir, settings::Language::Ru, false)?;
     // Без звука и без экрана первого запуска: нужен только признак главного меню.
@@ -149,6 +162,11 @@ async fn launch(paths: &Paths, game_dir: &Path, mod_jar: &Path, mc_version: &str
         .collect();
     mods.sort();
     println!("mods: {}", mods.join(", "));
+    // Что скажет наша проверка о тех же файлах: сверяем с ответом самого Fabric в логе.
+    let env = crate::modcheck::Env { mc: mc_version.into(), loader: Some(prepared.loader_version.clone()), java: Some(java_major) };
+    for p in crate::modcheck::check(game_dir, &env) {
+        println!("проверка модов: {:?} {} -> {} {:?}, стоит {:?}", p.kind, p.name, p.need, p.wants, p.found);
+    }
 
     let mut classpath = prepared.classpath.clone();
     classpath.push(prepared.client_jar.clone());
@@ -234,4 +252,21 @@ async fn probe_launch() {
         println!("{l}");
     }
     assert!(ready, "игра не загрузилась или упала");
+}
+
+/// Проверка модов на настоящих папках, только чтение: `PHASE_PROBE_DIRS` — `версия игры=папка игры`
+/// через `;`. Печатает всё, что нашлось бы перед запуском.
+#[test]
+#[ignore = "нужны папки с настоящими модами"]
+fn probe_modcheck() {
+    let dirs = std::env::var("PHASE_PROBE_DIRS").expect("PHASE_PROBE_DIRS");
+    for (mc, dir) in dirs.split(';').filter_map(|d| d.split_once('=')) {
+        let started = Instant::now();
+        let env = crate::modcheck::Env { mc: mc.to_string(), loader: Some("0.99.0".into()), java: Some(99) };
+        let list = crate::modcheck::check(Path::new(dir), &env);
+        println!("== {mc} {dir}: {} за {} мс", list.len(), started.elapsed().as_millis());
+        for p in list {
+            println!("{:?} {} ({}) -> {} {:?}, стоит {:?}", p.kind, p.name, p.file, p.need, p.wants, p.found);
+        }
+    }
 }

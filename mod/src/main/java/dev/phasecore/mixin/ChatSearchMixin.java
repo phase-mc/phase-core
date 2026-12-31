@@ -15,6 +15,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(ChatComponent.class)
 public abstract class ChatSearchMixin {
+    // before 1.21 the chat has no message at this point: ChatHistoryMixin keeps it and does the same
+    //? if >=1.21 {
     @Inject(method = "addMessageToDisplayQueue", at = @At("HEAD"), cancellable = true)
     private void phasecore$filter(GuiMessage message, CallbackInfo ci) {
         if (Features.search != null && !Features.search.shows(message)) {
@@ -27,4 +29,5 @@ public abstract class ChatSearchMixin {
         GuiMessage shown = Features.search == null ? message : Features.search.marked(message);
         return Features.chat == null ? shown : Features.chat.decorated(message, shown);
     }
+    //?}
 }

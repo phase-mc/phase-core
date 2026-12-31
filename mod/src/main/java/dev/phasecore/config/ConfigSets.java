@@ -33,7 +33,7 @@ public final class ConfigSets {
             }
             List<? extends Positioned> hud = m.hudElements();
             if (!hud.isEmpty()) {
-                e.hud = NamedConfig.Hud.of(hud.getFirst().position());
+                e.hud = NamedConfig.Hud.of(hud.get(0).position());
             }
             c.modules.put(m.id(), e);
         }
@@ -56,7 +56,7 @@ public final class ConfigSets {
             }
             List<? extends Positioned> hud = m.hudElements();
             if (e.hud != null && !hud.isEmpty()) {
-                hud.getFirst().setPosition(e.hud.position());
+                hud.get(0).setPosition(e.hud.position());
             }
             if (e.enabled != null) {
                 m.setEnabled(e.enabled);
@@ -88,7 +88,7 @@ public final class ConfigSets {
                 }
             }
             List<? extends Positioned> hud = m.hudElements();
-            if (e.hud != null && !hud.isEmpty() && !e.hud.same(NamedConfig.Hud.of(hud.getFirst().position()))) {
+            if (e.hud != null && !hud.isEmpty() && !e.hud.same(NamedConfig.Hud.of(hud.get(0).position()))) {
                 return false;
             }
         }

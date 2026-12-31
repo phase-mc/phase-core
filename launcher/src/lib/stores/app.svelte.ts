@@ -114,7 +114,7 @@ const EMPTY_SETTINGS: Settings = {
 };
 
 const EMPTY_SYSTEM: SystemInfo = {
-  appVersion: "0.12.0",
+  appVersion: "0.13.0",
   os: "",
   arch: "",
   totalMemoryMb: 0,
@@ -172,6 +172,10 @@ class AppStore {
   modsProfile = $state<string | null>(null);
   modsKind = $state<CatalogKind>("mod");
   modsView = $state<ModsView>("installed");
+  /** Что искать, когда вид «Найти на Modrinth» откроется; поиск забирает запрос себе. */
+  modsQuery = $state<string | null>(null);
+  /** Профили, запуск которых остановила проверка модов. */
+  modsRefused = $state<Record<string, boolean>>({});
   logsOpen = $state(false);
   newProfileOpen = $state(false);
   /** Версия, с которой откроется мастер профиля; null — предложит сам. */
@@ -362,6 +366,21 @@ class AppStore {
     if (kind) this.modsKind = kind;
     this.modsView = view;
     this.goto("mods");
+  }
+
+  /** Поиск мода на Modrinth для профиля с готовым запросом. */
+  searchMods(profileId: string, query: string) {
+    this.modsQuery = query;
+    this.openMods(profileId, "mod", "search");
+  }
+
+  /** Проверка больше не находит проблем: отказ запуска устарел. */
+  modsFixed(profileId: string) {
+    if (this.modsRefused[profileId]) {
+      const { [profileId]: _, ...rest } = this.modsRefused;
+      this.modsRefused = rest;
+    }
+    if (this.playFailure?.view.code === "mods_broken" && this.playFailure.profileId === profileId) this.playFailure = null;
   }
 
   // ------------------------------------------------------------------ уведомления и диалоги
@@ -744,8 +763,8 @@ class AppStore {
   }
 
   // ------------------------------------------------------------------ игра
-  /** Запуск профиля (по умолчанию активного); `quick` — сразу в мир или на сервер. */
-  async play(quick: QuickPlay | null = null, profileId: string | null = null) {
+  /** Запуск профиля (по умолчанию активного); `quick` — сразу в мир или на сервер, `anyway` — вопреки проверке модов. */
+  async play(quick: QuickPlay | null = null, profileId: string | null = null, anyway = false) {
     if (this.busy) return;
     const id = profileId ?? this.profiles.activeId;
     if (!this.activeAccount) {
@@ -763,7 +782,7 @@ class AppStore {
     this.logs = [];
     this.progress = { profileId: profile.id, stage: "java", current: 0, total: 0, detail: null };
     try {
-      await api.gamePlay(profile.id, quick);
+      await api.gamePlay(profile.id, quick, anyway);
       this.game = await api.gameState();
       const core = await api.coreStatus(profile.id);
       const missing = core.filter((c) => c.state === "unavailable").map((c) => c.name);
@@ -773,6 +792,10 @@ class AppStore {
       const err = toApiError(e);
       const view = describeLaunchError(err.code, quick !== null);
       this.playFailure = { view, message: err.message, profileId: profile.id, quick };
+      if (view.code === "mods_broken") {
+        this.modsRefused = { ...this.modsRefused, [profile.id]: true };
+        this.overviewVersion++;
+      }
       if (this.page !== "play") this.toast("error", tk(view.titleKey));
       try {
         this.game = await api.gameState();

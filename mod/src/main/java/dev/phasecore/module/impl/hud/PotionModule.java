@@ -104,7 +104,9 @@ public final class PotionModule extends HudModule {
                 effects.add(sample[1]);
             }
             effects.sort(LONGEST_FIRST);
+            //? if >=1.21 {
             float tickRate = client.level != null ? client.level.tickRateManager().tickrate() : 20f;
+            //?}
             epoch = Txt.epoch();
             if (langChanged) {
                 // rows without an effect right now would keep the old language
@@ -124,7 +126,10 @@ public final class PotionModule extends HudModule {
                         name += " " + Component.translatable("enchantment.level." + (e.getAmplifier() + 1)).getString();
                     }
                     names[i] = name;
+                    //? if >=1.21 {
                     times[i] = MobEffectUtil.formatDuration(e, 1f, tickRate).getString();
+                    //?} else
+                    /*times[i] = MobEffectUtil.formatDuration(e, 1f).getString();*/
                     ending[i] = !e.isInfiniteDuration() && e.getDuration() < 20 * 10;
                 }
             }

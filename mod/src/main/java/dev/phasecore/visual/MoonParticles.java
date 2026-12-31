@@ -109,8 +109,8 @@ public final class MoonParticles {
     private static void put(VertexConsumer v, PoseStack.Pose e, float u, float w, int color) {
         float px = u * ax + w * bx;
         float py = u * ay + w * by;
-        v.addVertex(e, (float) (cx + RIGHT.x * px + UP.x * py), (float) (cy + RIGHT.y * px + UP.y * py),
-                (float) (cz + RIGHT.z * px + UP.z * py)).setColor(color);
+        WorldLayers.point(v, e, (float) (cx + RIGHT.x * px + UP.x * py), (float) (cy + RIGHT.y * px + UP.y * py),
+                (float) (cz + RIGHT.z * px + UP.z * py), color);
     }
 
     /** A small crescent: the lit half of a moon between its edge and a bent terminator. */

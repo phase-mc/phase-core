@@ -316,7 +316,11 @@ public final class ModulesScreen extends PhaseScreen implements ModuleList.Host,
         // Holding Alt drops both, so the world shows as it is.
         float veil = 0.7f;
         if (inWorld()) {
+            //? if >=1.21 {
             boolean blurs = !Motion.instant() && minecraft.options.getMenuBackgroundBlurriness() >= 1f;
+            //?} else {
+            /*boolean blurs = !Motion.instant();
+            *///?}
             veil = blurs ? WORLD_VEIL_BLURRED : WORLD_VEIL;
             // the HUD may still be waiting in the batch: it goes into the framebuffer first, so it blurs and dims with the
             // world, and its depth must not keep the window from covering it

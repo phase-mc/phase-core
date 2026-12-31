@@ -16,6 +16,8 @@ use crate::lan::{self, LanStatus};
 use crate::lan_session::{self, LanSession};
 use crate::launch::QuickPlay;
 use crate::mod_groups::{self, ModGroup, ModGroupToggle};
+use crate::modcheck::{self, ModProblem};
+use crate::project_page::{self, ProjectPage};
 use crate::paths::Paths;
 use crate::mrpack::{self, PackImportResult};
 use crate::server_ping;
@@ -545,6 +547,40 @@ pub async fn profile_import_mrpack(
     Ok(r)
 }
 
+/// Моды, с которыми игра не откроется. `refused` — запуск уже отказал: показываем всё, что он нашёл бы снова.
+#[tauri::command]
+pub async fn mods_check(state: S<'_>, profile_id: String, refused: bool) -> ApiResult<Vec<ModProblem>> {
+    let profile = state.profiles_snapshot().get(&profile_id)?.clone();
+    let dir = game_dir_of(&state, &profile_id)?;
+    let env = modcheck::remembered(&profile_id, &profile.mc_version).unwrap_or_else(|| modcheck::Env {
+        mc: profile.mc_version.clone(),
+        loader: profile.pinned_loader().map(String::from),
+        java: None,
+    });
+    blocking(move || if refused { modcheck::check(&dir, &env) } else { modcheck::check_idle(&dir, &env, profile.core) }).await
+}
+
+/// Ставит с Modrinth мод, на id которого указала проверка; `replace` — файл не той версии, его выключаем.
+#[tauri::command]
+pub async fn mods_install_need(
+    app: AppHandle,
+    state: S<'_>,
+    profile_id: String,
+    need: String,
+    wants: Vec<String>,
+    replace: Option<String>,
+) -> ApiResult<Vec<InstalledItem>> {
+    let dir = game_dir_of(&state, &profile_id)?;
+    let mc = mc_of(&state, &profile_id)?;
+    not_running(&state, &profile_id)?;
+    let (project, version) = modcheck::find_project(&state.client, &need, &wants, &mc).await?;
+    not_running(&state, &profile_id)?;
+    let file =
+        content::install(&state.client, &TauriContentSink(app), &profile_id, &dir, &project, ContentKind::Mod, &mc, Some(&version)).await?;
+    modcheck::settle(&dir, &file, replace.as_deref())?;
+    Ok(content::list_items(&dir, ContentKind::Mod))
+}
+
 #[tauri::command]
 pub async fn culprit_state(state: S<'_>, profile_id: String) -> ApiResult<Option<CulpritSearch>> {
     let dir = game_dir_of(&state, &profile_id)?;
@@ -964,6 +1000,14 @@ pub async fn catalog_search(
     Ok(content::search(&state.client, &state.search_cache, &query, &installed, &mc).await?)
 }
 
+/// Страница проекта: описание, снимки и версии под игру профиля.
+#[tauri::command]
+pub async fn catalog_project(state: S<'_>, profile_id: String, project_id: String, kind: CatalogKind) -> ApiResult<ProjectPage> {
+    let dir = game_dir_of(&state, &profile_id)?;
+    let mc = mc_of(&state, &profile_id)?;
+    project_page::load(&state.client, &project_id, kind, &mc, &dir).await
+}
+
 #[tauri::command]
 pub async fn catalog_install_modpack(
     app: AppHandle,
@@ -971,10 +1015,11 @@ pub async fn catalog_install_modpack(
     project_id: String,
     name: Option<String>,
     mc_version: Option<String>,
+    version_id: Option<String>,
 ) -> ApiResult<PackImportResult> {
     let mc = catalog_version(&state, None, mc_version).await?;
     let sink = std::sync::Arc::new(TauriPackSink(app));
-    let r = mrpack::install_from_catalog(&state, sink, project_id, name, &mc).await?;
+    let r = mrpack::install_from_catalog(&state, sink, project_id, name, &mc, version_id.as_deref()).await?;
     refresh_skin_json(&state);
     Ok(r)
 }
@@ -986,11 +1031,12 @@ pub async fn catalog_install(
     profile_id: String,
     project_id: String,
     kind: ContentKind,
+    version_id: Option<String>,
 ) -> ApiResult<Vec<InstalledItem>> {
     let dir = game_dir_of(&state, &profile_id)?;
     let sink = TauriContentSink(app);
     let mc = mc_of(&state, &profile_id)?;
-    content::install(&state.client, &sink, &profile_id, &dir, &project_id, kind, &mc).await?;
+    content::install(&state.client, &sink, &profile_id, &dir, &project_id, kind, &mc, version_id.as_deref()).await?;
     Ok(content::list_items(&dir, kind))
 }
 
@@ -1173,8 +1219,8 @@ pub async fn cache_clear(state: S<'_>) -> ApiResult<CacheInfo> {
 // ---------- игра ----------
 
 #[tauri::command]
-pub async fn game_play(app: AppHandle, profile_id: String, quick: Option<QuickPlay>) -> ApiResult<PlayResult> {
-    game::play(app, profile_id, quick).await
+pub async fn game_play(app: AppHandle, profile_id: String, quick: Option<QuickPlay>, anyway: Option<bool>) -> ApiResult<PlayResult> {
+    game::play(app, profile_id, quick, anyway.unwrap_or(false)).await
 }
 
 #[tauri::command]

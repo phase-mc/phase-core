@@ -11,6 +11,7 @@ use crate::jvm;
 use crate::lan;
 use crate::launch::{self, LaunchContext, QuickPlay};
 use crate::mc::{self, OsInfo};
+use crate::modcheck;
 use crate::msauth;
 use crate::presets::{self, LauncherSync};
 use crate::profiles::{self, Profile};
@@ -212,7 +213,8 @@ fn check_cancel(state: &AppState) -> Result<()> {
 }
 
 /// Команда `game_play`: возвращается после старта процесса игры.
-pub async fn play(app: AppHandle, profile_id: String, quick: Option<QuickPlay>) -> ApiResult<PlayResult> {
+/// `anyway` — запустить, даже если Fabric, по нашей проверке, остановится на модах.
+pub async fn play(app: AppHandle, profile_id: String, quick: Option<QuickPlay>, anyway: bool) -> ApiResult<PlayResult> {
     let state = app.state::<AppState>();
     let profile = state.profiles_snapshot().get(&profile_id)?.clone();
     let settings = state.settings_snapshot();
@@ -263,7 +265,7 @@ pub async fn play(app: AppHandle, profile_id: String, quick: Option<QuickPlay>) 
         };
         emit_state(&app, &g.state);
     }
-    match run_pipeline(&app, &state, &profile, &settings, quick_args, quick.as_ref(), asked_quick).await {
+    match run_pipeline(&app, &state, &profile, &settings, quick_args, quick.as_ref(), asked_quick, anyway).await {
         Ok(()) => Ok(result),
         Err(e) => {
             let prev = lock(&state.game).state.clone();
@@ -327,6 +329,7 @@ async fn licensed_account(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn run_pipeline(
     app: &AppHandle,
     state: &AppState,
@@ -335,6 +338,7 @@ async fn run_pipeline(
     quick_args: Vec<String>,
     quick: Option<&QuickPlay>,
     asked_quick: bool,
+    anyway: bool,
 ) -> Result<()> {
     let paths = &state.paths;
     let client = &state.client;
@@ -389,6 +393,19 @@ async fn run_pipeline(
         }
     } else {
         let _ = core::remove_managed(&game_dir, core::COMPANION_SLUG);
+    }
+    if !anyway {
+        let env = modcheck::Env {
+            mc: mc_version.to_string(),
+            loader: Some(prepared.loader_version.clone()),
+            java: Some(java_major),
+        };
+        modcheck::remember(&profile.id, &env);
+        let dir = game_dir.clone();
+        let problems = tokio::task::spawn_blocking(move || modcheck::check(&dir, &env)).await.unwrap_or_default();
+        if !problems.is_empty() {
+            return Err(modcheck::refuse(&problems).into());
+        }
     }
     rep.report("mods", 1, 1, "");
     check_cancel(state)?;

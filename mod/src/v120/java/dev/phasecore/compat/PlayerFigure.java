@@ -76,7 +76,10 @@ public final class PlayerFigure {
         m.translate(0f, -1.501f, 0f);
         int light = 0xF000F0;
         VertexConsumer body = context.bufferSource().getBuffer(RenderType.entityTranslucent(skin));
+        //? if >=1.21 {
         model.renderToBuffer(m, body, light, OverlayTexture.NO_OVERLAY, -1);
+        //?} else
+        /*model.renderToBuffer(m, body, light, OverlayTexture.NO_OVERLAY, 1f, 1f, 1f, 1f);*/
         if (cape != null && look.shown().test(PlayerModelPart.CAPE)) {
             m.pushPose();
             m.translate(0f, 0f, 0.125f);

@@ -7,7 +7,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.phasecore.Features;
 import dev.phasecore.ui.core.Motion;
 import net.minecraft.client.Camera;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.world.entity.LivingEntity;
@@ -22,14 +21,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class GameRendererMixin {
     /** One shared clock step per frame, before the world, the HUD and the screens draw. */
     @Inject(method = "render", at = @At("HEAD"))
-    private void phasecore$clock(DeltaTracker tickCounter, boolean tick, CallbackInfo ci) {
+    private void phasecore$clock(CallbackInfo ci) {
         Motion.frame();
     }
 
     /** The sharp world cover: taken right after the game's own icon check, once the world is drawn and before the HUD. */
     @Inject(method = "render", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/GameRenderer;tryTakeScreenshotIfNeeded()V", shift = At.Shift.AFTER))
-    private void phasecore$worldCover(DeltaTracker tickCounter, boolean tick, CallbackInfo ci) {
+    private void phasecore$worldCover(CallbackInfo ci) {
         dev.phasecore.visual.WorldCover.tick(Minecraft.getInstance());
     }
 
