@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /** The player's own name in the third person. */
 @Mixin(LivingEntityRenderer.class)
 public abstract class LivingEntityRendererMixin {
-    //? if >=1.21.9 {
+    //? if >=1.21.4 {
     /*@Inject(method = "shouldShowName(Lnet/minecraft/world/entity/LivingEntity;D)Z", at = @At("RETURN"), cancellable = true)
     private void phasecore$ownName(LivingEntity entity, double distance, CallbackInfoReturnable<Boolean> cir) {
     *///?} else {

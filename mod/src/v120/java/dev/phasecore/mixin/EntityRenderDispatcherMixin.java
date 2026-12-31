@@ -1,5 +1,6 @@
 package dev.phasecore.mixin;
 
+//? if <1.21.4 {
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -120,3 +121,4 @@ public abstract class EntityRenderDispatcherMixin {
     }
     *///?}
 }
+//?}

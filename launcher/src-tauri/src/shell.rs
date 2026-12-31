@@ -150,5 +150,17 @@ mod windows_impl {
             println!("{result:?}, на месте: {}", file.exists());
             assert_eq!(result.is_ok(), !file.exists());
         }
+
+        /// Папка мира уходит в корзину целиком.
+        #[test]
+        #[ignore]
+        fn a_real_folder_goes_to_the_recycle_bin() {
+            let d = crate::util::TempDir::new("recycle-dir");
+            let world = d.path().join(format!("phase-core-test-{}", std::process::id()));
+            std::fs::create_dir_all(world.join("region")).unwrap();
+            std::fs::write(world.join("region/r.0.0.mca"), [0; 4096]).unwrap();
+            recycle(&world).unwrap();
+            assert!(!world.exists());
+        }
     }
 }

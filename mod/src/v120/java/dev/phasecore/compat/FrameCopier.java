@@ -1,5 +1,6 @@
 package dev.phasecore.compat;
 
+//? if <1.21.5 {
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import org.lwjgl.opengl.GL11;
@@ -117,3 +118,4 @@ public final class FrameCopier {
         }
     }
 }
+//?}

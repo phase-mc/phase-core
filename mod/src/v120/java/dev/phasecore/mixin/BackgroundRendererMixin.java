@@ -1,5 +1,6 @@
 package dev.phasecore.mixin;
 
+//? if <1.21.4 {
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.phasecore.Features;
@@ -78,3 +79,4 @@ public abstract class BackgroundRendererMixin {
         RenderSystem.clearColor(fogRed, fogGreen, fogBlue, 0f);
     }
 }
+//?}

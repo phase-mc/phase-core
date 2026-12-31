@@ -37,6 +37,7 @@ mod project_page;
 mod screenshots;
 mod selfupdate;
 mod server_ping;
+mod servers;
 mod settings;
 mod shell;
 mod shortcut;
@@ -49,6 +50,7 @@ mod util;
 mod version_change;
 mod versions;
 mod worlds;
+mod worlds_edit;
 
 use commands::*;
 use paths::Paths;
@@ -118,7 +120,15 @@ pub fn run() {
             world_backup_create,
             world_backup_restore,
             world_backup_delete,
+            world_copy,
+            world_rename,
+            world_export,
+            world_delete,
             profile_servers,
+            server_add,
+            server_update,
+            server_remove,
+            server_move,
             server_status,
             profile_screenshots,
             backdrop_screenshots,

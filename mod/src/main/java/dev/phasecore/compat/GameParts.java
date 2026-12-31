@@ -7,9 +7,9 @@ public final class GameParts {
 
     /** Once, at the start of the client. */
     public static void register() {
-        //? if >=1.21.9 {
-        /*PlayerFigure.register();
-        EntityFrames.register();
-        *///?}
+        //? if >=1.21.6
+        /*PlayerFigure.register();*/
+        //? if >=1.21.4
+        /*EntityFrames.register();*/
     }
 }

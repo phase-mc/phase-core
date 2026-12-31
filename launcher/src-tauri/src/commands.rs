@@ -21,11 +21,13 @@ use crate::project_page::{self, ProjectPage};
 use crate::paths::Paths;
 use crate::mrpack::{self, PackImportResult};
 use crate::server_ping;
+use crate::servers;
 use crate::profiles::{self, FpsPreset, ProfileBase, ProfileLog, ProfileOverview, ProfilesState};
 use crate::clips::{self, ClipInfo};
 use crate::screenshots::{self, ScreenshotInfo};
 use crate::updates::{self, UpdateItem};
 use crate::worlds::{self, ContinueItem, ServerInfo, WorldInfo};
+use crate::worlds_edit;
 use crate::progress::{TauriContentSink, TauriPackSink, TauriReporter};
 use crate::culprit::{self, CulpritSearch};
 use crate::pack_export::{self, ExportOptions, PackExportResult};
@@ -377,6 +379,58 @@ pub async fn world_backup_delete(
 
 // ---------- перенос из других установок ----------
 
+/// Копия мира в профиль `to`, можно в тот же. Ответ — папка копии.
+#[tauri::command]
+pub async fn world_copy(app: AppHandle, state: S<'_>, profile_id: String, world: String, to: String) -> ApiResult<String> {
+    let (from, target) = (game_dir_of(&state, &profile_id)?, game_dir_of(&state, &to)?);
+    blocking(move || {
+        let _op = backup_op(&app, &profile_id)?;
+        not_running(&app.state::<AppState>(), &to)?;
+        let mut progress = backup_progress(app, profile_id, world.clone());
+        worlds_edit::copy(&from, &world, &target, &mut progress)
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn world_rename(
+    app: AppHandle,
+    state: S<'_>,
+    profile_id: String,
+    world: String,
+    name: String,
+) -> ApiResult<Vec<WorldInfo>> {
+    let dir = game_dir_of(&state, &profile_id)?;
+    blocking(move || {
+        let _op = backup_op(&app, &profile_id)?;
+        worlds_edit::rename(&dir, &world, &name)?;
+        Ok(worlds::list_worlds(&dir))
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn world_export(app: AppHandle, state: S<'_>, profile_id: String, world: String, path: String) -> ApiResult<()> {
+    let dir = game_dir_of(&state, &profile_id)?;
+    blocking(move || {
+        let _op = backup_op(&app, &profile_id)?;
+        let mut progress = backup_progress(app, profile_id, world.clone());
+        worlds_edit::export(&dir, &world, Path::new(&path), &mut progress)
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn world_delete(app: AppHandle, state: S<'_>, profile_id: String, world: String) -> ApiResult<Vec<WorldInfo>> {
+    let dir = game_dir_of(&state, &profile_id)?;
+    blocking(move || {
+        let _op = backup_op(&app, &profile_id)?;
+        worlds_edit::delete(&dir, &world, crate::shell::recycle)?;
+        Ok(worlds::list_worlds(&dir))
+    })
+    .await?
+}
+
 #[tauri::command]
 pub async fn bring_sources(state: S<'_>, profile_id: String, folder: Option<String>) -> ApiResult<Vec<BringSource>> {
     let mc = mc_of(&state, &profile_id)?;
@@ -428,6 +482,70 @@ pub async fn profile_servers(state: S<'_>, profile_id: String) -> ApiResult<Vec<
     let mut servers = blocking(move || worlds::list_servers(&dir)).await?;
     servers.iter_mut().for_each(|s| s.quick_play &= direct);
     Ok(servers)
+}
+
+/// Правит `servers.dat` профиля и отдаёт новый список. Пока профиль в игре, файл пишет она.
+async fn edit_servers(
+    app: AppHandle,
+    state: S<'_>,
+    profile_id: String,
+    change: impl FnOnce(&Path) -> ApiResult<()> + Send + 'static,
+) -> ApiResult<Vec<ServerInfo>> {
+    let dir = game_dir_of(&state, &profile_id)?;
+    let id = profile_id.clone();
+    blocking(move || -> ApiResult<()> {
+        let _op = backup_op(&app, &id)?;
+        change(&dir)
+    })
+    .await??;
+    profile_servers(state, profile_id).await
+}
+
+#[tauri::command]
+pub async fn server_add(
+    app: AppHandle,
+    state: S<'_>,
+    profile_id: String,
+    name: String,
+    address: String,
+) -> ApiResult<Vec<ServerInfo>> {
+    edit_servers(app, state, profile_id, move |dir| servers::add(dir, &name, &address)).await
+}
+
+#[tauri::command]
+pub async fn server_update(
+    app: AppHandle,
+    state: S<'_>,
+    profile_id: String,
+    index: usize,
+    was: String,
+    name: String,
+    address: String,
+) -> ApiResult<Vec<ServerInfo>> {
+    edit_servers(app, state, profile_id, move |dir| servers::update(dir, index, &was, &name, &address)).await
+}
+
+#[tauri::command]
+pub async fn server_remove(
+    app: AppHandle,
+    state: S<'_>,
+    profile_id: String,
+    index: usize,
+    was: String,
+) -> ApiResult<Vec<ServerInfo>> {
+    edit_servers(app, state, profile_id, move |dir| servers::remove(dir, index, &was)).await
+}
+
+#[tauri::command]
+pub async fn server_move(
+    app: AppHandle,
+    state: S<'_>,
+    profile_id: String,
+    index: usize,
+    was: String,
+    to: usize,
+) -> ApiResult<Vec<ServerInfo>> {
+    edit_servers(app, state, profile_id, move |dir| servers::reorder(dir, index, &was, to)).await
 }
 
 /// Статус сервера из списка игрока. Чужие адреса не опрашиваются: только те, что есть в `servers.dat` профиля.

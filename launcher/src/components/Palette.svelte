@@ -7,7 +7,7 @@
   import { api, type CatalogHit, type ContentKind } from "../lib/api";
   import { cardKey, continueCards } from "../lib/continue";
   import { t, tk } from "../lib/i18n/index.svelte";
-  import { filterItems, GROUP_LIMIT, GROUP_ORDER, normalize, stepIndex, type PaletteGroup } from "../lib/palette";
+  import { filterItems, GROUP_LIMIT, GROUP_ORDER, normalize, otherLayout, stepIndex, type PaletteGroup } from "../lib/palette";
   import { app, PAGES, type SettingsSection } from "../lib/stores/app.svelte";
   import Moon from "./ui/Moon.svelte";
 
@@ -193,6 +193,18 @@
           app.openProfile(profile.id, "shots");
         }),
       });
+      out.push({
+        id: "a:servers",
+        group: "actions",
+        title: t("palette.servers"),
+        keywords: t("palette.serversKeywords"),
+        hint: t("palette.clipsHint", { profile: profile.name }),
+        icon: "server",
+        run: act(() => {
+          app.worldsView = "servers";
+          app.openProfile(profile.id, "worlds");
+        }),
+      });
     }
     out.push({
       id: "a:friends",
@@ -251,11 +263,16 @@
     return out;
   });
 
+  // Своего ничего не нашлось — возможно, забыли сменить раскладку.
+  const asked = $derived.by(() => {
+    const own = items.filter((i) => i.group !== "catalog");
+    return filterItems(own, query).length ? query : otherLayout(query);
+  });
   const groups = $derived.by(() =>
     GROUP_ORDER.map((g) => {
       const own = items.filter((i) => i.group === g);
       // Каталог уже отфильтрован Modrinth — порядок релевантности сохраняем.
-      const found = g === "catalog" ? own : filterItems(own, query);
+      const found = g === "catalog" ? own : filterItems(own, asked);
       const limit = q ? GROUP_LIMIT[g] : g === "settings" ? 4 : GROUP_LIMIT[g];
       return { group: g, items: found.slice(0, limit) };
     }).filter((g) => g.items.length > 0),

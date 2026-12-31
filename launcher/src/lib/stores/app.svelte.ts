@@ -89,6 +89,7 @@ export interface PromptDialog {
   label: string;
   value: string;
   confirmText: string;
+  maxLength: number;
   validate: (v: string) => TKey | null;
   resolve: (value: string | null) => void;
 }
@@ -114,7 +115,7 @@ const EMPTY_SETTINGS: Settings = {
 };
 
 const EMPTY_SYSTEM: SystemInfo = {
-  appVersion: "0.13.0",
+  appVersion: "0.14.0",
   os: "",
   arch: "",
   totalMemoryMb: 0,
@@ -168,6 +169,8 @@ class AppStore {
   profileTab = $state<ProfileTab>("overview");
   /** Что открыто на вкладке «Снимки и клипы». */
   mediaView = $state<"shots" | "clips">("shots");
+  /** Что открыто на вкладке «Миры». */
+  worldsView = $state<"worlds" | "servers">("worlds");
   /** «Моды»: чей контент показан, какой тип и вид (установленное или Modrinth). null — активный профиль. */
   modsProfile = $state<string | null>(null);
   modsKind = $state<CatalogKind>("mod");
@@ -420,6 +423,7 @@ class AppStore {
     label: string;
     value?: string;
     confirmText?: string;
+    maxLength?: number;
     validate: (v: string) => TKey | null;
   }): Promise<string | null> {
     return new Promise((resolve) => {
@@ -430,6 +434,7 @@ class AppStore {
         label: opts.label,
         value: opts.value ?? "",
         confirmText: opts.confirmText ?? t("common.save"),
+        maxLength: opts.maxLength ?? 32,
         validate: opts.validate,
         resolve: (v) => {
           this.dialog = null;

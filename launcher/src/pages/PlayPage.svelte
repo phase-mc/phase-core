@@ -14,6 +14,7 @@
   import { api, type ContinueItem, type CrashInfo, type FpsPreset, type ScreenshotInfo, type ServerStatus } from "../lib/api";
   import { cardKey, continueCards, pickCurrent } from "../lib/continue";
   import { formatAgo, formatDuration, formatGb, formatNumber } from "../lib/format";
+  import { serverText, watchServers } from "../lib/servers";
   import { t, tk } from "../lib/i18n/index.svelte";
   import { overallPercent } from "../lib/progress";
   import { backdropShots, backdropState, backdropWidth, profileShots, shotImage } from "../lib/shots";
@@ -168,32 +169,11 @@
     const id = profile?.id;
     const list = watched ? watched.split("\n") : [];
     if (!id || !list.length || !watching) return;
-    let alive = true;
-    const ask = () => {
-      if (document.hidden) return;
-      for (const address of list) {
-        api
-          .serverStatus(id, address)
-          .then((s) => alive && (statuses[address] = s))
-          .catch(() => alive && delete statuses[address]);
-      }
-    };
-    ask();
-    const timer = setInterval(ask, 60_000);
-    document.addEventListener("visibilitychange", ask);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", ask);
-    };
+    return watchServers(id, list, (address, s) => {
+      if (s) statuses[address] = s;
+      else delete statuses[address];
+    });
   });
-
-  function serverText(s: ServerStatus): string {
-    if (!s.online) return t("play.srvOffline");
-    const parts = [s.players !== null && s.maxPlayers !== null ? t("play.srvPlayers", { n: formatNumber(s.players), max: formatNumber(s.maxPlayers) }) : t("play.srvOnline")];
-    if (s.pingMs !== null) parts.push(t("play.srvPing", { ms: s.pingMs }));
-    return parts.join(" · ");
-  }
 
   function whenOf(c: ContinueItem): string {
     if (c.lastPlayedAt) return formatAgo(c.lastPlayedAt, now);

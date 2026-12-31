@@ -47,7 +47,7 @@
   "profileId": "default",
   "profileName": "Основной",
   "fpsPreset": "balanced",
-  "launcherVersion": "0.13.0",
+  "launcherVersion": "0.14.0",
   "accent": "sun",
   "theme": "dark"
 }
@@ -255,7 +255,7 @@ interface GameState { phase: GamePhase; profileId: string | null; pid: number | 
 
 // Settings (v0.4) дополнительно: theme: "dark" | "light"; accent: "sun" | "ice" | "mint" | "coral" | "bone"; backdrop: "screenshots" | "moon"
 interface WorldInfo { folder: string; name: string; lastPlayed: number; gameMode: 0 | 1 | 2 | 3; hardcore: boolean; day: number; version: string | null; icon: string | null }
-interface ServerInfo { name: string; address: string; icon: string | null; lastJoinedAt: number | null; quickPlay: boolean }
+interface ServerInfo { index: number; name: string; address: string; icon: string | null; lastJoinedAt: number | null; quickPlay: boolean; hidden: boolean }   // index — место в servers.dat, hidden — прямое подключение
 interface ContinueItem { kind: "world" | "server"; target: string; name: string; icon: string | null; cover: string | null; lastPlayedAt: number | null;
   gameMode: number | null; hardcore: boolean | null; day: number | null; version: string | null; address: string | null;
   quickPlay?: boolean;                // false — версия профиля не умеет прямой вход, будет обычный запуск
@@ -387,11 +387,19 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 | `world_backup_create` | `profileId, world` | `WorldBackup[]` | ручная копия; `game_running`, если профиль или сам мир (`session.lock`) открыт; `busy`, если уже идёт копирование; события `backup://progress` |
 | `world_backup_restore` | `profileId, world, id` | `WorldBackup[]` | откат, см. раздел 5; текущее состояние остаётся копией `restore` |
 | `world_backup_delete` | `profileId, world, id` | `WorldBackup[]` | удаляет только файл копии |
+| `world_copy` | `profileId, world, to` | `string` | копия мира в профиль `to`, можно в тот же: занятые папка и название получают « (2)»; ответ — папка копии; `phase/room.json` не копируется; `game_running`, `busy`, `not_found`, `io` (нет места); события `backup://progress` |
+| `world_rename` | `profileId, world, name` | `WorldInfo[]` | меняет только `LevelName` в `level.dat`, папка прежняя; 1–64 символа; `game_running`, `busy`, `not_found`, `invalid_input` |
+| `world_export` | `profileId, world, path` | — | мир папкой внутри `.zip` по выбранному пути; `game_running`, `busy`, `not_found`, `invalid_input`, `io`; события `backup://progress` |
+| `world_delete` | `profileId, world` | `WorldInfo[]` | в корзину Windows, мимо неё не удаляет; копии мира остаются; `game_running`, `busy`, `not_found`, `io` |
 | `bring_sources` | `profileId, folder: string \| null` | `BringSource[]` | миры и серверы других установок: `%APPDATA%/.minecraft` и сборки других лаунчеров в `%APPDATA%` и `%USERPROFILE%`, узнаются по устройству папок (`<программа>/instances/*`, `<программа>/profiles/*`, `<программа>/minecraft/instances/*` с `saves` или `servers.dat` внутри), без списка имён; `folder` — игровая папка, папка `saves` или один мир, идёт в списке первой; `invalid_input`, `not_found` |
 | `bring_copy` | `profileId, source, worlds, servers` | `BringResult` | копирование в профиль; ошибка одного мира остальных не останавливает; `game_running`, `busy`, `not_found`, `invalid_input`, `io` (нет места, не читается `servers.dat`) |
 | `drop_inspect` | `profileId, paths` | `DropItem[]` | файлы, брошенные на окно; только читает: `mod` (.jar с `fabric.mod.json`), `resourcepack`, `shader`, `world` (.zip или папка с `level.dat`), `modpack` (.mrpack), `skin` (.png 64×64 или 64×32), `unknown` + код в `error`; `mcOk` только у мода; не больше 64 путей; `invalid_input`, `not_found` |
 | `drop_install` | `profileId, paths` | `DropResult` | ставит `mod`, `resourcepack`, `shader`, `world`; модпаки и скины идут своими командами; ошибка одного файла остальных не останавливает; повтор пути пропускается; `game_running`, `busy`, `invalid_input`, `not_found` |
 | `profile_servers` | `profileId` | `ServerInfo[]` | `servers.dat` (NBT), порядок файла; `quickPlay: false` — адрес не годится для быстрого входа |
+| `server_add` | `profileId, name, address` | `ServerInfo[]` | в конец видимого списка; пустое имя — адрес; повтор адреса и список больше 200 — `invalid_input`; `game_running`, если профиль открыт |
+| `server_update` | `profileId, index, was, name, address` | `ServerInfo[]` | `was` — адрес, который видел интерфейс: на этом месте уже другой — `not_found`; прочие поля записи не трогаются |
+| `server_remove` | `profileId, index, was` | `ServerInfo[]` | убирает запись из `servers.dat` |
+| `server_move` | `profileId, index, was, to` | `ServerInfo[]` | ставит запись на место `to` |
 | `server_status` | `profileId, address` | `ServerStatus` | `{ online, players, maxPlayers, pingMs }`: запрос статуса Minecraft самому серверу (SRV `_minecraft._tcp`, до 5 с). Только адреса из `servers.dat` профиля, иначе `not_found`. Не ответил — `online: false`, остальное `null`; `players: null` — сервер скрывает число |
 | `continue_list` | `profileId` | `ContinueItem[]` | ≤ 20, миры и серверы по времени, серверы без времени — после |
 | `profile_screenshots` | `profileId, limit` | `ScreenshotInfo[]` | новые первыми, `limit` 1..200 |
@@ -522,7 +530,7 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 - **Сеть.** Таймауты: подключение 15 с, чтение 30 с. Не больше 3 повторов. Бесконечных ожиданий нет.
 
 ### Обновление лаунчера
-- Описание выпуска — `https://github.com/phase-mc/phase-core/releases/latest/download/latest.json`: `{"version":"0.13.0","file":"Phase.Core_0.13.0_x64-setup.exe","sha256":"…","signature":"…"}`. Его пишет `launcher/scripts/update-manifest.mjs` в сборке выпуска. Проверка — один раз при старте; без сети ничего не показывается, данных о пользователе запрос не несёт.
+- Описание выпуска — `https://github.com/phase-mc/phase-core/releases/latest/download/latest.json`: `{"version":"0.14.0","file":"Phase.Core_0.14.0_x64-setup.exe","sha256":"…","signature":"…"}`. Его пишет `launcher/scripts/update-manifest.mjs` в сборке выпуска. Проверка — один раз при старте; без сети ничего не показывается, данных о пользователе запрос не несёт.
 - `signature` — подпись minisign с версией внутри: старый подписанный установщик под видом нового не проходит. Закрытый ключ — только в секрете репозитория `TAURI_SIGNING_PRIVATE_KEY`, открытый — в переменной `PHASE_UPDATE_PUBKEY` и попадает в сборку.
 - Нет ключа в сборке или подписи в выпуске — лаунчер ничего не ставит сам, только открывает страницу выпуска.
 

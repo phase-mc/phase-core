@@ -1,5 +1,6 @@
 package dev.phasecore.mixin;
 
+//? if <1.21.4 {
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.phasecore.Features;
@@ -62,3 +63,4 @@ public abstract class HeldItemRendererMixin {
         return false;
     }
 }
+//?}

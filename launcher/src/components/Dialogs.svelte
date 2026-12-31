@@ -77,7 +77,7 @@
           class="field"
           bind:this={input}
           bind:value
-          maxlength={32}
+          maxlength={d.maxLength}
           spellcheck="false"
           aria-invalid={error ? "true" : "false"}
           oninput={() => (error = null)}

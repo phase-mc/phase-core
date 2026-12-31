@@ -82,7 +82,7 @@ class ComfortModulesTest {
 
     @Test
     void onlyAWrittenScreenshotIsTakenOver() {
-        //? if >=1.21.9 {
+        //? if >=1.21.5 {
         /*Component name = Component.literal("shot.png").withStyle(s -> s.withClickEvent(new ClickEvent.OpenFile("shots/shot.png")));
         *///?} else {
         Component name = Component.literal("shot.png").withStyle(s -> s.withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_FILE, "shots/shot.png")));

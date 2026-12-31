@@ -82,7 +82,9 @@ public final class GameCompat {
 
     /** Part of the current tick that has passed, 0..1. */
     public static float partialTick(Minecraft client) {
-        //? if >=1.21 {
+        //? if >=1.21.4 {
+        /*return client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        *///?} else if >=1.21 {
         return client.getTimer().getGameTimeDeltaPartialTick(false);
         //?} else
         /*return client.getFrameTime();*/
@@ -99,6 +101,9 @@ public final class GameCompat {
     }
 
     public static void setModelPart(Options o, PlayerModelPart part, boolean on) {
+        //? if >=1.21.4 {
+        /*o.setModelPart(part, on);
+        *///?} else
         o.toggleModelPart(part, on);
     }
 
@@ -220,8 +225,12 @@ public final class GameCompat {
 
     /** Day time of a saved world from the {@code Data} of its level.dat, or -1 when it has none. */
     public static long dayTime(CompoundTag root) {
+        //? if >=1.21.5 {
+        /*return root.getCompoundOrEmpty("Data").getLongOr("DayTime", -1L);
+        *///?} else {
         CompoundTag data = root.getCompound("Data");
         return data.contains("DayTime") ? data.getLong("DayTime") : -1L;
+        //?}
     }
 
     // ---- players --------------------------------------------------------------------------------
@@ -242,23 +251,30 @@ public final class GameCompat {
     }
 
     public static int selectedSlot(Inventory inventory) {
+        //? if >=1.21.5 {
+        /*return inventory.getSelectedSlot();
+        *///?} else
         return inventory.selected;
     }
 
     /** Share of the item's cooldown that is still left, 0..1. */
     public static float cooldown(Player player, ItemStack stack, float delta) {
-        return player.getCooldowns().getCooldownPercent(stack.getItem(), delta);
+        return player.getCooldowns().getCooldownPercent(/*? if >=1.21.4 {*//*stack*//*?} else {*/stack.getItem()/*?}*/, delta);
     }
 
     // ---- images ---------------------------------------------------------------------------------
 
     /** A texture of an image; {@code smooth} blurs it when it is drawn larger or smaller. */
     public static DynamicTexture texture(String name, NativeImage image, boolean smooth) {
+        //? if >=1.21.4 {
+        /*return new PhaseTexture(name, image, smooth);
+        *///?} else {
         DynamicTexture texture = new DynamicTexture(image);
         if (smooth) {
             texture.setFilter(true, false);
         }
         return texture;
+        //?}
     }
 
     public static void register(ResourceLocation id, DynamicTexture texture) {
@@ -272,6 +288,9 @@ public final class GameCompat {
 
     /** A pixel as 0xAABBGGRR. */
     public static int pixelAbgr(NativeImage image, int x, int y) {
+        //? if >=1.21.4 {
+        /*return net.minecraft.util.ARGB.toABGR(image.getPixel(x, y));
+        *///?} else
         return image.getPixelRGBA(x, y);
     }
 
@@ -282,16 +301,35 @@ public final class GameCompat {
 
     /** Hands the picture of {@code target} to {@code ready}, which owns it from then on. */
     public static void screenshot(RenderTarget target, Consumer<NativeImage> ready) {
+        //? if >=1.21.5 {
+        /*Screenshot.takeScreenshot(target, ready);
+        *///?} else
         ready.accept(Screenshot.takeScreenshot(target));
     }
 
     /** What a chat line does to open a file on a click. */
     public static ClickEvent openFile(Path file) {
+        //? if >=1.21.5 {
+        /*return new ClickEvent.OpenFile(file.toString());
+        *///?} else
         return new ClickEvent(ClickEvent.Action.OPEN_FILE, file.toString());
     }
 
     /** The file a chat line opens on a click, or null. */
     public static Path openedFile(ClickEvent click) {
+        //? if >=1.21.5 {
+        /*return click instanceof ClickEvent.OpenFile open ? Path.of(open.path()) : null;
+        *///?} else
         return click != null && click.getAction() == ClickEvent.Action.OPEN_FILE ? Path.of(click.getValue()) : null;
     }
+
+    //? if >=1.21.4 {
+    /*/^* Here every drawing sets the filter anew from the default of the texture, so that default has to be ours. ^/
+    private static final class PhaseTexture extends DynamicTexture {
+        PhaseTexture(String name, NativeImage image, boolean smooth) {
+            super(/^? if >=1.21.5 {^//^() -> name, ^//^?}^/image);
+            defaultBlur = smooth;
+        }
+    }
+    *///?}
 }

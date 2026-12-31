@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampRam, clampResolution, isValidCapeSize, isValidSkinSize, jvmArgsError, nameError, nickError } from "./validate";
+import { addressError, clampRam, clampResolution, isValidCapeSize, isValidSkinSize, jvmArgsError, nameError, nickError } from "./validate";
 
 describe("nickError", () => {
   it("accepts valid nicknames", () => {
@@ -21,6 +21,16 @@ describe("nameError", () => {
     expect(nameError("PvP")).toBeNull();
     expect(nameError("   ")).toBe("validate.nameEmpty");
     expect(nameError("x".repeat(33))).toBe("validate.nameLong");
+  });
+});
+
+describe("addressError", () => {
+  it("принимает те же адреса, что и лаунчер", () => {
+    for (const ok of ["a.net", " a_b.net:1 ", "127.0.0.1:65535", "[::1]", "[::1]:25565", "сервер.рф", "localhost"]) expect(addressError(ok), ok).toBeNull();
+    expect(addressError("  ")).toBe("validate.addressEmpty");
+    for (const bad of ["a b", "a.net:", "a.net:0", "a.net:65536", "a:b:c", "-a.net", "a..b", ".a", "[::1", "[12]", "[1:2]", "[::1]x", "http://a.net"]) {
+      expect(addressError(bad), bad).toBe("validate.addressBad");
+    }
   });
 });
 

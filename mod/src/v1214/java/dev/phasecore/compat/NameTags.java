@@ -34,6 +34,11 @@ public final class NameTags {
         return Nametags.plate(owner, game);
     }
 
+    /** Before 1.21.9 the game draws a name at once, so its owner is still known. */
+    public static boolean shadow(boolean game) {
+        return Nametags.shadow(owner, game);
+    }
+
     /** The text drawn over the plate. */
     public static void bright(Object text) {
         if (Nametags.shadow(owner, false)) {

@@ -1,5 +1,6 @@
 package dev.phasecore.compat;
 
+//? if <1.21.4 {
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.phasecore.mixin.OverlayTextureAccessor;
@@ -30,3 +31,4 @@ public final class HitOverlay {
         RenderSystem.activeTexture(GL13.GL_TEXTURE0);
     }
 }
+//?}

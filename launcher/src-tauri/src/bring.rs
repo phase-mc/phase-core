@@ -10,6 +10,7 @@ use crate::net;
 use crate::paths::{is_safe_file_name, safe_subdir};
 use crate::progress::Reporter;
 use crate::util::now_ms;
+use crate::servers::{self, address_key, read_dat};
 use crate::{versions, worlds};
 use serde::Serialize;
 use std::collections::HashSet;
@@ -32,7 +33,6 @@ const MAX_WORLDS_TOTAL: usize = 1500;
 /// Сколько файлов обходим ради размеров в списке: на один мир и на весь ответ.
 const SIZE_PER_WORLD: usize = 50_000;
 const SIZE_TOTAL: usize = 300_000;
-const MAX_SERVERS: usize = 200;
 /// Запас сверх размера миров, который должен остаться на диске.
 const SPARE_BYTES: u64 = 256 << 20;
 
@@ -308,36 +308,10 @@ pub fn sources(roots: &Roots, folder: Option<&str>, mc: &str) -> ApiResult<Vec<B
 
 // ---------- серверы ----------
 
-/// Адрес для сравнения: без регистра и порта по умолчанию.
-fn address_key(address: &str) -> String {
-    let lower = address.trim().to_ascii_lowercase();
-    lower.strip_suffix(":25565").map(String::from).unwrap_or(lower)
-}
-
 struct Server {
     key: String,
     /// Запись из файла как есть.
     raw: Vec<u8>,
-}
-
-fn read_dat(path: &Path) -> anyhow::Result<(Vec<u8>, nbt::RawList)> {
-    let meta = std::fs::symlink_metadata(path)?;
-    if !meta.is_file() || meta.len() > 32 << 20 {
-        anyhow::bail!("недопустимый файл");
-    }
-    let data = std::fs::read(path)?;
-    let list = nbt::raw_list(&data, "servers")?;
-    Ok((data, list))
-}
-
-/// Адрес записи и признак «не из списка» (прямое подключение игра хранит со скрытым флагом).
-fn server_entry(raw: &[u8]) -> Option<(String, bool)> {
-    // Запись — тело структуры; разбираем как безымянный корень.
-    let root = nbt::parse(&[&[10, 0, 0], raw].concat()).ok()?;
-    let address = root.get("ip")?.as_str()?.trim();
-    let valid = !address.is_empty() && address.len() <= 255 && !address.chars().any(char::is_control);
-    let hidden = root.get("hidden").and_then(nbt::Nbt::as_i64).unwrap_or(0) != 0;
-    valid.then(|| (address_key(address), hidden))
 }
 
 /// Серверы источника, которые стоит переносить: видимые, по одному на адрес.
@@ -349,10 +323,11 @@ fn read_servers(path: &Path) -> anyhow::Result<Vec<Server>> {
         .into_iter()
         .filter_map(|range| {
             let raw = data[range].to_vec();
-            let (key, hidden) = server_entry(&raw)?;
-            (!hidden && seen.insert(key.clone())).then_some(Server { key, raw })
+            let e = servers::entry(&raw)?;
+            let key = address_key(&e.address);
+            (!e.hidden && seen.insert(key.clone())).then_some(Server { key, raw })
         })
-        .take(MAX_SERVERS)
+        .take(servers::MAX_SERVERS)
         .collect())
 }
 
@@ -360,43 +335,18 @@ fn read_servers(path: &Path) -> anyhow::Result<Vec<Server>> {
 fn merged_servers(game_dir: &Path, source: &Path) -> ApiResult<Option<(Vec<u8>, u32)>> {
     let incoming = read_servers(source)
         .map_err(|e| ApiError::new(ErrorCode::Io, format!("Не удалось прочитать список серверов источника: {e}")))?;
-    let target = game_dir.join("servers.dat");
-    let broken = |e: anyhow::Error| {
-        ApiError::new(ErrorCode::Io, format!("Список серверов профиля не читается, он оставлен как есть: {e}"))
-    };
-    let (data, list) = match std::fs::symlink_metadata(&target) {
-        // Пустой список: корень с одним закрывающим тегом.
-        Err(e) if e.kind() == io::ErrorKind::NotFound => {
-            (vec![10, 0, 0, 0], nbt::RawList { root_end: 3, ..Default::default() })
-        }
-        _ => read_dat(&target).map_err(broken)?,
-    };
+    let (data, list) = servers::read_own(game_dir)?;
+    let mut items: Vec<Vec<u8>> = list.items.iter().map(|r| data[r.clone()].to_vec()).collect();
     let mut known: HashSet<String> =
-        list.items.iter().filter_map(|r| server_entry(&data[r.clone()])).map(|(k, _)| k).collect();
-    let room = MAX_SERVERS.saturating_sub(list.items.len());
+        items.iter().filter_map(|raw| servers::entry(raw)).map(|e| address_key(&e.address)).collect();
+    let room = servers::MAX_SERVERS.saturating_sub(items.len());
     let added: Vec<Server> = incoming.into_iter().filter(|s| known.insert(s.key.clone())).take(room).collect();
     if added.is_empty() {
         return Ok(None);
     }
-    let count = ((list.items.len() + added.len()) as i32).to_be_bytes();
-    // Где начинается список и где он кончается в прежнем файле.
-    let (head, tail) = match list.at {
-        Some(at) => (at, list.items.last().map_or(at + 5, |r| r.end)),
-        None => (list.root_end, list.root_end),
-    };
-    let mut out = data[..head].to_vec();
-    if list.at.is_none() {
-        out.extend([9, 0, 7]);
-        out.extend(b"servers");
-    }
-    out.push(10);
-    out.extend(count);
-    if let Some(at) = list.at {
-        out.extend(&data[at + 5..tail]);
-    }
-    added.iter().for_each(|s| out.extend(&s.raw));
-    out.extend(&data[tail..]);
-    Ok(Some((out, added.len() as u32)))
+    let count = added.len() as u32;
+    items.extend(added.into_iter().map(|s| s.raw));
+    Ok(Some((servers::rebuild(&data, &list, &items), count)))
 }
 
 // ---------- копирование ----------
@@ -526,6 +476,42 @@ pub(crate) fn check_space(need: u64, free: Option<u64>) -> ApiResult<()> {
     }
 }
 
+/// Убирает временные папки, оставшиеся после падения.
+pub(crate) fn clear_leftovers(saves: &Path) {
+    for name in subdirs(saves, usize::MAX).into_iter().filter(|n| is_leftover(n)) {
+        let _ = std::fs::remove_dir_all(saves.join(name));
+    }
+}
+
+/// Копирует файлы мира в `saves` под свободным именем папки и возвращает его. `finish` правит копию, пока она не на месте;
+/// `n` отличает временные папки одного переноса. При ошибке в `saves` ничего не остаётся.
+pub(crate) fn place(
+    saves: &Path,
+    files: &[backups::Entry],
+    folder: &str,
+    n: usize,
+    tick: &mut dyn FnMut(u64),
+    finish: impl FnOnce(&Path) -> ApiResult<()>,
+) -> ApiResult<String> {
+    let temp = saves.join(format!("{PREFIX}{}-{n}", now_ms()));
+    std::fs::create_dir(&temp)?;
+    let copied = copy_files(files, &temp, tick).map_err(ApiError::from).and_then(|()| {
+        finish(&temp)?;
+        let mut name = target_name(folder);
+        if !is_safe_file_name(&name) {
+            name = "World".to_string();
+        }
+        let name = free_name(saves, &name);
+        std::fs::rename(&temp, saves.join(&name))?;
+        Ok(name)
+    });
+    if copied.is_err() {
+        // Своя временная папка этого мира.
+        let _ = std::fs::remove_dir_all(&temp);
+    }
+    copied
+}
+
 /// Вызывать под `backups::begin()`, когда профиль не в игре.
 pub fn copy(
     roots: &Roots,
@@ -553,9 +539,7 @@ pub fn copy(
         None
     } else {
         let saves = safe_subdir(game_dir, &["saves"], true)?.ok_or_else(|| ApiError::not_found("Папка миров не найдена"))?;
-        for name in subdirs(&saves, usize::MAX).into_iter().filter(|n| is_leftover(n)) {
-            let _ = std::fs::remove_dir_all(saves.join(name));
-        }
+        clear_leftovers(&saves);
         check_space(total, free_space(&saves))?;
         Some(saves)
     };
@@ -563,39 +547,23 @@ pub fn copy(
     let mut servers_added = 0;
     if let Some((data, added)) = merged {
         std::fs::create_dir_all(game_dir)?;
-        net::write_atomic(&game_dir.join("servers.dat"), &data)?;
+        net::write_atomic(&servers::dat(game_dir), &data)?;
         servers_added = added;
     }
 
     let mut out = Vec::new();
     let (mut done, mut shown) = (0u64, u64::MAX);
-    let stamp = now_ms();
     for (n, (folder, world)) in opened.into_iter().enumerate() {
         let Some(saves) = &saves else { break };
         let result = world.and_then(|world| {
-            let temp = saves.join(format!("{PREFIX}{stamp}-{n}"));
-            std::fs::create_dir(&temp)?;
-            let copied = copy_files(&world.files, &temp, |bytes| {
+            place(saves, &world.files, &world.folder, n, &mut |bytes| {
                 done += bytes;
                 let percent = done * 100 / total.max(1);
                 if percent != shown {
                     shown = percent;
                     rep.report(STAGE, done.min(total), total, &world.folder);
                 }
-            })
-            .and_then(|()| {
-                let mut name = target_name(&world.folder);
-                if !is_safe_file_name(&name) {
-                    name = "World".to_string();
-                }
-                let name = free_name(saves, &name);
-                std::fs::rename(&temp, saves.join(&name)).map(|()| name)
-            });
-            if copied.is_err() {
-                // Своя временная папка этого мира.
-                let _ = std::fs::remove_dir_all(&temp);
-            }
-            Ok(copied?)
+            }, |_| Ok(()))
         });
         out.push(match result {
             Ok(target) => CopiedWorld { folder: folder.clone(), target: Some(target), error: None },

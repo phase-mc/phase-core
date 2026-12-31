@@ -1,5 +1,6 @@
 package dev.phasecore.mixin;
 
+//? if <1.21.4 {
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -33,3 +34,4 @@ public abstract class PlayerEntityRendererMixin {
         return HandTint.seeThrough() ? RenderType.entityTranslucent(texture) : original.call(texture);
     }
 }
+//?}

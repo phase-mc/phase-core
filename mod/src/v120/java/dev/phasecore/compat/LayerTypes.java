@@ -1,5 +1,6 @@
 package dev.phasecore.compat;
 
+//? if <1.21.5 {
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -62,3 +63,4 @@ public final class LayerTypes extends RenderType {
         *///?}
     }
 }
+//?}

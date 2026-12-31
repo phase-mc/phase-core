@@ -11,7 +11,7 @@ public final class Slots {
     }
 
     public static ItemStack at(Inventory inventory, int slot) {
-        //? if >=1.21.9 {
+        //? if >=1.21.5 {
         /*return inventory.getItem(slot);
         *///?} else {
         return pick(inventory.items, inventory.armor, inventory.offhand, slot);

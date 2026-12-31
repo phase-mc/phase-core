@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterItems, fuzzyScore, normalize, stepIndex } from "./palette";
+import { filterItems, fuzzyScore, normalize, otherLayout, stepIndex } from "./palette";
 
 describe("fuzzyScore", () => {
   it("matches substrings, letters in order and nothing else", () => {
@@ -24,6 +24,14 @@ describe("fuzzyScore", () => {
   });
   it("returns 0 for an empty query", () => {
     expect(fuzzyScore("  ", "Что угодно")).toBe(0);
+  });
+});
+
+describe("otherLayout", () => {
+  it("читает запрос в другой раскладке", () => {
+    expect(otherLayout("yfcnhjqrb")).toBe("настройки");
+    expect(otherLayout("Ыщвшгь 5")).toBe("sodium 5");
+    expect(otherLayout("ё«»")).toBe("ё«»");
   });
 });
 

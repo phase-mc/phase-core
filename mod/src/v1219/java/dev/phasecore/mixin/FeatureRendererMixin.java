@@ -1,5 +1,6 @@
 package dev.phasecore.mixin;
 
+//? if >=1.21.9 {
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import dev.phasecore.visual.HandTint;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -31,3 +32,4 @@ public abstract class FeatureRendererMixin {
         HandTint.drawn(submitNodeStorage);
     }
 }
+//?}

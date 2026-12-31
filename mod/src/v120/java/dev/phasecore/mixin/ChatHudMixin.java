@@ -3,6 +3,7 @@ package dev.phasecore.mixin;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.sugar.Local;
 import dev.phasecore.Features;
+import dev.phasecore.compat.GuiPose;
 import net.minecraft.client.GuiMessage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -80,7 +81,7 @@ public abstract class ChatHudMixin {
         float shift = isChatFocused() ? 0f : Features.smooth.chatShift();
         phasecore$clipped = shift > 0.001f;
         if (phasecore$clipped) {
-            context.enableScissor(0, 0, context.guiWidth(), context.guiHeight() - 40);
+            GuiPose.clip(context, 0, 0, context.guiWidth(), context.guiHeight() - 40);
             context.pose().translate(0f, shift * getLineHeight(), 0f);
         }
     }

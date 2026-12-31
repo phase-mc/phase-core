@@ -53,6 +53,22 @@ class PultSearchTest {
     }
 
     @Test
+    void bothLanguagesAndTheOtherLayout() {
+        Map<String, String> english = Map.of("phase-core.module.zoom", "Zoom", "phase-core.module.zoom.desc", "Closer on a key",
+                "phase-core.module.hit_color", "Hit colour", "phase-core.pult.page.language", "Language");
+        List<java.util.function.Function<String, String>> both = List.of(key -> english.getOrDefault(key, ""), key -> TEXT.getOrDefault(key, ""));
+        assertEquals("zoom", SearchField.search("zoo", MODULES, both).get(0).module().id());
+        List<SearchField.Hit> russian = SearchField.search("зум", MODULES, both);
+        assertEquals(1, russian.size());
+        assertEquals(0, russian.get(0).score());
+        assertEquals("hit_color", SearchField.search("wdtn elfhf", MODULES, both).get(0).module().id());
+        assertEquals("zoom", SearchField.search("ЯЩЩЬ", MODULES, both).get(0).module().id());
+        assertEquals(SystemPage.LANGUAGE, SearchField.search("english", MODULES, both).get(0).page());
+        assertTrue(SearchField.search("ъъъ", MODULES, both).isEmpty());
+        assertTrue(LangText.both().stream().noneMatch(l -> l.apply("phase-core.pult.page.language").isEmpty()));
+    }
+
+    @Test
     void emptyQueryFindsNothing() {
         assertTrue(search("").isEmpty());
         assertTrue(search("   ").isEmpty());

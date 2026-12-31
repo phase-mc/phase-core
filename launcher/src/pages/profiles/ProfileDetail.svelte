@@ -16,6 +16,7 @@
   import ProfileActionsMenu from "./ProfileActionsMenu.svelte";
   import ProfileLogs from "./ProfileLogs.svelte";
   import ProfileClips from "./ProfileClips.svelte";
+  import ProfileServers from "./ProfileServers.svelte";
   import ProfileShots from "./ProfileShots.svelte";
   import ProfileSettings from "./ProfileSettings.svelte";
   import ProfileWorlds from "./ProfileWorlds.svelte";
@@ -81,7 +82,7 @@
         {#if app.profileTab === "overview"}
           <Overview {profile} />
         {:else if app.profileTab === "worlds"}
-          <ProfileWorlds {profile} />
+          {#if app.worldsView === "servers"}<ProfileServers {profile} />{:else}<ProfileWorlds {profile} />{/if}
         {:else if app.profileTab === "shots"}
           {#if app.mediaView === "clips"}<ProfileClips {profile} />{:else}<ProfileShots {profile} />{/if}
         {:else if app.profileTab === "configs"}

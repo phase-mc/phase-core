@@ -1,5 +1,6 @@
 package dev.phasecore.compat;
 
+//? if >=1.21.5 {
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,3 +36,4 @@ final class ShaderPrograms {
         return pipeline;
     }
 }
+//?}

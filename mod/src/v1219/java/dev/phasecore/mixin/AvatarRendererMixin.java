@@ -1,5 +1,6 @@
 package dev.phasecore.mixin;
 
+//? if >=1.21.9 {
 import com.llamalad7.mixinextras.sugar.Local;
 import dev.phasecore.compat.NameTags;
 import net.minecraft.client.Minecraft;
@@ -34,3 +35,4 @@ public abstract class AvatarRendererMixin {
         return y * NameTags.size();
     }
 }
+//?}

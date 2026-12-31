@@ -1,5 +1,6 @@
 package dev.phasecore.mixin;
 
+//? if <1.21.5 {
 import dev.phasecore.module.impl.ContainerPreviewModule;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
@@ -32,3 +33,4 @@ public abstract class ShulkerBoxBlockMixin {
         }
     }
 }
+//?}

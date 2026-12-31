@@ -1,5 +1,6 @@
 package dev.phasecore.mixin;
 
+//? if <1.21.4 {
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.phasecore.Features;
 import net.minecraft.client.Minecraft;
@@ -43,3 +44,4 @@ public abstract class InGameOverlayRendererMixin {
         }
     }
 }
+//?}

@@ -1,5 +1,6 @@
 package dev.phasecore.mixin;
 
+//? if >=1.21.5 {
 import com.llamalad7.mixinextras.sugar.Local;
 import dev.phasecore.module.impl.ContainerPreviewModule;
 import net.minecraft.core.component.DataComponentType;
@@ -20,3 +21,4 @@ public abstract class ContainerTextMixin {
         }
     }
 }
+//?}

@@ -20,7 +20,7 @@ repositories {
 }
 
 // Names that only changed or moved, by the version that did it. Everything else that differs between versions sits in
-// dev.phasecore.compat, in the mixins, in versions/<minecraft>/src/ and, for 26.1 and newer, in src/v26/.
+// dev.phasecore.compat, in the mixins and in the folders src/v*/.
 stonecutter {
     // Registered for the old versions only: a replacement also works backwards on every other version, and there
     // these names are too short (MobEffect) or get in the way of the replacements below (ResourceLocation).
@@ -35,6 +35,13 @@ stonecutter {
             replace 'Holder<MobEffect>', 'MobEffect'
             replace 'getEffect().value()', 'getEffect()'
             replace 'Math.clamp(', 'net.minecraft.util.Mth.clamp('
+        }
+    }
+    // before 1.21.2 the model of a player takes the kind of its entity
+    if (current.parsed.matches('>=1.21.4')) {
+        replacements.string(true) {
+            replace 'PlayerModel<LivingEntity>', 'PlayerModel'
+            replace 'new PlayerModel<>(', 'new PlayerModel('
         }
     }
     replacements.string(current.parsed.matches('>=1.21.9')) {
@@ -148,18 +155,24 @@ def generateFontDefinitions = tasks.register('generateFontDefinitions') {
     }
 }
 
-// What several versions share: src/v120/ for 1.20.1 to 1.21.1, src/v1219/ for 1.21.9 to 1.21.11, src/v26/ from 26.1 on.
-// A source set of its own only so that Stonecutter goes through it; what it writes out is compiled together with src/main/
-def family = realNames ? 'v26' : stonecutter.current.parsed.matches('>=1.21.9') ? 'v1219' : 'v120'
-sourceSets.create(family)
-def shared = layout.buildDirectory.dir("generated/stonecutter/${family}")
-['java', 'resources'].each { kind ->
-    sourceSets.main[kind].srcDir(files(shared.map { it.dir(kind) }).builtBy("stonecutterGenerate${family.capitalize()}"))
+// What several versions share: src/v120/ for 1.20.1 to 1.21.5, src/v1219/ for 1.21.6 to 1.21.11, src/v26/ from 26.1 on, and
+// what reaches over that border, src/v1214/ for 1.21.4 to 1.21.11: there the game draws entities from a snapshot of them.
+// Source sets of their own only so that Stonecutter goes through them; what it writes out is compiled together with src/main/
+def family = realNames ? 'v26' : stonecutter.current.parsed.matches('>=1.21.6') ? 'v1219' : 'v120'
+def snapshots = !realNames && stonecutter.current.parsed.matches('>=1.21.4')
+(snapshots ? [family, 'v1214'] : [family]).each { name ->
+    sourceSets.create(name)
+    def shared = layout.buildDirectory.dir("generated/stonecutter/${name}")
+    ['java', 'resources'].each { kind ->
+        sourceSets.main[kind].srcDir(files(shared.map { it.dir(kind) }).builtBy("stonecutterGenerate${name.capitalize()}"))
+    }
 }
 
 sourceSets.main.resources.srcDir(generateFontDefinitions)
 
 processResources {
+    // the rules below change the files, and Gradle does not see a change in the rules themselves
+    inputs.file(rootProject.file('build.gradle')).withPathSensitivity(PathSensitivity.NONE)
     // the v0.3 Inter files stay in the sources for reference; the UI is set in Onest, Unbounded and JetBrains Mono
     exclude 'assets/phase-core/font/inter/**'
     inputs.property 'version', project.version
@@ -179,6 +192,26 @@ processResources {
     if (realNames && !stonecutter.current.parsed.matches('<26.3')) {
         filesMatching('phase-core.mixins.json') {
             filter { line -> line.contains('"NameTagRendererMixin"') ? null : line }
+        }
+    }
+    // 1.21.4 and 1.21.5 have the old interface and the new entities, so a part of the mixins comes from src/v1214/
+    if (family == 'v120' && snapshots) {
+        def lists = stonecutter.current.parsed.matches('>=1.21.5')
+        filesMatching('phase-core.mixins.json') {
+            filter { line ->
+                def l = line.replace('"BackgroundRendererMixin",', '"FogMixin",\n    "FramerateLimitMixin",\n    "GuiBuffersAccessor",\n    "WeatherMixin",')
+                        .replace('"EntityRenderDispatcherMixin"', '"HitboxRendererMixin"')
+                lists ? l.replace('"ShulkerBoxBlockMixin"', '"ContainerTextMixin"').replace('"GuiBuffersAccessor",', '"GlBufferAccessor",\n    "GuiBuffersAccessor",') : l
+            }
+        }
+    }
+    // before 1.21.9 the game draws hands and names at once instead of collecting them, so other mixins do that work
+    if (family == 'v1219' && stonecutter.current.parsed.matches('<1.21.9')) {
+        filesMatching('phase-core.mixins.json') {
+            filter { line ->
+                line.contains('"FeatureRendererMixin"') || line.contains('"NameTagRendererMixin"') ? null
+                        : line.replace('"AvatarRendererMixin"', '"PlayerEntityRendererMixin"').replace('"NameTagStorageMixin"', '"EntityRendererMixin"')
+            }
         }
     }
 }

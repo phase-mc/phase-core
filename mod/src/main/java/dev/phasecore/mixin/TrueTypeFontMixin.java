@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(TrueTypeGlyphProvider.class)
 public abstract class TrueTypeFontMixin {
-    //? if >=1.21.9 {
+    //? if >=1.21.4 {
     /*private static final String LOAD = "loadGlyph";
     *///?} else {
     private static final String LOAD = "getGlyph";

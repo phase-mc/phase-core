@@ -118,7 +118,7 @@ fn check_world(world: &str) -> ApiResult<()> {
     }
 }
 
-fn world_dir(game_dir: &Path, world: &str) -> ApiResult<Option<PathBuf>> {
+pub(crate) fn world_dir(game_dir: &Path, world: &str) -> ApiResult<Option<PathBuf>> {
     check_world(world)?;
     Ok(safe_subdir(game_dir, &["saves", world], false)?)
 }
@@ -218,7 +218,7 @@ pub fn list(game_dir: &Path) -> Vec<WorldBackup> {
 }
 
 /// Мир открыт игрой (любой, не только запущенной отсюда): `session.lock` занят.
-fn in_use(world: &Path) -> bool {
+pub(crate) fn in_use(world: &Path) -> bool {
     match File::options().read(true).write(true).open(world.join(LOCK_FILE)) {
         Ok(f) => f.try_lock().is_err(),
         // Файл не открывается — значит, его кто-то держит: лучше отказать, чем задеть живой мир.
@@ -271,9 +271,8 @@ fn copy_counted(from: &mut impl Read, to: &mut impl Write, buf: &mut [u8], mut t
     }
 }
 
-fn write_zip(world: &Path, target: &Path, progress: &mut dyn FnMut(u64, u64)) -> Result<()> {
-    let mut files = Vec::new();
-    walk(world, "", &mut files)?;
+/// Архив из файлов мира; `prefix` — папка внутри архива (`имя/`) или пусто.
+pub(crate) fn write_zip(files: &[Entry], prefix: &str, target: &Path, progress: &mut dyn FnMut(u64, u64)) -> Result<()> {
     if !files.iter().any(|f| f.name == "level.dat") {
         anyhow::bail!(ApiError::not_found("В папке нет мира: не найден level.dat"));
     }
@@ -285,9 +284,9 @@ fn write_zip(world: &Path, target: &Path, progress: &mut dyn FnMut(u64, u64)) ->
     let opts = SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated)
         .compression_level(Some(1));
-    for f in &files {
+    for f in files {
         let mut src = BufReader::new(File::open(&f.path).with_context(|| f.name.clone())?);
-        zip.start_file(f.name.as_str(), opts.large_file(f.len >= u32::MAX as u64))?;
+        zip.start_file(format!("{prefix}{}", f.name), opts.large_file(f.len >= u32::MAX as u64))?;
         copy_counted(&mut src, &mut zip, &mut buf, |n| {
             done += n;
             progress(done.min(total), total);
@@ -329,7 +328,8 @@ pub fn create(
     let id = format!("{ms}-{}", kind.tag());
     let part = dir.join(format!("{id}.part"));
     let file = dir.join(format!("{id}.zip"));
-    let made = write_zip(&src, &part, progress).and_then(|()| Ok(std::fs::rename(&part, &file)?));
+    let mut files = Vec::new();
+    let made = walk(&src, "", &mut files).and_then(|()| write_zip(&files, "", &part, progress)).and_then(|()| Ok(std::fs::rename(&part, &file)?));
     if let Err(e) = made {
         let _ = std::fs::remove_file(&part);
         return Err(e.context(format!("Не удалось скопировать мир «{world}»")).into());

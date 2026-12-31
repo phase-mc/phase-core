@@ -16,18 +16,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Minecraft.class)
 public abstract class MinecraftClientMixin {
+    //? if <1.21.4 {
     @Shadow
     @Final
     private Window window;
 
     @Shadow
     public abstract boolean isWindowActive();
+    //?}
 
     @ModifyVariable(method = "setScreen", at = @At("HEAD"), argsOnly = true)
     private Screen phasecore$replaceScreen(Screen screen) {
         return ScreenReplacer.replace(screen);
     }
 
+    //? if <1.21.4 {
     /** "Quiet background": lower frame cap while the window is minimised or not focused. */
     @Inject(method = "getFramerateLimit", at = @At("RETURN"), cancellable = true)
     private void phasecore$quietBackground(CallbackInfoReturnable<Integer> cir) {
@@ -41,4 +44,5 @@ public abstract class MinecraftClientMixin {
             cir.setReturnValue(Math.min(limit, Math.round(Features.quiet.unfocused.value())));
         }
     }
+    //?}
 }

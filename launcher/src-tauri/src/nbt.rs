@@ -82,7 +82,7 @@ impl<'a> Reader<'a> {
     }
     fn string(&mut self) -> Result<String> {
         let n = self.u16()? as usize;
-        Ok(String::from_utf8_lossy(self.take(n)?).into_owned())
+        Ok(java_text(self.take(n)?))
     }
     /// Длина массива/списка: не больше, чем осталось байт (каждый элемент ≥ 1 байта).
     fn len(&mut self, elem: usize) -> Result<usize> {
@@ -158,16 +158,30 @@ impl<'a> Reader<'a> {
     }
 }
 
+const GZIP: [u8; 2] = [0x1f, 0x8b];
+
+fn gunzip(bytes: &[u8]) -> Result<Vec<u8>> {
+    let mut out = Vec::new();
+    flate2::read::GzDecoder::new(bytes).take(MAX_UNPACKED + 1).read_to_end(&mut out)?;
+    if out.len() as u64 > MAX_UNPACKED {
+        bail!("NBT слишком большой");
+    }
+    Ok(out)
+}
+
+fn unpack(bytes: Vec<u8>) -> Result<Vec<u8>> {
+    if bytes.starts_with(&GZIP) {
+        gunzip(&bytes)
+    } else {
+        Ok(bytes)
+    }
+}
+
 /// Корневой тег (должен быть Compound); gzip распознаётся по сигнатуре.
 pub fn parse(bytes: &[u8]) -> Result<Nbt> {
     let unpacked;
-    let data: &[u8] = if bytes.starts_with(&[0x1f, 0x8b]) {
-        let mut out = Vec::new();
-        flate2::read::GzDecoder::new(bytes).take(MAX_UNPACKED + 1).read_to_end(&mut out)?;
-        if out.len() as u64 > MAX_UNPACKED {
-            bail!("NBT слишком большой");
-        }
-        unpacked = out;
+    let data: &[u8] = if bytes.starts_with(&GZIP) {
+        unpacked = gunzip(bytes)?;
         &unpacked
     } else {
         bytes
@@ -226,13 +240,98 @@ pub fn raw_list(data: &[u8], key: &str) -> Result<RawList> {
     }
 }
 
-/// Читает файл NBT размером до 32 МБ.
-pub fn read_file(path: &Path) -> Result<Nbt> {
+/// Где в несжатом NBT лежит строка по пути `keys` от корня: длина вместе с самими байтами. `None` — такой строки нет.
+pub fn raw_string(data: &[u8], keys: &[&str]) -> Result<Option<std::ops::Range<usize>>> {
+    fn find(r: &mut Reader, keys: &[&str], depth: usize) -> Result<Option<std::ops::Range<usize>>> {
+        let mut found = None;
+        loop {
+            let tag = r.u8()?;
+            if tag == 0 {
+                return Ok(found);
+            }
+            let ours = r.string()? == keys[0];
+            let start = r.pos;
+            if ours && tag == 10 && keys.len() > 1 {
+                found = find(r, &keys[1..], depth + 1)?;
+                continue;
+            }
+            r.payload(tag, depth)?;
+            if ours && tag == 8 && keys.len() == 1 {
+                found = Some(start..r.pos);
+            }
+        }
+    }
+    let mut r = Reader { data, pos: 0 };
+    if r.u8()? != 10 || keys.is_empty() {
+        bail!("NBT: корень не Compound");
+    }
+    r.string()?;
+    find(&mut r, keys, 1)
+}
+
+/// Строка в кодировке Java: нулевой символ — двумя байтами, знаки вне основной плоскости (эмодзи) — суррогатной парой.
+/// Длина в файле — два байта: что не влезло, отрезается по границе знака.
+pub fn write_string(out: &mut Vec<u8>, text: &str) {
+    let mut bytes = Vec::with_capacity(text.len());
+    for c in text.chars() {
+        let mut one = Vec::with_capacity(6);
+        match c {
+            '\0' => one.extend([0xC0, 0x80]),
+            '\u{1}'..='\u{FFFF}' => one.extend(c.encode_utf8(&mut [0; 4]).as_bytes()),
+            _ => {
+                for unit in c.encode_utf16(&mut [0; 2]) {
+                    let u = *unit;
+                    one.extend([0xE0 | (u >> 12) as u8, 0x80 | (u >> 6 & 0x3F) as u8, 0x80 | (u & 0x3F) as u8]);
+                }
+            }
+        }
+        if bytes.len() + one.len() > u16::MAX as usize {
+            break;
+        }
+        bytes.extend(one);
+    }
+    out.extend((bytes.len() as u16).to_be_bytes());
+    out.extend(bytes);
+}
+
+/// Обратное к `write_string`; негодные байты заменяются.
+fn java_text(bytes: &[u8]) -> String {
+    if let Ok(s) = std::str::from_utf8(bytes) {
+        return s.to_string();
+    }
+    let mut units = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let next = |n: usize| bytes.get(i + n).filter(|b| **b & 0xC0 == 0x80).map(|b| u16::from(b & 0x3F));
+        let b = u16::from(bytes[i]);
+        let (unit, len) = match (b, next(1), next(2)) {
+            (0..=0x7F, ..) => (b, 1),
+            (0xC0..=0xDF, Some(x), _) => ((b & 0x1F) << 6 | x, 2),
+            (0xE0..=0xEF, Some(x), Some(y)) => ((b & 0x0F) << 12 | x << 6 | y, 3),
+            _ => (0xFFFD, 1),
+        };
+        units.push(unit);
+        i += len;
+    }
+    String::from_utf16_lossy(&units)
+}
+
+fn read_bytes(path: &Path) -> Result<Vec<u8>> {
     let meta = std::fs::symlink_metadata(path)?;
     if !meta.is_file() || meta.len() > 32 << 20 {
         bail!("Недопустимый файл NBT");
     }
-    parse(&std::fs::read(path)?)
+    Ok(std::fs::read(path)?)
+}
+
+/// Читает файл NBT размером до 32 МБ.
+pub fn read_file(path: &Path) -> Result<Nbt> {
+    parse(&read_bytes(path)?)
+}
+
+/// Тот же файл без сжатия, как он записан: для правки по месту.
+pub fn read_raw(path: &Path) -> Result<Vec<u8>> {
+    unpack(read_bytes(path)?)
 }
 
 #[cfg(test)]
@@ -319,5 +418,31 @@ pub mod tests {
         named(&mut bad, 10, "");
         named(&mut bad, 99, "x");
         assert!(parse(&bad).is_err());
+    }
+
+    #[test]
+    fn java_strings_and_their_place() {
+        // Так эмодзи пишет Java: суррогатной парой, по три байта на половину.
+        let mut b = Vec::new();
+        write_string(&mut b, "я🏠\0");
+        assert_eq!(b, [0, 10, 0xD1, 0x8F, 0xED, 0xA0, 0xBC, 0xED, 0xBF, 0xA0, 0xC0, 0x80]);
+        assert_eq!(java_text(&b[2..]), "я🏠\0");
+        assert_eq!(java_text(&[b'a', 0xFF, 0xE0, 0x80]), "a\u{FFFD}\u{FFFD}\u{FFFD}");
+        let mut long = Vec::new();
+        write_string(&mut long, &"я".repeat(40_000));
+        assert_eq!(long.len(), 2 + 65_534);
+
+        let mut data = Vec::new();
+        named(&mut data, 10, "");
+        named(&mut data, 8, "x");
+        s(&mut data, "снаружи");
+        named(&mut data, 10, "Data");
+        named(&mut data, 8, "x");
+        s(&mut data, "внутри");
+        data.extend([0, 0]);
+        let at = raw_string(&data, &["Data", "x"]).unwrap().unwrap();
+        assert_eq!(&data[at.start + 2..at.end], "внутри".as_bytes());
+        assert!(raw_string(&data, &["Data", "y"]).unwrap().is_none());
+        assert!(raw_string(&data[..data.len() - 1], &["x"]).is_err());
     }
 }

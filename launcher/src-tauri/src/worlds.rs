@@ -32,12 +32,16 @@ pub struct WorldInfo {
 #[derive(Serialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerInfo {
+    /// Место записи в `servers.dat`: по нему и адресу запись правят.
+    pub index: usize,
     pub name: String,
     pub address: String,
     pub icon: Option<String>,
     pub last_joined_at: Option<i64>,
     /// Адрес подходит для `--quickPlayMultiplayer`.
     pub quick_play: bool,
+    /// Прямое подключение: в списке игры записи не видно.
+    pub hidden: bool,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -202,7 +206,8 @@ pub fn parse_servers(root: &Nbt, joins: &BTreeMap<String, i64>) -> Vec<ServerInf
         return Vec::new();
     };
     list.iter()
-        .filter_map(|s| {
+        .enumerate()
+        .filter_map(|(index, s)| {
             let address = s.get("ip")?.as_str()?.trim().to_string();
             if address.is_empty() || address.len() > 255 || address.chars().any(|c| c.is_control()) {
                 return None;
@@ -214,6 +219,8 @@ pub fn parse_servers(root: &Nbt, joins: &BTreeMap<String, i64>) -> Vec<ServerInf
                 .filter(|n| !n.is_empty())
                 .unwrap_or_else(|| address.clone());
             Some(ServerInfo {
+                index,
+                hidden: s.get("hidden").and_then(Nbt::as_i64).unwrap_or(0) != 0,
                 icon: s.get("icon").and_then(Nbt::as_str).and_then(icon_data_url),
                 last_joined_at: joins.get(&address.to_ascii_lowercase()).copied(),
                 quick_play: crate::launch::valid_server_address(&address),
@@ -414,6 +421,8 @@ mod tests {
             icon: None,
         };
         let server = |a: &str, t: Option<i64>| ServerInfo {
+            index: 0,
+            hidden: false,
             name: a.into(),
             address: a.into(),
             icon: None,

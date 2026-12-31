@@ -7,6 +7,7 @@ import dev.phasecore.Features;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.ScreenEffectRenderer;
+//? if >=1.21.9
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.world.effect.MobEffects;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ScreenEffectRenderer.class)
 public abstract class InGameOverlayRendererMixin {
     @Inject(method = "renderFire", at = @At("HEAD"), cancellable = true)
-    private static void phasecore$fireStart(PoseStack matrices, MultiBufferSource consumers, TextureAtlasSprite sprite, CallbackInfo ci) {
+    private static void phasecore$fireStart(PoseStack matrices, MultiBufferSource consumers, /*? if >=1.21.9 {*/TextureAtlasSprite sprite, /*?}*/CallbackInfo ci) {
         Minecraft client = Minecraft.getInstance();
         Features.fireShifted = false;
         if (Features.on(Features.cleanView) && Features.cleanView.safeFire.on() && client.player != null
@@ -41,13 +42,14 @@ public abstract class InGameOverlayRendererMixin {
     }
 
     @Inject(method = "renderFire", at = @At("RETURN"))
-    private static void phasecore$fireEnd(PoseStack matrices, MultiBufferSource consumers, TextureAtlasSprite sprite, CallbackInfo ci) {
+    private static void phasecore$fireEnd(PoseStack matrices, MultiBufferSource consumers, /*? if >=1.21.9 {*/TextureAtlasSprite sprite, /*?}*/CallbackInfo ci) {
         if (Features.fireShifted) {
             Features.fireShifted = false;
             matrices.popPose();
         }
     }
 
+    //? if >=1.21.6 {
     /** Totem: the game's totem on screen at the chosen size (the whole animation stays, only smaller). */
     @WrapOperation(method = "renderItemActivationAnimation", at = @At(value = "INVOKE",
             target = "Lcom/mojang/blaze3d/vertex/PoseStack;scale(FFF)V"))
@@ -55,4 +57,5 @@ public abstract class InGameOverlayRendererMixin {
         float k = Features.totem == null ? 1f : Features.totem.screenScale();
         original.call(matrices, x * k, y * k, z * k);
     }
+    //?}
 }

@@ -40,7 +40,24 @@ public final class GuiPose {
     /** Everything drawn so far stays below everything drawn from here on, whatever its height. */
     public static void cut(GuiGraphics context) {
         context.flush();
+        //? if >=1.21.5 {
+        /*RenderSystem.getDevice().createCommandEncoder().clearDepthTexture(Minecraft.getInstance().getMainRenderTarget().getDepthTexture(), 1.0);
+        *///?} else if >=1.21.4 {
+        /*RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT);
+        *///?} else
         RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+    }
+
+    /** Clips to a rectangle in GUI pixels, whatever the transform is: since 1.21.2 the game moves the clip area with it. */
+    public static void clip(GuiGraphics context, int x1, int y1, int x2, int y2) {
+        //? if >=1.21.4 {
+        /*PoseStack m = context.pose();
+        m.pushPose();
+        m.setIdentity();
+        context.enableScissor(x1, y1, x2, y2);
+        m.popPose();
+        *///?} else
+        context.enableScissor(x1, y1, x2, y2);
     }
 
     /** Pushes a transform for one line of text: texel to pixel, its origin on a whole pixel (see {@link Txt#snapTextMatrix}). */

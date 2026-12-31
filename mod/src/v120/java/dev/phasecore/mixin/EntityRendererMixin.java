@@ -1,5 +1,6 @@
 package dev.phasecore.mixin;
 
+//? if <1.21.4 {
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -42,3 +43,4 @@ public abstract class EntityRendererMixin {
         return Nametags.shadow(entity, shadow);
     }
 }
+//?}

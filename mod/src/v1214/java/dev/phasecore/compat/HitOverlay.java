@@ -19,7 +19,10 @@ public final class HitOverlay {
         }
         for (int y = 0; y < 8; y++) {
             for (int x = 0; x < 16; x++) {
+                //? if >=1.21.5 {
                 image.setPixelABGR(x, y, abgr);
+                //?} else
+                /*image.setPixel(x, y, net.minecraft.util.ARGB.fromABGR(abgr));*/
             }
         }
         texture.upload();

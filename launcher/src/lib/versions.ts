@@ -11,6 +11,14 @@ export function isOlder(a: string, b: string): boolean {
   return false;
 }
 
+/** Мир записан версией новее профиля. У снимков (`25w14a`) номера релиза нет, о них предупреждаем всегда. */
+export function worldIsNewer(world: string | null, profile: string): boolean {
+  if (!world) return false;
+  if (/^\d{2}w/.test(world)) return true;
+  const number = /^\d+(\.\d+)+/.exec(world)?.[0];
+  return !!number && isOlder(profile, number);
+}
+
 /** Версия, с которой создаётся профиль, пока игрок не выбрал другую. */
 export const DEFAULT_VERSION = "1.21.1";
 

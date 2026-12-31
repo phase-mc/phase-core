@@ -243,6 +243,7 @@ const addBackup = async (profileId: string, world: string, kind: WorldBackup["ki
   BACKUPS[profileId] = [{ world, id: `${at}-${kind}`, createdAt: at, kind, sizeBytes: 48_300_000 }, ...(BACKUPS[profileId] ?? [])];
   return BACKUPS[profileId];
 };
+const serversOf = (id: string) => (SERVERS[id] ??= []).map((sv, index) => ({ ...sv, index, icon: null, hidden: false, quickPlay: quickPlayIn(id) }));
 const SERVERS: Record<string, { name: string; address: string; lastJoinedAt: number | null }[]> = {
   default: params.has("noworlds") ? [] : [{ name: "Сервер друга", address: "192.168.1.24:25565", lastJoinedAt: now - 3 * D }, { name: "Домашний", address: "home.lan", lastJoinedAt: null }],
 };
@@ -439,7 +440,7 @@ function contentOf(pid: string) {
       }));
     if (pid === "default") {
       mods.push(
-        { fileName: "phase-core-0.13.0.jar", name: "Phase Core", version: "0.13.0", enabled: true, managed: true, projectId: null, iconUrl: null, sizeBytes: 412_000, pinned: false },
+        { fileName: "phase-core-0.14.0.jar", name: "Phase Core", version: "0.14.0", enabled: true, managed: true, projectId: null, iconUrl: null, sizeBytes: 412_000, pinned: false },
         { fileName: "appleskin-fabric-mc1.21-3.0.6.jar", name: "AppleSkin", version: "3.0.6", enabled: true, managed: false, projectId: "EsAfCjCV", iconUrl: null, sizeBytes: 96_000, pinned: false },
         { fileName: "xaeros-minimap-25.2.jar.disabled", name: "Xaero's Minimap", version: "25.2", enabled: false, managed: false, projectId: "1bokaNcj", iconUrl: null, sizeBytes: 2_640_000, pinned: false },
       );
@@ -603,7 +604,7 @@ const SOUNDS: Record<string, ProfileSounds> = {
 const soundsOf = (pid: string) => (SOUNDS[pid] ??= { hit: [], kill: [] });
 
 /** Версии, под которые собран мод Phase Core. */
-const MOD_VERSIONS: string[] = ["1.20.1", "1.21", "1.21.1", "1.21.10", "1.21.11", "26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4", "26.4.1"];
+const MOD_VERSIONS: string[] = ["1.20.1", "1.21", "1.21.1", "1.21.4", "1.21.5", "1.21.6", "1.21.7", "1.21.8", "1.21.10", "1.21.11", "26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4", "26.4.1"];
 
 /** Версии для предпросмотра. */
 const GAME_VERSIONS: GameVersion[] = (
@@ -614,6 +615,7 @@ const GAME_VERSIONS: GameVersion[] = (
     ["26.1.2", "2026-04-09"],
     ["1.21.11", "2025-12-09"],
     ["1.21.10", "2025-10-07"],
+    ["1.21.8", "2025-07-17"],
     ["1.21.1", "2024-08-08"],
     ["1.20.1", "2023-06-12"],
     ["1.19.4", "2023-03-14"],
@@ -664,7 +666,7 @@ async function runGame(profileId: string) {
   emit("game://state", game);
   const lines = [
     "[main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.14",
-    "[main/INFO]: Loading 15 mods: phase-core 0.13.0, sodium 0.6.13, lithium 0.15.1, …",
+    "[main/INFO]: Loading 15 mods: phase-core 0.14.0, sodium 0.6.13, lithium 0.15.1, …",
     "[Render thread/INFO]: Setting user: Phase_Player",
     "[Render thread/INFO]: Backend library: LWJGL version 3.3.3",
     "[Render thread/WARN]: Missing sound for event: minecraft:item.goat_horn.play",
@@ -799,9 +801,9 @@ const handlers: Record<string, (a: never) => unknown> = {
   },
   profile_export_mrpack: async () => {
     await new Promise((r) => setTimeout(r, 900));
-    return { linked: 23, inside: ["phase-core-0.13.0.jar", "my-own-mod.jar"], skipped: [] };
+    return { linked: 23, inside: ["phase-core-0.14.0.jar", "my-own-mod.jar"], skipped: [] };
   },
-  launcher_update_check: () => (params.has("update") ? { version: "0.13.0", canInstall: params.get("update") !== "page" } : null),
+  launcher_update_check: () => (params.has("update") ? { version: "0.14.0", canInstall: params.get("update") !== "page" } : null),
   launcher_update_install: async () => {
     for (let i = 0; i <= 100; i += 5) {
       await new Promise((r) => setTimeout(r, 80));
@@ -817,7 +819,7 @@ const handlers: Record<string, (a: never) => unknown> = {
       skins,
       capes,
       system: {
-        appVersion: "0.13.0",
+        appVersion: "0.14.0",
         os: "windows",
         arch: "x86_64",
         totalMemoryMb: 16_384,
@@ -888,7 +890,7 @@ const handlers: Record<string, (a: never) => unknown> = {
     return {
       lines: [
         "[12:04:11] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.14",
-        "[12:04:12] [main/INFO]: Loading 15 mods: phase-core 0.13.0, sodium 0.6.13, lithium 0.15.1, …",
+        "[12:04:12] [main/INFO]: Loading 15 mods: phase-core 0.14.0, sodium 0.6.13, lithium 0.15.1, …",
         "[12:04:15] [Render thread/INFO]: Setting user: Phase_Player",
         "[12:04:16] [Render thread/WARN]: Missing sound for event: minecraft:item.goat_horn.play",
         "[12:04:18] [Render thread/INFO]: [Phase Core] skin.json: скин Phase, плащ Полумесяц",
@@ -1034,8 +1036,47 @@ const handlers: Record<string, (a: never) => unknown> = {
   world_backup_restore: ({ profileId, world }: { profileId: string; world: string }) => addBackup(profileId, world, "restore"),
   world_backup_delete: ({ profileId, world, id }: { profileId: string; world: string; id: string }) =>
     (BACKUPS[profileId] = (BACKUPS[profileId] ?? []).filter((b) => b.world !== world || b.id !== id)),
-  profile_servers: ({ profileId }: { profileId: string }) =>
-    (SERVERS[profileId] ?? []).map((sv) => ({ ...sv, icon: null, quickPlay: quickPlayIn(profileId) })),
+  world_copy: async ({ profileId, world, to }: { profileId: string; world: string; to: string }) => {
+    const from = (WORLDS[profileId] ?? []).find((w) => w.folder === world) ?? fail("not_found");
+    for (let i = 1; i <= 10; i++) {
+      await new Promise((r) => setTimeout(r, 120));
+      emit("backup://progress", { profileId, world, current: i, total: 10 });
+    }
+    const all = (WORLDS[to] ??= []);
+    const free = (v: string, taken: (x: string) => boolean) => (taken(v) ? [2, 3, 4, 5, 6, 7, 8, 9].map((n) => `${v} (${n})`).find((x) => !taken(x))! : v);
+    const folder = free(world, (x) => all.some((w) => w.folder === x));
+    const at = profileId === to ? all.indexOf(from) + 1 : 0;
+    all.splice(at, 0, { ...from, folder, name: free(from.name, (x) => all.some((w) => w.name === x)) });
+    return folder;
+  },
+  world_rename: ({ profileId, world, name }: { profileId: string; world: string; name: string }) => {
+    (WORLDS[profileId].find((w) => w.folder === world) ?? fail("not_found")).name = name;
+    return WORLDS[profileId];
+  },
+  world_export: async ({ profileId, world }: { profileId: string; world: string; path: string }) => {
+    for (let i = 1; i <= 10; i++) {
+      await new Promise((r) => setTimeout(r, 120));
+      emit("backup://progress", { profileId, world, current: i, total: 10 });
+    }
+  },
+  world_delete: ({ profileId, world }: { profileId: string; world: string }) => (WORLDS[profileId] = WORLDS[profileId].filter((w) => w.folder !== world)),
+  profile_servers: ({ profileId }: { profileId: string }) => serversOf(profileId),
+  server_add: ({ profileId, name, address }: { profileId: string; name: string; address: string }) => {
+    (SERVERS[profileId] ??= []).push({ name: name || address, address, lastJoinedAt: null });
+    return serversOf(profileId);
+  },
+  server_update: ({ profileId, index, name, address }: { profileId: string; index: number; was: string; name: string; address: string }) => {
+    SERVERS[profileId][index] = { ...SERVERS[profileId][index], name: name || address, address };
+    return serversOf(profileId);
+  },
+  server_remove: ({ profileId, index }: { profileId: string; index: number; was: string }) => {
+    SERVERS[profileId].splice(index, 1);
+    return serversOf(profileId);
+  },
+  server_move: ({ profileId, index, to }: { profileId: string; index: number; was: string; to: number }) => {
+    SERVERS[profileId].splice(to, 0, ...SERVERS[profileId].splice(index, 1));
+    return serversOf(profileId);
+  },
   server_status: async ({ address }: { profileId: string; address: string }) => {
     await new Promise((r) => setTimeout(r, 400));
     return address === "home.lan"

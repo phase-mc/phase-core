@@ -1,5 +1,6 @@
 package dev.phasecore.mixin;
 
+//? if <1.21.4 {
 import dev.phasecore.Features;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.Holder;
@@ -55,3 +56,4 @@ public abstract class ClientWorldMixin extends Level {
         return dimensionType().hasSkyLight() && !dimensionType().hasCeiling() && thunderLevel * rainLevel > 0.9f;
     }
 }
+//?}

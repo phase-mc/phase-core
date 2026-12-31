@@ -100,11 +100,15 @@ public final class GuiShapes {
 
     private record Run(int from, int to, ScreenRectangle scissorArea, ScreenRectangle bounds) implements GuiElementRenderState {
         @Override
+        //? if >=1.21.9 {
         public void buildVertices(VertexConsumer vertices) {
+            float z = 0f;
+        //?} else
+        /*public void buildVertices(VertexConsumer vertices, float z) {*/
             float[] p = xy;
             int[] c = colors;
             for (int i = from; i < to; i++) {
-                vertices.addVertex(p[i * 2], p[i * 2 + 1], 0f).setColor(c[i]);
+                vertices.addVertex(p[i * 2], p[i * 2 + 1], z).setColor(c[i]);
             }
         }
 

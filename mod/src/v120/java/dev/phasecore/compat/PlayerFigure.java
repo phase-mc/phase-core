@@ -7,12 +7,17 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+//? if >=1.21.4
+/*import net.minecraft.client.model.PlayerCapeModel;*/
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelLayers;
+//? if >=1.21.4
+/*import net.minecraft.client.model.geom.ModelPart;*/
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+//? if <1.21.4
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.PlayerModelPart;
 import org.joml.Quaternionf;
@@ -27,6 +32,8 @@ public final class PlayerFigure {
 
     private PlayerModel<LivingEntity> wide;
     private PlayerModel<LivingEntity> slim;
+    //? if >=1.21.4
+    /*private PlayerCapeModel<?> capeModel;*/
 
     /**
      * How the figure stands now.
@@ -75,19 +82,32 @@ public final class PlayerFigure {
         m.scale(0.9375f, 0.9375f, 0.9375f);
         m.translate(0f, -1.501f, 0f);
         int light = 0xF000F0;
-        VertexConsumer body = context.bufferSource().getBuffer(RenderType.entityTranslucent(skin));
-        //? if >=1.21 {
+        VertexConsumer body = GuiShapes.source(context).getBuffer(RenderType.entityTranslucent(skin));
+        //? if >=1.21.4 {
+        /*model.renderToBuffer(m, body, light, OverlayTexture.NO_OVERLAY);
+        *///?} else if >=1.21 {
         model.renderToBuffer(m, body, light, OverlayTexture.NO_OVERLAY, -1);
         //?} else
         /*model.renderToBuffer(m, body, light, OverlayTexture.NO_OVERLAY, 1f, 1f, 1f, 1f);*/
         if (cape != null && look.shown().test(PlayerModelPart.CAPE)) {
+            VertexConsumer capeBuffer = GuiShapes.source(context).getBuffer(RenderType.entitySolid(cape));
+            //? if >=1.21.4 {
+            /*if (capeModel == null) {
+                capeModel = new PlayerCapeModel<>(Minecraft.getInstance().getEntityModels().bakeLayer(ModelLayers.PLAYER_CAPE));
+            }
+            ModelPart part = capeModel.body.getChild("cape");
+            part.resetPose();
+            // the part already looks backwards, so the angle is taken in the frame before that turn
+            part.rotateBy(new Quaternionf().rotateY((float) -Math.PI).rotateX((float) Math.toRadians(look.cape())).rotateY((float) Math.PI));
+            capeModel.renderToBuffer(m, capeBuffer, light, OverlayTexture.NO_OVERLAY);
+            *///?} else {
             m.pushPose();
             m.translate(0f, 0f, 0.125f);
             m.mulPose(Axis.XP.rotationDegrees(look.cape()));
             m.mulPose(Axis.YP.rotationDegrees(180f));
-            VertexConsumer capeBuffer = context.bufferSource().getBuffer(RenderType.entitySolid(cape));
             model.renderCloak(m, capeBuffer, light, OverlayTexture.NO_OVERLAY);
             m.popPose();
+            //?}
         }
         context.flush();
         m.popPose();
@@ -95,15 +115,18 @@ public final class PlayerFigure {
     }
 
     private static void pose(PlayerModel<LivingEntity> model, Look look) {
+        //? if <1.21.4 {
         // EntityModel starts as a child model; without an entity nobody resets it, so do it here
         model.young = false;
         model.riding = false;
         model.crouching = false;
         model.attackTime = 0f;
+        //?}
         model.setAllVisible(true);
         model.head.resetPose();
         model.head.yRot = (float) Math.toRadians(look.headYaw());
         model.head.xRot = (float) Math.toRadians(look.headPitch());
+        //? if <1.21.4
         model.hat.copyFrom(model.head);
         model.body.resetPose();
         model.rightArm.resetPose();
@@ -122,11 +145,14 @@ public final class PlayerFigure {
         model.rightArm.yRot -= 0.12f * right;
         model.leftArm.xRot -= 0.42f * left;
         model.leftArm.yRot += 0.12f * left;
+        // later the second layer of the skin hangs on the parts themselves and follows them
+        //? if <1.21.4 {
         model.leftPants.copyFrom(model.leftLeg);
         model.rightPants.copyFrom(model.rightLeg);
         model.leftSleeve.copyFrom(model.leftArm);
         model.rightSleeve.copyFrom(model.rightArm);
         model.jacket.copyFrom(model.body);
+        //?}
         Predicate<PlayerModelPart> shown = look.shown();
         model.hat.visible = shown.test(PlayerModelPart.HAT);
         model.jacket.visible = shown.test(PlayerModelPart.JACKET);

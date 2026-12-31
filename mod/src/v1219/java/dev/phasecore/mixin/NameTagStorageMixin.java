@@ -1,5 +1,6 @@
 package dev.phasecore.mixin;
 
+//? if >=1.21.9 {
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.phasecore.compat.NameTags;
@@ -40,3 +41,4 @@ public abstract class NameTagStorageMixin {
         return bright;
     }
 }
+//?}

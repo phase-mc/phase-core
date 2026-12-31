@@ -14,6 +14,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.EditBox;
+//? if <1.21.9
+/*import net.minecraft.client.gui.screens.Screen;*/
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.ServerStatusPinger;
@@ -56,7 +58,10 @@ public final class GameCompat {
 
     /** The GLFW handle of the game window. */
     public static long window(Window window) {
+        //? if >=1.21.9 {
         return window.handle();
+        //?} else
+        /*return window.getWindow();*/
     }
 
     /** The display scaling of the monitor the window is on, 1 at 100 %. */
@@ -93,7 +98,7 @@ public final class GameCompat {
 
     /** Shows another text in a field than the one typed into it; the text itself stays. */
     public static void showAs(EditBox field, UnaryOperator<String> shown) {
-        field.addFormatter((text, first) -> FormattedCharSequence.forward(shown.apply(text), Style.EMPTY));
+        field./*? if >=1.21.9 {*/addFormatter/*?} else {*//*setFormatter*//*?}*/((text, first) -> FormattedCharSequence.forward(shown.apply(text), Style.EMPTY));
     }
 
     public static void setModelPart(Options o, PlayerModelPart part, boolean on) {
@@ -101,7 +106,10 @@ public final class GameCompat {
     }
 
     public static boolean shiftDown() {
+        //? if >=1.21.9 {
         return Minecraft.getInstance().hasShiftDown();
+        //?} else
+        /*return Screen.hasShiftDown();*/
     }
 
     /** Whether the player has hidden the HUD (F1). */
@@ -225,15 +233,24 @@ public final class GameCompat {
     // ---- players --------------------------------------------------------------------------------
 
     public static String name(GameProfile profile) {
+        //? if >=1.21.9 {
         return profile.name();
+        //?} else
+        /*return profile.getName();*/
     }
 
     public static UUID uuid(GameProfile profile) {
+        //? if >=1.21.9 {
         return profile.id();
+        //?} else
+        /*return profile.getId();*/
     }
 
     public static Identifier skin(AbstractClientPlayer player) {
+        //? if >=1.21.9 {
         return player.getSkin().body().texturePath();
+        //?} else
+        /*return player.getSkin().texture();*/
     }
 
     public static int selectedSlot(Inventory inventory) {

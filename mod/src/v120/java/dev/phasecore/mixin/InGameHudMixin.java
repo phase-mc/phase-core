@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 /*import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;*/
 import com.llamalad7.mixinextras.sugar.Local;
 import dev.phasecore.Features;
+import dev.phasecore.compat.GameCompat;
 import dev.phasecore.module.impl.StreamerModule;
 import dev.phasecore.ui.screen.PhaseScreen;
 import dev.phasecore.visual.Crosshair;
@@ -36,7 +37,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class InGameHudMixin {
     //? if >=1.21 {
     private static final String HOTBAR = "renderItemHotbar";
-    private static final String HOTBAR_IMAGE = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lnet/minecraft/resources/ResourceLocation;IIII)V";
+    private static final String HOTBAR_IMAGE = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite("
+            //? if >=1.21.4
+            /*+ "Ljava/util/function/Function;"*/
+            + "Lnet/minecraft/resources/ResourceLocation;IIII)V";
     private static final String PLAYER_LIST = "renderTabList";
     //?} else {
     /*private static final String HOTBAR = "renderHotbar";
@@ -44,9 +48,8 @@ public abstract class InGameHudMixin {
     private static final String PLAYER_LIST = "render";
     *///?}
 
-    @Shadow
-    @Final
-    private static ResourceLocation PUMPKIN_BLUR_LOCATION;
+    @Unique
+    private static final ResourceLocation phasecore$PUMPKIN = ResourceLocation.withDefaultNamespace("textures/misc/pumpkinblur.png");
 
     @Shadow
     @Final
@@ -116,7 +119,7 @@ public abstract class InGameHudMixin {
     @Inject(method = HOTBAR, at = @At(value = "INVOKE", target = HOTBAR_IMAGE, ordinal = 1))
     private void phasecore$slot(CallbackInfo ci, @Local(argsOnly = true) GuiGraphics context) {
         phasecore$shift = minecraft.getCameraEntity() instanceof Player player
-                ? Features.smooth.slotShift(player.getInventory().selected) : 0f;
+                ? Features.smooth.slotShift(GameCompat.selectedSlot(player.getInventory())) : 0f;
         context.pose().translate(phasecore$shift, 0f, 0f);
     }
 
@@ -189,7 +192,7 @@ public abstract class InGameHudMixin {
 
     @Inject(method = "renderTextureOverlay", at = @At("HEAD"), cancellable = true)
     private void phasecore$noPumpkin(GuiGraphics context, ResourceLocation texture, float opacity, CallbackInfo ci) {
-        if (texture == PUMPKIN_BLUR_LOCATION && Features.on(Features.cleanView) && Features.cleanView.pumpkin.on()) {
+        if (phasecore$PUMPKIN.equals(texture) && Features.on(Features.cleanView) && Features.cleanView.pumpkin.on()) {
             ci.cancel();
         }
     }

@@ -13,14 +13,16 @@ import dev.phasecore.ui.render.Txt;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Function;
 
 /**
  * The search of the Pult: the line in the header and the search itself. Typing anywhere in the Pult goes here, so
  * the line has no focus of its own. It finds modules by name, description and the names of their settings, and the
- * pages of the System category; results come grouped by category.
+ * pages of the System category, in Russian and in English whatever the game speaks; results come grouped by category.
  */
 final class SearchField {
     static final int MAX = 32;
@@ -28,6 +30,10 @@ final class SearchField {
     /** A found tile: a module (with the setting that matched, if it was a setting) or a System page. */
     record Hit(ModuleCategory category, Module module, Setting<?> setting, SystemPage page, int score) {
     }
+
+    /** The same keys of a Russian and an English keyboard. */
+    private static final String RU = "йцукенгшщзхъфывапролджэячсмитьбю";
+    private static final String EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,.";
 
     private static final Comparator<Hit> ORDER = Comparator.comparingInt((Hit h) -> h.category().ordinal())
             .thenComparingInt(Hit::score);
@@ -73,6 +79,48 @@ final class SearchField {
             }
         }
         return true;
+    }
+
+    /**
+     * The search in several languages at once; the best match of a tile counts. A query that finds nothing is read
+     * once more as typed in the other keyboard layout: «ghbwtk» is «прицел».
+     */
+    static List<Hit> search(String query, List<Module> modules, List<Function<String, String>> languages) {
+        List<Hit> hits = merged(query, modules, languages);
+        return hits.isEmpty() ? merged(otherLayout(query), modules, languages) : hits;
+    }
+
+    private static List<Hit> merged(String query, List<Module> modules, List<Function<String, String>> languages) {
+        Map<Object, Hit> best = new HashMap<>();
+        for (Function<String, String> tr : languages) {
+            for (Hit hit : search(query, modules, tr)) {
+                best.merge(hit.page() != null ? hit.page() : hit.module(), hit, (a, b) -> b.score() < a.score() ? b : a);
+            }
+        }
+        // the map has no order of its own: equal scores keep the order of the modules and the pages
+        List<Hit> hits = new ArrayList<>();
+        for (Module m : modules) {
+            if (best.containsKey(m)) {
+                hits.add(best.get(m));
+            }
+        }
+        for (SystemPage page : SystemPage.values()) {
+            if (best.containsKey(page)) {
+                hits.add(best.get(page));
+            }
+        }
+        hits.sort(ORDER);
+        return hits;
+    }
+
+    static String otherLayout(String query) {
+        StringBuilder out = new StringBuilder();
+        for (char c : query.toLowerCase(Locale.ROOT).toCharArray()) {
+            int ru = RU.indexOf(c);
+            int en = EN.indexOf(c);
+            out.append(ru >= 0 ? EN.charAt(ru) : en >= 0 ? RU.charAt(en) : c);
+        }
+        return out.toString();
     }
 
     /**

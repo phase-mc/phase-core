@@ -34,7 +34,7 @@ public abstract class GameRendererMixin {
 
     /** Zoom narrows the world FOV only; the held item keeps its normal FOV. */
     @ModifyReturnValue(method = "getFov", at = @At("RETURN"))
-    private double phasecore$zoom(double fov, Camera camera, float tickDelta, boolean changingFov) {
+    private /*? if >=1.21.4 {*//*float*//*?} else {*/double/*?}*/ phasecore$zoom(/*? if >=1.21.4 {*//*float*//*?} else {*/double/*?}*/ fov, Camera camera, float tickDelta, boolean changingFov) {
         if (!changingFov || Features.zoom == null) {
             return fov;
         }

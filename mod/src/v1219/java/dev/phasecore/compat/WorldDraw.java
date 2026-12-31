@@ -1,7 +1,10 @@
 package dev.phasecore.compat;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+//? if >=1.21.9 {
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+//?} else
+/*import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;*/
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -29,15 +32,22 @@ public final class WorldDraw {
 
     public static void afterEntities(Consumer<Frame> draw) {
         WorldRenderEvents.AFTER_ENTITIES.register(context -> {
+            //? if >=1.21.9 {
             if (context.consumers() instanceof MultiBufferSource.BufferSource consumers && context.matrices() != null) {
                 draw.accept(new Frame(context.matrices(), consumers, context.gameRenderer().getMainCamera(),
                         GameCompat.partialTick(Minecraft.getInstance())));
             }
+            //?} else {
+            /*if (context.consumers() instanceof MultiBufferSource.BufferSource consumers && context.matrixStack() != null) {
+                draw.accept(new Frame(context.matrixStack(), consumers, context.camera(), context.tickCounter().getGameTimeDeltaPartialTick(false)));
+            }
+            *///?}
         });
     }
 
     /** {@code draw} returns true to leave the outline to the game. */
     public static void blockOutline(Predicate<Outline> draw) {
+        //? if >=1.21.9 {
         WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, outline) -> {
             Level level = Minecraft.getInstance().level;
             if (level == null || context.consumers() == null || context.matrices() == null) {
@@ -47,5 +57,10 @@ public final class WorldDraw {
             return draw.test(new Outline(context.matrices(), context.consumers(), camera, level, GameCompat.entity(camera), outline.pos(),
                     level.getBlockState(outline.pos())));
         });
+        //?} else {
+        /*WorldRenderEvents.BLOCK_OUTLINE.register((context, outline) -> context.consumers() == null || context.matrixStack() == null
+                || draw.test(new Outline(context.matrixStack(), context.consumers(), context.camera(), context.world(), outline.entity(),
+                outline.blockPos(), outline.blockState())));
+        *///?}
     }
 }

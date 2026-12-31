@@ -19,6 +19,24 @@ export function nameError(name: string): TKey | null {
   return null;
 }
 
+export function worldNameError(name: string): TKey | null {
+  const n = name.trim();
+  if (n.length === 0) return "validate.nameEmpty";
+  if ([...n].length > 64) return "validate.nameLong64";
+  return null;
+}
+
+/** Адрес сервера: имя (можно не латиницей), IPv4 или IPv6 в скобках, и порт. */
+export function addressError(address: string): TKey | null {
+  const a = address.trim();
+  if (!a) return "validate.addressEmpty";
+  const m = /^(?:\[([0-9a-f:.]+)\]|([\p{L}\p{N}_][\p{L}\p{N}._-]*))(?::(\d{1,5}))?$/iu.exec(a);
+  if (!m || a.length > 255 || m[2]?.includes("..")) return "validate.addressBad";
+  if (m[1] && !URL.canParse(`http://[${m[1]}]`)) return "validate.addressBad";
+  const port = m[3] === undefined ? 1 : Number(m[3]);
+  return port >= 1 && port <= 65535 ? null : "validate.addressBad";
+}
+
 export function jvmArgsError(args: string): TKey | null {
   if (args.length > 1000) return "validate.jvmLong";
   if (/(^|\s)-Xm[xs]/i.test(args)) return "validate.jvmXmx";

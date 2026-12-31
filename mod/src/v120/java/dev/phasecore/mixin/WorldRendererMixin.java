@@ -32,10 +32,12 @@ public abstract class WorldRendererMixin {
     }
     *///?}
 
+    //? if <1.21.4 {
     @ModifyExpressionValue(method = {"renderSnowAndRain", "tickRain"}, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/level/biome/Biome;getPrecipitationAt(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/biome/Biome$Precipitation;"))
     private Biome.Precipitation phasecore$snow(Biome.Precipitation precipitation) {
         return precipitation == Biome.Precipitation.RAIN && Features.on(Features.atmosphere) && Features.atmosphere.snow()
                 ? Biome.Precipitation.SNOW : precipitation;
     }
+    //?}
 }

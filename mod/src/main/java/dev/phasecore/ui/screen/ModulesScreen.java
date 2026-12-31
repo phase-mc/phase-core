@@ -34,6 +34,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 /**
  * The Pult (Right Shift, in game and in the menu): one glass window over the world or the lobby. The header holds
@@ -192,7 +193,9 @@ public final class ModulesScreen extends PhaseScreen implements ModuleList.Host,
         ModuleList.Tile keep = list.selected();
         List<ModuleList.Tile> out = new ArrayList<>();
         ModuleCategory group = null;
-        List<SearchField.Hit> hits = SearchField.search(query, all, Txt::tr);
+        List<Function<String, String>> texts = new ArrayList<>(LangText.both());
+        texts.add(0, Txt::tr);
+        List<SearchField.Hit> hits = SearchField.search(query, all, texts);
         for (SearchField.Hit hit : hits) {
             if (hit.category() != group) {
                 group = hit.category();

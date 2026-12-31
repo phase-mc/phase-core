@@ -188,7 +188,7 @@ public final class Keys {
     }
 
     public static void bind(KeyMapping binding, InputConstants.Key key) {
-        //? if >=1.21.9 {
+        //? if >=1.21.4 {
         /*binding.setKey(key);
         Minecraft.getInstance().options.save();
         *///?} else {

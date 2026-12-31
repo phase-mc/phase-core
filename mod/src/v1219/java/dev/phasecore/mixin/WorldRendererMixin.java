@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class WorldRendererMixin {
     @Inject(method = "renderLevel", at = @At("HEAD"))
     private void phasecore$view(GraphicsResourceAllocator allocator, DeltaTracker tickCounter, boolean outline, Camera camera,
-                                Matrix4f position, Matrix4f projection, Matrix4f cullProjection, GpuBufferSlice fog,
+                                Matrix4f position, Matrix4f projection, /*? if >=1.21.9 {*/Matrix4f cullProjection, /*?}*/GpuBufferSlice fog,
                                 Vector4f fogColor, boolean sky, CallbackInfo ci) {
         WorldView.set(projection, position, camera.position());
     }

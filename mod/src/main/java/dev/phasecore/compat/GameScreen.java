@@ -5,16 +5,17 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.network.chat.Component;
+//? if >=1.21.6
+/*import dev.phasecore.ui.core.Motion;*/
 //? if >=1.21.9 {
-/*import dev.phasecore.ui.core.Motion;
-import net.minecraft.client.input.CharacterEvent;
+/*import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 *///?}
 
 /** A screen of the game with input as plain numbers: buttons and keys by their GLFW codes, the cursor in GUI pixels. */
 public abstract class GameScreen extends Screen {
-    //? if >=1.21.9
+    //? if >=1.21.6
     /*private static double blurredAt = -1;*/
 
     protected GameScreen(Component title) {
@@ -73,7 +74,7 @@ public abstract class GameScreen extends Screen {
             context.nextStratum();
             extractBlurredBackground(context);
         }
-        *///?} else if >=1.21.9 {
+        *///?} else if >=1.21.6 {
         /*// the game allows one blur in a frame
         double now = Motion.millis();
         if (blurredAt != now) {
@@ -81,6 +82,9 @@ public abstract class GameScreen extends Screen {
             context.nextStratum();
             renderBlurredBackground(context);
         }
+        *///?} else if >=1.21.4 {
+        /*context.flush();
+        renderBlurredBackground();
         *///?} else if >=1.21 {
         renderBlurredBackground(delta);
         //?} else {

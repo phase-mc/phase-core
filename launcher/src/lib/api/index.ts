@@ -161,7 +161,19 @@ export const api = {
     call<WorldBackup[]>("world_backup_restore", { profileId, world, id }),
   worldBackupDelete: (profileId: string, world: string, id: string) =>
     call<WorldBackup[]>("world_backup_delete", { profileId, world, id }),
+  /** Копия мира в профиль `to`, можно в тот же. Ответ — папка копии. */
+  worldCopy: (profileId: string, world: string, to: string) => call<string>("world_copy", { profileId, world, to }),
+  worldRename: (profileId: string, world: string, name: string) => call<WorldInfo[]>("world_rename", { profileId, world, name }),
+  worldExport: (profileId: string, world: string, path: string) => call<void>("world_export", { profileId, world, path }),
+  /** В корзину; копии мира остаются. */
+  worldDelete: (profileId: string, world: string) => call<WorldInfo[]>("world_delete", { profileId, world }),
   profileServers: (profileId: string) => call<ServerInfo[]>("profile_servers", { profileId }),
+  serverAdd: (profileId: string, name: string, address: string) => call<ServerInfo[]>("server_add", { profileId, name, address }),
+  serverUpdate: (profileId: string, index: number, was: string, name: string, address: string) =>
+    call<ServerInfo[]>("server_update", { profileId, index, was, name, address }),
+  serverRemove: (profileId: string, index: number, was: string) => call<ServerInfo[]>("server_remove", { profileId, index, was }),
+  /** `to` — место в файле, на которое встанет запись. */
+  serverMove: (profileId: string, index: number, was: string, to: number) => call<ServerInfo[]>("server_move", { profileId, index, was, to }),
   serverStatus: (profileId: string, address: string) => call<ServerStatus>("server_status", { profileId, address }),
   continueList: (profileId: string) => call<ContinueItem[]>("continue_list", { profileId }),
   profileScreenshots: (profileId: string, limit: number) =>
@@ -305,12 +317,15 @@ export async function pickMrpack(title: string): Promise<string | null> {
   return typeof picked === "string" ? picked : null;
 }
 
-/** Куда сохранить .mrpack. В предпросмотре в браузере — условный путь. */
-export async function saveMrpack(title: string, fileName: string): Promise<string | null> {
+/** Куда сохранить файл. В предпросмотре в браузере — условный путь. */
+async function saveAs(title: string, fileName: string, kind: string, extension: string): Promise<string | null> {
   if (!isTauri) return `C:\\${fileName}`;
   const { save } = await import("@tauri-apps/plugin-dialog");
-  return save({ title, defaultPath: fileName, filters: [{ name: "Modrinth", extensions: ["mrpack"] }] });
+  return save({ title, defaultPath: fileName, filters: [{ name: kind, extensions: [extension] }] });
 }
+
+export const saveMrpack = (title: string, fileName: string) => saveAs(title, fileName, "Modrinth", "mrpack");
+export const saveZip = (title: string, fileName: string) => saveAs(title, fileName, "ZIP", "zip");
 
 /** Файлы, перетащенные на окно (Tauri): пути и фаза перетаскивания. */
 export async function onFileDrop(cb: (e: { kind: "over" | "drop" | "leave"; paths: string[] }) => void): Promise<() => void> {

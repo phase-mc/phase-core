@@ -74,6 +74,21 @@ export function filterItems<T extends Searchable>(items: T[], query: string): T[
   return scored.sort((x, y) => y.score - x.score || x.i - y.i).map((s) => s.item);
 }
 
+// Одни и те же клавиши русской и английской раскладок.
+const RU = "йцукенгшщзхъфывапролджэячсмитьбю";
+const EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,.";
+
+/** Тот же запрос, набранный в другой раскладке: «yfcnhjqrb» — «настройки». */
+export function otherLayout(query: string): string {
+  return [...query.toLowerCase()]
+    .map((c) => {
+      const ru = RU.indexOf(c);
+      const en = EN.indexOf(c);
+      return ru >= 0 ? EN[ru] : en >= 0 ? RU[en] : c;
+    })
+    .join("");
+}
+
 /** Следующий индекс при навигации стрелками: по кругу, пустой список — -1. */
 export function stepIndex(current: number, delta: number, length: number): number {
   if (length <= 0) return -1;

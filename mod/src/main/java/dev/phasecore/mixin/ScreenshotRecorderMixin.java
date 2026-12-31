@@ -12,8 +12,11 @@ import java.util.function.Consumer;
 /** Lets the Screenshots module and the Island know when the file is written. */
 @Mixin(Screenshot.class)
 public abstract class ScreenshotRecorderMixin {
-    //? if >=1.21.9 {
+    //? if >=1.21.6 {
     /*@ModifyVariable(method = "grab(Ljava/io/File;Ljava/lang/String;Lcom/mojang/blaze3d/pipeline/RenderTarget;ILjava/util/function/Consumer;)V",
+            at = @At("HEAD"), argsOnly = true)
+    *///?} else if >=1.21.5 {
+    /*@ModifyVariable(method = "grab(Ljava/io/File;Ljava/lang/String;Lcom/mojang/blaze3d/pipeline/RenderTarget;Ljava/util/function/Consumer;)V",
             at = @At("HEAD"), argsOnly = true)
     *///?} else {
     @ModifyVariable(method = "_grab", at = @At("HEAD"), argsOnly = true)

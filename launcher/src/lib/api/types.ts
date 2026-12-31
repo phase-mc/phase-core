@@ -458,12 +458,16 @@ export interface BackupProgress {
 }
 
 export interface ServerInfo {
+  /** Место записи в `servers.dat`: по нему и адресу её правят. */
+  index: number;
   name: string;
   address: string;
   icon: string | null;
   lastJoinedAt: number | null;
   /** Адрес подходит для быстрого входа. */
   quickPlay: boolean;
+  /** Прямое подключение: в списке игры записи не видно. */
+  hidden: boolean;
 }
 
 /** Живой статус сервера; `players: null` — сервер скрывает число игроков. */
