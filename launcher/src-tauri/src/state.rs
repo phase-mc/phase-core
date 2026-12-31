@@ -5,6 +5,7 @@ use crate::content::SearchCache;
 use crate::game::{GameRuntime, GameState};
 use crate::lan::LanCache;
 use crate::paths::Paths;
+use crate::playtime;
 use crate::profiles::ProfilesState;
 use crate::settings::{self, Settings};
 use crate::skins::{self, SkinLibrary};
@@ -24,6 +25,8 @@ pub struct AppState {
     pub libraries: Mutex<()>,
     /// Сериализует чтение-изменение-запись `friends.json`.
     pub friends: Mutex<()>,
+    /// Время в игре по отрезкам.
+    pub playtime: Mutex<playtime::History>,
     pub search_cache: SearchCache,
     pub lan_cache: LanCache,
     /// Потолок ОЗУ для этого компьютера (память не меняется за сеанс).
@@ -47,7 +50,12 @@ impl AppState {
         if loaded.migrated || !paths.settings_file().exists() {
             let _ = settings::save(&paths.settings_file(), &loaded.settings);
         }
-        let profiles = ProfilesState::load(&paths, now, loaded.settings.language);
+        let mut profiles = ProfilesState::load(&paths, now, loaded.settings.language);
+        // Игра, которую лаунчер не дождался: её время — в сумму профиля.
+        let (playtime, torn) = playtime::History::load(&paths, now);
+        if let Some(s) = &torn {
+            profiles.record_session(&s.profile_id, s.start, s.secs());
+        }
         // Миграции (имя по умолчанию, новые поля) пишем на диск; повреждённый файл не трогаем.
         let on_disk = std::fs::read_to_string(paths.profiles_file())
             .ok()
@@ -72,6 +80,7 @@ impl AppState {
             game: Mutex::new(GameRuntime::new()),
             libraries: Mutex::new(()),
             friends: Mutex::new(()),
+            playtime: Mutex::new(playtime),
             search_cache: SearchCache::default(),
             lan_cache: LanCache::default(),
             max_ram_mb: max_ram,

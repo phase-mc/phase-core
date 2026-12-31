@@ -1114,6 +1114,9 @@
   "phase-core.module.ambient": "Частицы вокруг",
   "phase-core.module.ambient.desc": "Пыль луны, светлячки, снег или пепел",
   "phase-core.module.ambient.long": "Мягкие частицы вокруг вас: пыль луны, тёплые светлячки по ночам, снег или пепел. Не больше 64 сразу, за стенами не видны, на паузе замирают. Видите только вы.",
+  "phase-core.module.motion_blur": "Размытие",
+  "phase-core.module.motion_blur.desc": "Мягкий след при движении камеры",
+  "phase-core.module.motion_blur.long": "Повороты плавнее. Неподвижный мир, HUD и меню резкие. Устают глаза — убавьте силу.",
   "phase-core.module.waypoints": "Метки мест",
   "phase-core.module.waypoints.desc": "Свои точки и место последней смерти",
   "phase-core.module.waypoints.long": "Нажатие клавиши отмечает место, где вы стоите, удержание открывает список. Место последней смерти отмечается само, пока вы до него не дойдёте. Метки хранятся у вас и видны только вам; миры за одним адресом сервера делят один список.",
@@ -1213,6 +1216,7 @@
   "phase-core.module.clips": "Клипы",
   "phase-core.module.clips.desc": "Последние секунды игры в видео",
   "phase-core.module.clips.long": "Клавиша сохраняет последние секунды игры в папку clips. Пока модуль включён, запись идёт в памяти, на диск до нажатия ничего не пишется. В клип попадает всё, что на экране, и звук только самой игры, без микрофона и других программ.",
+  "phase-core.setting.blur_strength": "Сила",
   "phase-core.setting.clip_length": "Длина клипа",
   "phase-core.setting.clip_quality": "Качество",
   "phase-core.setting.clip_rate": "Частота кадров",
@@ -1223,5 +1227,6 @@
   "phase-core.clip.saved_silent": "Клип сохранён без звука: %s с",
   "phase-core.clip.chat": "Клип сохранён: %s",
   "phase-core.clip.not_saved": "Клип не сохранился",
+  "phase-core.blur.broken": "Размытие остановилось, причина в логе игры",
   "phase-core.clip.broken": "Запись клипов остановилась, причина в логе игры"
 }

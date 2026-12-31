@@ -42,7 +42,7 @@ pub const CORE_MODS: &[(&str, &str)] = &[
 const NEEDS_SODIUM: &[&str] = &["sodium-extra", "reeses-sodium-options", "iris"];
 const SODIUM_SLUG: &str = "sodium";
 const PRESET_ONLY_SLUG: &str = "iris";
-/// Сколько последних версий каждого мода семьи пробуем.
+/// Сколько последних версий каждого мода ядра пробуем.
 const FAMILY_DEPTH: usize = 6;
 const MAX_JAR_BYTES: u64 = 64 << 20;
 /// Моды-библиотеки, без которых моды ядра не стартуют и которые не входят в само ядро
@@ -215,15 +215,16 @@ fn has_local_copy(index: &ContentIndex, dir: &Path, slug: &str) -> bool {
         .unwrap_or(false)
 }
 
-async fn resolve_core(client: &reqwest::Client, slug: String, mc: &str) -> (String, Result<Resolved>) {
-    let r = async {
-        let versions = content::fetch_versions(client, &slug, ContentKind::Mod, mc).await?;
-        let (v, f) = content::pick_version(&versions, ContentKind::Mod, mc)
-            .ok_or_else(|| anyhow::anyhow!("нет версии под Fabric {mc}"))?;
-        Ok((v.clone(), f.clone()))
-    }
-    .await;
-    (slug, r)
+/// Последние версии мода под игру `mc`, лучшая — первой; пустым список не бывает.
+async fn candidates(client: &reqwest::Client, slug: &str, mc: &str) -> Result<Vec<Resolved>> {
+    let versions = content::fetch_versions(client, slug, ContentKind::Mod, mc).await?;
+    let list: Vec<Resolved> = content::suitable_versions(&versions, ContentKind::Mod, mc)
+        .into_iter()
+        .take(FAMILY_DEPTH)
+        .map(|(v, f)| (v.clone(), f.clone()))
+        .collect();
+    anyhow::ensure!(!list.is_empty(), "нет версии под Fabric {mc}");
+    Ok(list)
 }
 
 // ---------- семья Sodium ----------
@@ -278,6 +279,23 @@ async fn pick_family(sodium_count: usize, deps: &[(&str, usize)], src: &mut impl
         }
     }
     best.map(|(_, p)| p)
+}
+
+/// Остальные моды ядра Sodium не требуют, но могут его не принимать (More Culling 1.0.11 — Sodium 0.6.13):
+/// самая свежая версия, которая уживается с уже выбранными. Метаданные последней не прочитались — берём
+/// её без проверки, решит Fabric Loader.
+async fn pick_beside(slug: &str, count: usize, accepted: &mut Vec<FabricMeta>, src: &mut impl MetaLookup) -> Option<usize> {
+    for i in 0..count {
+        match src.meta(slug, i).await {
+            Some(m) if accepted.iter().all(|a| fabric_meta::conflict(a, &m).is_none()) => {
+                accepted.push(m);
+                return Some(i);
+            }
+            None if i == 0 => return Some(0),
+            _ => {}
+        }
+    }
+    None
 }
 
 /// `fabric.mod.json` кандидатов с Modrinth: кэш по id версии, локальная копия с тем же хэшем
@@ -346,18 +364,18 @@ impl MetaLookup for ModrinthMeta<'_> {
 }
 
 /// Подбирает совместимые версии семьи Sodium. Ошибка у слага — версии нет (сеть или нет
-/// совместимой). Вторым — уже скачанные jar по имени файла.
-async fn resolve_family(
-    client: &reqwest::Client,
-    cache_dir: &Path,
-    mods_dir: &Path,
+/// совместимой). Вторым — прочитанные метаданные и уже скачанные jar.
+async fn resolve_family<'a>(
+    client: &'a reqwest::Client,
+    cache_dir: &'a Path,
+    mods_dir: &'a Path,
     slugs: &[String],
     mc: &str,
     pinned: HashMap<String, FabricMeta>,
-) -> (HashMap<String, Result<Resolved>>, HashMap<String, Vec<u8>>) {
-    let lists: Vec<(String, Result<Vec<content::MrVersion>>)> = stream::iter(slugs.to_vec())
+) -> (HashMap<String, Result<Resolved>>, ModrinthMeta<'a>) {
+    let lists: Vec<(String, Result<Vec<Resolved>>)> = stream::iter(slugs.to_vec())
         .map(|slug| async move {
-            let r = content::fetch_versions(client, &slug, ContentKind::Mod, mc).await;
+            let r = candidates(client, &slug, mc).await;
             (slug, r)
         })
         .buffer_unordered(4)
@@ -367,53 +385,43 @@ async fn resolve_family(
     let mut cands: HashMap<String, Vec<Resolved>> = HashMap::new();
     for (slug, r) in lists {
         match r {
-            Ok(versions) => {
-                let list: Vec<Resolved> = content::suitable_versions(&versions, ContentKind::Mod, mc)
-                    .into_iter()
-                    .take(FAMILY_DEPTH)
-                    .map(|(v, f)| (v.clone(), f.clone()))
-                    .collect();
-                if list.is_empty() {
-                    out.insert(slug, Err(anyhow::anyhow!("нет версии под Fabric {mc}")));
-                } else {
-                    cands.insert(slug, list);
-                }
+            Ok(list) => {
+                cands.insert(slug, list);
             }
             Err(e) => {
                 out.insert(slug, Err(e));
             }
         }
     }
-    let Some(sodium_count) = cands.get(SODIUM_SLUG).map(Vec::len) else {
-        for slug in slugs {
-            out.entry(slug.clone()).or_insert_with(|| Err(anyhow::anyhow!("Sodium недоступен")));
-        }
-        return (out, HashMap::new());
-    };
-    // Закреплённый слаг не перебирается: на диске остаётся его файл, и остальные подбираются по метаданным этого файла,
-    // а запись с Modrinth служит только ключом, под которым эти метаданные лежат.
-    let mut known = HashMap::new();
-    for (slug, meta) in pinned {
-        if let Some(list) = cands.get_mut(&slug) {
-            list.truncate(1);
-            known.insert(list[0].0.id.clone(), Some(meta));
-        }
-    }
-    let sodium_count = sodium_count.min(cands[SODIUM_SLUG].len());
-    let deps: Vec<(String, usize)> = CORE_MODS
-        .iter()
-        .map(|(s, _)| *s)
-        .filter(|s| *s != SODIUM_SLUG)
-        .filter_map(|s| cands.get(s).map(|c| (s.to_string(), c.len())))
-        .collect();
     let mut src = ModrinthMeta {
         client,
         cache_dir,
         mods_dir,
         cands,
-        known,
+        known: HashMap::new(),
         fetched: HashMap::new(),
     };
+    if !src.cands.contains_key(SODIUM_SLUG) {
+        for slug in slugs {
+            out.entry(slug.clone()).or_insert_with(|| Err(anyhow::anyhow!("Sodium недоступен")));
+        }
+        return (out, src);
+    }
+    // Закреплённый слаг не перебирается: на диске остаётся его файл, и остальные подбираются по метаданным этого файла,
+    // а запись с Modrinth служит только ключом, под которым эти метаданные лежат.
+    for (slug, meta) in pinned {
+        if let Some(list) = src.cands.get_mut(&slug) {
+            list.truncate(1);
+            src.known.insert(list[0].0.id.clone(), Some(meta));
+        }
+    }
+    let sodium_count = src.cands[SODIUM_SLUG].len();
+    let deps: Vec<(String, usize)> = CORE_MODS
+        .iter()
+        .map(|(s, _)| *s)
+        .filter(|s| *s != SODIUM_SLUG)
+        .filter_map(|s| src.cands.get(s).map(|c| (s.to_string(), c.len())))
+        .collect();
     let dep_refs: Vec<(&str, usize)> = deps.iter().map(|(s, n)| (s.as_str(), *n)).collect();
     match pick_family(sodium_count, &dep_refs, &mut src).await {
         Some(pick) => {
@@ -439,10 +447,10 @@ async fn resolve_family(
             }
         }
     }
-    (out, src.fetched)
+    (out, src)
 }
 
-/// Выключает (`.disabled`) включённые моды семьи, которые на диске не уживаются с Sodium или
+/// Выключает (`.disabled`) включённые моды ядра, которые на диске не уживаются с Sodium или
 /// друг с другом, чтобы Fabric Loader не остановил запуск. Возвращает слаг и причину.
 fn guard_family_on_disk(index: &ContentIndex, dir: &Path) -> Vec<(String, String)> {
     let enabled = |slug: &str| -> Option<(String, PathBuf)> {
@@ -463,11 +471,14 @@ fn guard_family_on_disk(index: &ContentIndex, dir: &Path) -> Vec<(String, String
         None => accepted.extend(mod_metas(dir, true).into_iter().find(|m| m.id == SODIUM_SLUG)),
     }
     let mut off = Vec::new();
-    for slug in NEEDS_SODIUM {
+    // Сначала дополнения Sodium, потом остальные: им Sodium не обязателен.
+    let others = CORE_MODS.iter().map(|(s, _)| *s).filter(|s| *s != FABRIC_API_SLUG && !in_family(s));
+    let no_sodium = accepted.is_empty();
+    for slug in NEEDS_SODIUM.iter().copied().chain(others) {
         let Some((base, path)) = enabled(slug) else {
             continue;
         };
-        let reason = if accepted.is_empty() {
+        let reason = if no_sodium && in_family(slug) {
             Some("Sodium не включён".to_string())
         } else {
             match fabric_meta::read_jar(&path) {
@@ -680,9 +691,12 @@ pub async fn sync(
         .filter(|(s, _)| *s != PRESET_ONLY_SLUG || shaders)
         .map(|(s, _)| s.to_string())
         .partition(|s| in_family(s));
-    // Обычные моды — самая свежая версия; семья Sodium — совместимая связка.
-    let mut resolved: HashMap<String, Result<Resolved>> = stream::iter(plain)
-        .map(|slug| resolve_core(client, slug, mc))
+    // Семья Sodium — совместимая связка; остальные — самая свежая версия, которая с ней уживается.
+    let plain: Vec<(String, Result<Vec<Resolved>>)> = stream::iter(plain)
+        .map(|slug| async move {
+            let r = candidates(client, &slug, mc).await;
+            (slug, r)
+        })
         .buffer_unordered(6)
         .collect()
         .await;
@@ -694,12 +708,21 @@ pub async fn sync(
             Some((slug.clone(), fabric_meta::read_jar(&path)?))
         })
         .collect();
-    let (family_resolved, fetched) = resolve_family(client, cache_dir, &dir, &family, mc, pinned_family).await;
-    resolved.extend(family_resolved);
-    let core_projects: HashSet<String> = resolved
-        .values()
-        .filter_map(|r| r.as_ref().ok().map(|(v, _)| v.project_id.clone()))
-        .collect();
+    let (mut resolved, mut source) = resolve_family(client, cache_dir, &dir, &family, mc, pinned_family).await;
+    let mut accepted: Vec<FabricMeta> =
+        resolved.values().flatten().filter_map(|(v, _)| source.known.get(&v.id).cloned().flatten()).collect();
+    for (slug, list) in plain {
+        match list {
+            Ok(list) => {
+                source.cands.insert(slug, list);
+            }
+            Err(e) => {
+                resolved.insert(slug, Err(e));
+            }
+        }
+    }
+    let core_projects: HashSet<String> =
+        source.cands.values().filter_map(|list| list.first().map(|(v, _)| v.project_id.clone())).collect();
     let mut libraries = ModrinthLibrary { client, mc };
     let mut failed_libraries: HashMap<String, String> = HashMap::new();
     let mut library_errors: HashMap<&str, String> = HashMap::new();
@@ -741,6 +764,19 @@ pub async fn sync(
             index.unavailable.remove(slug);
             continue;
         }
+        if let Some(count) = source.cands.get(slug).map(Vec::len).filter(|_| !in_family(slug)) {
+            let before = accepted.len();
+            let pick = pick_beside(slug, count, &mut accepted, &mut source).await;
+            if !want_enabled {
+                // Выключенный мод никому не мешает: остальные с ним не сверяем.
+                accepted.truncate(before);
+            }
+            let r = match pick {
+                Some(i) => Ok(source.cands[slug][i].clone()),
+                None => Err(anyhow::anyhow!("нет версии, совместимой с остальными модами ядра")),
+            };
+            resolved.insert(slug.to_string(), r);
+        }
         if let Some(Ok((_, file))) = resolved.get(slug) {
             if let Some(theirs) = player_copy_of(&index, &dir, file) {
                 yield_to_player(game_dir, &mut index, slug, &theirs);
@@ -752,7 +788,7 @@ pub async fn sync(
         let outcome: Result<()> = match resolved.remove(slug) {
             Some(Ok((version, file))) => {
                 let r: Result<()> = async {
-                    ensure_file(client, &dir, &file, &fetched).await?;
+                    ensure_file(client, &dir, &file, &source.fetched).await?;
                     set_file_state(&dir, &file.filename, want_enabled)?;
                     if want_enabled {
                         // Неудача не отменяет мод: если библиотеки так и нет, его выключит проверка ниже.
@@ -903,7 +939,7 @@ pub async fn sync_fabric_api(
         return Ok(Vec::new());
     }
     rep.report(STAGE, 0, 1, "Моды: Fabric API");
-    let (_, resolved) = resolve_core(client, FABRIC_API_SLUG.to_string(), mc).await;
+    let resolved = candidates(client, FABRIC_API_SLUG, mc).await.map(|mut list| list.swap_remove(0));
     if let Ok((_, file)) = &resolved {
         if let Some(theirs) = player_copy_of(&ContentIndex::load(game_dir), &dir, file) {
             return Ok(vec![kept_message(&theirs, "Fabric API")]);
@@ -1292,6 +1328,28 @@ mod tests {
     }
 
     #[test]
+    fn a_core_mod_steps_back_to_a_version_that_accepts_sodium() {
+        // Как на Modrinth 2027-01-01 для 1.21: More Culling 1.0.11 не принимает Sodium 0.6.13 и старше.
+        let culling = |version: &str, breaks: &str| {
+            fabric_meta::parse_json(&format!(r#"{{"id":"moreculling","version":"{version}","breaks":{{"sodium":"{breaks}"}}}}"#))
+        };
+        let sodium = || m("sodium", "0.6.13+mc1.21.1", None).unwrap();
+        let run = |list: Vec<Option<FabricMeta>>, accepted: &mut Vec<FabricMeta>| {
+            let n = list.len();
+            let mut f = fake(vec![("moreculling", list)]);
+            futures::executor::block_on(pick_beside("moreculling", n, accepted, &mut f))
+        };
+        let mut accepted = vec![sodium()];
+        assert_eq!(run(vec![culling("1.0.11", "<=0.6.13"), culling("1.0.6", "<=0.5.8")], &mut accepted), Some(1));
+        assert_eq!(accepted.len(), 2, "следующие моды сверяются и с этим");
+        assert_eq!(run(vec![culling("1.0.11", "<=0.6.13")], &mut vec![sodium()]), None);
+        assert_eq!(run(vec![culling("1.0.11", "<=0.6.13")], &mut Vec::new()), Some(0), "без Sodium мешать нечему");
+        // Последнюю прочитать не вышло — ставим её, как раньше; о старых без метаданных не судим.
+        assert_eq!(run(vec![None, culling("1.0.6", "<=0.5.8")], &mut vec![sodium()]), Some(0));
+        assert_eq!(run(vec![culling("1.0.11", "<=0.6.13"), None], &mut vec![sodium()]), None);
+    }
+
+    #[test]
     fn guard_disables_addons_that_do_not_fit_sodium_on_disk() {
         let d = TempDir::new("family");
         let mods = d.path().join("mods");
@@ -1325,6 +1383,32 @@ mod tests {
         let off = guard_family_on_disk(&idx, &mods);
         assert_eq!(off.iter().map(|o| o.0.as_str()).collect::<Vec<_>>(), ["sodium-extra"]);
         assert!(mods.join("extra-0.9.7.jar.disabled").is_file());
+    }
+
+    #[test]
+    fn guard_disables_a_core_mod_that_refuses_sodium_on_disk() {
+        let d = TempDir::new("beside");
+        let mods = d.path().join("mods");
+        std::fs::create_dir_all(&mods).unwrap();
+        let mut idx = ContentIndex::default();
+        for (slug, file, json) in [
+            ("sodium", "sodium.jar", r#"{"id":"sodium","name":"Sodium","version":"0.6.13+mc1.21.1"}"#),
+            ("moreculling", "culling.jar", r#"{"id":"moreculling","name":"More Culling","version":"1.0.11","breaks":{"sodium":"<=0.6.13"}}"#),
+            ("lithium", "lithium.jar", r#"{"id":"lithium","version":"0.15.2"}"#),
+        ] {
+            std::fs::write(mods.join(file), fabric_meta::test_jar(json)).unwrap();
+            idx.items.insert(
+                index_key(ContentKind::Mod, file),
+                ContentRecord { slug: Some(slug.into()), core: true, ..Default::default() },
+            );
+        }
+        let off = guard_family_on_disk(&idx, &mods);
+        assert_eq!(off, [("moreculling".to_string(), "More Culling 1.0.11 несовместим с Sodium 0.6.13+mc1.21.1".to_string())]);
+        assert!(mods.join("culling.jar.disabled").is_file() && mods.join("lithium.jar").is_file());
+        // Без Sodium мешать нечему: мод остаётся включённым.
+        set_file_state(&mods, "culling.jar", true).unwrap();
+        set_file_state(&mods, "sodium.jar", false).unwrap();
+        assert!(guard_family_on_disk(&idx, &mods).is_empty());
     }
 
     struct FakeLibrary(Option<Vec<u8>>, u32);

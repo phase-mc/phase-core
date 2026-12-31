@@ -506,6 +506,7 @@ async fn run_pipeline(
         };
         emit_state(app, &g.state);
     }
+    lock(&state.playtime).begin(paths, &profile.id, started_at);
     if let Some(q) = quick {
         if q.kind == launch::QuickKind::Server {
             worlds::record_join(&game_dir, &q.target, started_at);
@@ -634,10 +635,15 @@ impl Monitor {
             let r = lock(&self.child).try_wait();
             match r {
                 Ok(Some(s)) => break Some(s),
-                Ok(None) => std::thread::sleep(Duration::from_millis(200)),
+                Ok(None) => {
+                    self.count(false);
+                    std::thread::sleep(Duration::from_millis(200));
+                }
                 Err(_) => break None,
             }
         };
+
+        self.count(true);
 
         // Дочитываем хвост логов, но не ждём бесконечно.
         let deadline = std::time::Instant::now() + Duration::from_secs(2);
@@ -648,6 +654,28 @@ impl Monitor {
         let _ = flusher.join();
 
         self.finish(status.and_then(|s| s.code()));
+    }
+
+    /// Время в игре: пока она идёт и когда закрылась.
+    fn count(&self, closed: bool) {
+        let state = self.app.state::<AppState>();
+        let done = {
+            let mut h = lock(&state.playtime);
+            if closed {
+                h.finish(&state.paths, now_ms())
+            } else {
+                h.tick(&state.paths, now_ms())
+            }
+        };
+        if done.is_none() && !closed {
+            return;
+        }
+        // Игра, закрытая сразу, времени не добавит, но последний запуск всё равно был.
+        let secs = done.map_or(0, |s| s.secs());
+        let _ = state.update_profiles(|p| {
+            p.record_session(&self.profile_id, self.started_at, secs);
+            Ok(())
+        });
     }
 
     fn finish(&self, code: Option<i32>) {
@@ -661,11 +689,6 @@ impl Monitor {
         if !crashed {
             worlds::record_ok(&self.game_dir, now_ms());
         }
-        let secs = ((now_ms() - self.started_at).max(0) / 1000) as u64;
-        let _ = state.update_profiles(|p| {
-            p.record_session(&self.profile_id, self.started_at, secs);
-            Ok(())
-        });
 
         // Язык и акцент, которые игрок мог сменить в игре.
         let back = presets::read_back(&self.game_dir);

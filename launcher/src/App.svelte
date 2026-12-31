@@ -5,6 +5,7 @@
   import Header from "./components/Header.svelte";
   import Logo from "./components/Logo.svelte";
   import LogsModal from "./components/LogsModal.svelte";
+  import PlaytimeDialog from "./components/PlaytimeDialog.svelte";
   import BringDialog from "./components/BringDialog.svelte";
   import DropZone from "./components/DropZone.svelte";
   import ChangeVersionDialog from "./components/ChangeVersionDialog.svelte";
@@ -137,6 +138,7 @@
 <Toasts />
 <Dialogs />
 <LogsModal />
+<PlaytimeDialog />
 <NewProfileDialog />
 <ExportDialog />
 <ChangeVersionDialog />

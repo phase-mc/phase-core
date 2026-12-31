@@ -1,11 +1,12 @@
 <script lang="ts">
   // Палитра Ctrl+K: миры и серверы активного профиля (сразу в игру), профили, разделы, настройки
   // и поиск на Modrinth (от 2 символов; Enter — установка в активный профиль). ↑/↓, Enter, Esc.
-  import { Clapperboard, ClipboardPaste, Compass, Download, Layers, Search, Server, SlidersHorizontal, UsersRound } from "@lucide/svelte";
+  import { ChartColumn, Clapperboard, ClipboardPaste, Compass, Download, Layers, Search, Server, SlidersHorizontal, UsersRound } from "@lucide/svelte";
   import { tick, untrack } from "svelte";
   import { fade } from "svelte/transition";
   import { api, type CatalogHit, type ContentKind } from "../lib/api";
   import { cardKey, continueCards } from "../lib/continue";
+  import { formatDuration } from "../lib/format";
   import { t, tk } from "../lib/i18n/index.svelte";
   import { filterItems, GROUP_LIMIT, GROUP_ORDER, normalize, otherLayout, stepIndex, type PaletteGroup } from "../lib/palette";
   import { app, PAGES, type SettingsSection } from "../lib/stores/app.svelte";
@@ -17,7 +18,7 @@
     title: string;
     keywords?: string;
     hint: string;
-    icon: "moon" | "server" | "profile" | "section" | "settings" | "catalog" | "code" | "clips" | "friends";
+    icon: "moon" | "server" | "profile" | "section" | "settings" | "catalog" | "code" | "clips" | "friends" | "playtime";
     disabled?: boolean;
     run: () => void;
   }
@@ -207,6 +208,15 @@
       });
     }
     out.push({
+      id: "a:playtime",
+      group: "actions",
+      title: t("playtime.title"),
+      keywords: t("palette.playtimeKeywords"),
+      hint: t("palette.playtimeHint", { time: formatDuration(app.profiles.profiles.reduce((a, p) => a + p.playtimeSec, 0)) }),
+      icon: "playtime",
+      run: act(() => app.openPlaytime()),
+    });
+    out.push({
       id: "a:friends",
       group: "actions",
       title: t("palette.friends"),
@@ -372,6 +382,7 @@
                 {:else if it.icon === "code"}<ClipboardPaste size={16} />
                 {:else if it.icon === "clips"}<Clapperboard size={16} />
                 {:else if it.icon === "friends"}<UsersRound size={16} />
+                {:else if it.icon === "playtime"}<ChartColumn size={16} />
                 {:else}<Download size={16} />{/if}
               </span>
               <span class="title truncate-1">{it.title}</span>

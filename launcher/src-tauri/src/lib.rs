@@ -28,6 +28,7 @@ mod nbt;
 mod net;
 mod pack_export;
 mod paths;
+mod playtime;
 mod presets;
 #[cfg(test)]
 mod probe;
@@ -148,6 +149,7 @@ pub fn run() {
             culprit_answer,
             culprit_finish,
             profile_overview,
+            playtime_get,
             open_folder,
             content_list,
             content_set_enabled,

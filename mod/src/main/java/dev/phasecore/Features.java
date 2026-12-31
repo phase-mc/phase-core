@@ -29,6 +29,7 @@ import dev.phasecore.visual.HitEffects;
 import dev.phasecore.visual.HitParticles;
 import dev.phasecore.visual.JumpCircles;
 import dev.phasecore.visual.Mascot;
+import dev.phasecore.visual.MotionBlur;
 import dev.phasecore.visual.Nametags;
 import dev.phasecore.visual.PhaseIsland;
 import dev.phasecore.visual.SmoothUi;
@@ -78,6 +79,7 @@ public final class Features {
     public static JumpCircles jumpCircles;
     public static Mascot mascot;
     public static FogLight fogLight;
+    public static MotionBlur motionBlur;
     public static Ambient ambient;
     public static WaypointsModule waypoints;
 

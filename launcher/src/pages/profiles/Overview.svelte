@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FolderOpen, Gauge, Image, MemoryStick, Package, Plus, ScrollText, SlidersHorizontal, Sparkles } from "@lucide/svelte";
+  import { ChartColumn, FolderOpen, Gauge, Image, MemoryStick, Package, Plus, ScrollText, SlidersHorizontal, Sparkles } from "@lucide/svelte";
   import CulpritCard from "../../components/CulpritCard.svelte";
   import ModCheckCard from "../../components/ModCheckCard.svelte";
   import { api, type Profile, type ProfileOverview } from "../../lib/api";
@@ -72,7 +72,7 @@
   </div>
 
   <div class="meta caption">
-    <span>{t("profiles.stats.playtime", { time: formatDuration(profile.playtimeSec) })}</span>
+    <button class="link" onclick={() => app.openPlaytime(profile.id)} title={t("playtime.title")}><ChartColumn size={14} />{t("profiles.stats.playtime", { time: formatDuration(profile.playtimeSec) })}</button>
     {#if data}<span>·</span><span>{t("profiles.stats.size", { size: formatBytes(data.sizeBytes) })}</span>{/if}
     <span>·</span><span class="mono truncate-1 dir">{profile.gameDir}</span>
   </div>
@@ -209,6 +209,21 @@
     gap: 6px;
     min-width: 0;
     padding: 0 2px;
+  }
+  .link {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--dust);
+    cursor: pointer;
+    transition: color var(--dur) var(--ease);
+  }
+  .link:hover {
+    color: var(--bone);
   }
   .dir {
     min-width: 0;

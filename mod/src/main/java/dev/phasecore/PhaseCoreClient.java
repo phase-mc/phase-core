@@ -65,6 +65,7 @@ import dev.phasecore.visual.HitEffects;
 import dev.phasecore.visual.HitParticles;
 import dev.phasecore.visual.JumpCircles;
 import dev.phasecore.visual.Mascot;
+import dev.phasecore.visual.MotionBlur;
 import dev.phasecore.visual.MoonParticles;
 import dev.phasecore.visual.Nametags;
 import dev.phasecore.visual.PhaseIsland;
@@ -149,6 +150,7 @@ public final class PhaseCoreClient implements ClientModInitializer {
         Features.fullbright = modules.register(new SimpleModules.Fullbright());
         Features.fogLight = modules.register(new FogLight());
         Features.ambient = modules.register(new Ambient());
+        Features.motionBlur = modules.register(new MotionBlur());
         Features.blockOverlay = modules.register(new BlockOverlay());
         Features.nametags = modules.register(new Nametags());
         Features.waypoints = modules.register(new WaypointsModule(PhaseKeys.waypoint, configDir.resolve("waypoints.json")));

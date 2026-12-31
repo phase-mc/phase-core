@@ -19,6 +19,7 @@ use crate::mod_groups::{self, ModGroup, ModGroupToggle};
 use crate::modcheck::{self, ModProblem};
 use crate::project_page::{self, ProjectPage};
 use crate::paths::Paths;
+use crate::playtime::Playtime;
 use crate::mrpack::{self, PackImportResult};
 use crate::server_ping;
 use crate::servers;
@@ -225,6 +226,7 @@ pub async fn profile_delete(state: S<'_>, id: String) -> ApiResult<ProfilesState
     let _op = backups::begin()?;
     let running = running_profile(&state);
     let ((), s) = state.update_profiles(|p| p.delete(&paths, &id, running.as_deref()))?;
+    lock(&state.playtime).forget(&paths, &id);
     Ok(s)
 }
 
@@ -265,6 +267,11 @@ pub async fn profile_overview(state: S<'_>, id: String) -> ApiResult<ProfileOver
     let profile = state.profiles_snapshot().get(&id)?.clone();
     let ram = profiles::effective_ram(&profile, state.settings_snapshot().ram_mb, state.max_ram_mb);
     Ok(profiles::overview(&profile, ram))
+}
+
+#[tauri::command]
+pub async fn playtime_get(state: S<'_>) -> ApiResult<Playtime> {
+    Ok(lock(&state.playtime).view())
 }
 
 #[tauri::command]

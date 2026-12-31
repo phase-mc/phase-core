@@ -47,7 +47,7 @@
   "profileId": "default",
   "profileName": "Основной",
   "fpsPreset": "balanced",
-  "launcherVersion": "0.14.0",
+  "launcherVersion": "0.15.0",
   "accent": "sun",
   "theme": "dark"
 }
@@ -128,6 +128,8 @@ PHASE1:eNodTUEKwkAM_IrkvIqCp31FwQfIuk27i9tsaVKxlII37_7Ff9QfmW0gGTIzzMzAPmDnwJ4M3
 ```
 <appData>/settings.json            настройки (раздел 3, Settings)
 <appData>/profiles.json            профили и активный id
+<appData>/playtime.json            время в игре отрезками {profileId, start, end}, `since` — с какого момента ведётся учёт
+<appData>/playtime-live.json       идущая игра; есть, только пока лаунчер за ней следит
 <appData>/runtime/java-21/         Java 21 (Adoptium)
 <appData>/libraries|assets|versions  общие для всех профилей
 <appData>/game/                    gameDir профиля "default" (совместимость с v0.1)
@@ -198,6 +200,8 @@ interface ProfileLog { lines: string[]; modifiedAt: number | null }  // хвос
 
 type CoreState = "installed" | "missing" | "disabled" | "unavailable";
 interface CoreModStatus { slug: string; name: string; state: CoreState; version: string | null; presetOnly: FpsPreset | null }
+interface PlaySpan { profileId: string; start: number; end: number }  // мс от эпохи; "" — профиль удалён
+interface Playtime { since: number; spans: PlaySpan[]; live: boolean }  // live — последний отрезок ещё идёт, в playtimeSec его нет
 interface ProfileOverview {
   profileId: string;
   mods: number; resourcepacks: number; shaders: number;   // включённые и выключенные вместе
@@ -349,6 +353,7 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 | `profile_set_ram` | `id, ramMb: number \| null` | `ProfilesState` | `null` — общая память; число — шаг 512 в `[2048, maxRamMb]` |
 | `profile_latest_log` | `id` | `ProfileLog` | без файла — пустой список |
 | `profile_overview` | `id` | `ProfileOverview` | без сети |
+| `playtime_get` | — | `Playtime` | без сети; по дням раскладывает интерфейс, в местном времени |
 | `open_folder` | `target: "game" \| "mods" \| "resourcepacks" \| "shaderpacks" \| "logs" \| "data" \| "sounds" \| "screenshots" \| "clips", profileId: string \| null` | — | открывает в проводнике, создаёт папку при необходимости; `sounds` — `<gameDir>/config/phase-core/sounds` (создаёт `hit` и `kill`); `screenshots` — `<gameDir>/screenshots` (v0.5, плашка фона на «Играть»); `clips` — `<gameDir>/clips` |
 | `content_list` | `profileId, kind` | `InstalledItem[]` | сортировка: ядро, потом по имени |
 | `content_set_enabled` | `profileId, kind, fileName, enabled` | `InstalledItem[]` | суффикс `.disabled`; имя файла проверяется: без `/ \ ..` |
@@ -460,7 +465,8 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 - **Брошенные файлы**: тип определяется заново при установке; источник не меняется; копия идёт через временный файл (мир — `saves/.phase-bring-*`) и переименование. Мод с тем же id заменяется (выключенный остаётся выключенным, при сбое прежний возвращается); закреплённый — `pinned`, мод ядра, Phase Core и Companion — `core`; тот же файл — `same`; занятое имя — `имя (2)`. В `.phase/content.json` запись без `projectId`. Если включены копии миров, перед заменой мода они делаются; не вышло — `backup`. Zip с выходом из папки или ссылками отклоняется; не больше 100 000 записей и 16 ГБ после распаковки, jar до 200 МБ; перед копированием проверяется место (+256 МБ). Конфликты `depends`/`breaks` с другими модами не проверяются. Идёт под замком копий миров.
 - **Ядро оптимизации** (Modrinth, fabric + версия профиля, для всех пресетов; мод, у которого нет версии под неё, пропускается): `fabric-api`, `sodium`, `sodium-extra`, `reeses-sodium-options`, `lithium`, `immediatelyfast`, `ferrite-core`, `entityculling`, `moreculling`, `modernfix`, `dynamic-fps`, `fastquit`. Пресет `shaders` добавляет `iris`, в остальных `iris` выключается (`.disabled`), но не удаляется.
 - **Семья Sodium** (`sodium`, `sodium-extra`, `reeses-sodium-options`, `iris` в пресете `shaders`) ставится только совместимой связкой: дополнения требуют конкретную версию Sodium в своём `fabric.mod.json`, и Modrinth этого не показывает. Лаунчер берёт до 6 последних версий каждого мода семьи (тот же порядок, что у остальных: release → beta → alpha, свежее выше), читает `fabric.mod.json` (кэш `cache/modmeta/<versionId>.json`; иначе локальная копия с тем же хэшем; иначе jar скачивается с проверкой хэша и потом не качается второй раз) и выбирает самый свежий Sodium, под который нашлась версия каждого дополнения (у каждого — самая свежая совместимая, с учётом `depends` и `breaks` в обе стороны). Если полной связки нет, берётся Sodium с наибольшим числом подходящих дополнений, остальные — как недоступные. Предикаты версий — как у Fabric Loader: массив — «или», пробел — «и», `*`, `=`, `>=`, `<=`, `>`, `<`, `~`, `^`, `1.2.x`, метаданные сборки (`+…`) не учитываются.
-- **Проверка на диске.** После sync включённые моды семьи сверяются с включённым Sodium и между собой; несовместимые переименовываются в `.disabled` с предупреждением и попадают в `coreDisabled`, так что следующий sync включит и проверит их заново. Без включённого Sodium выключаются все дополнения.
+- **Остальные моды ядра** Sodium не требуют, но могут его не принимать (More Culling 1.0.11 — Sodium 0.6.13 на 1.21). Из 6 последних версий каждого берётся самая свежая, которая уживается с уже выбранными модами ядра. Если `fabric.mod.json` последней версии прочитать не удалось, она ставится без сверки.
+- **Проверка на диске.** После sync включённые моды ядра сверяются с включённым Sodium и между собой; несовместимые переименовываются в `.disabled` с предупреждением и попадают в `coreDisabled`, так что следующий sync включит и проверит их заново. Без включённого Sodium выключаются все дополнения.
 - **Устойчивость.** Если мод временно недоступен, сохраняется уже установленная версия. Если её нет, статус — `unavailable`, запуск продолжается с предупреждением. Ошибка фатальна только для `fabric-api` без локальной копии. Моды, зависящие от недоступного `sodium`, пропускаются.
 - **Профиль без ядра** (`core: false`): sync ядра и пресет (`options.txt`/sodium) пропускаются; управляемые моды ядра, кроме `fabric-api`, переименовываются в `.disabled`, их список хранится в `.phase/content.json` (`coreDisabled`). `fabric-api` докачивается, если его нет (от него зависит мод Phase Core). При `core: true` следующий sync возвращает отключённое ядром; выключенное вручную остаётся выключенным. Язык и полный экран в `options.txt` пишутся всегда.
 - **Fabric Loader модпака.** Если `pack != null` и `loaderVersion` задан, ставится ровно эта версия (проверка допустимых символов; без сети — кэш этой версии).
@@ -505,6 +511,11 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
   - stdout и stderr читаются построчно: кольцевой буфер на 2000 строк, файл `logs/launcher-game.log` и события `game://log`;
   - `minimizeOnLaunch`: окно лаунчера сворачивается после старта и восстанавливается после выхода;
   - при выходе к `playtimeSec` добавляется длительность сессии, `lastPlayedAt` = время старта.
+- **Время в игре по дням** (`playtime.rs`): та же длительность пишется отрезком в `playtime.json`.
+  - Проверка игры идёт раз в 200 мс; пауза между проверками больше 60 с или часы, ушедшие назад, — компьютер спал или перевели время: отрезок закрывается, начинается новый.
+  - `playtime-live.json` обновляется раз в минуту. Лаунчер закрыли раньше игры — при следующем запуске отрезок добавляется до последней отметки или до времени `logs/latest.log`, если оно позже.
+  - Короче секунды — не пишется; хранятся последние 20 000 отрезков; непонятный файл переименовывается в `playtime.json.old`. При удалении профиля его отрезки остаются с пустым `profileId`.
+  - Время до `since` по дням неизвестно: интерфейс показывает его одним числом (`playtimeSec` без посчитанных отрезков) и ничего не додумывает.
 - **Phase LAN** (Windows):
   - реестр `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Phase` (`InstallLocation`, `DisplayVersion`), затем `%LOCALAPPDATA%\Programs\Phase\Phase.exe`;
   - «запущен» — есть процесс с точным именем `Phase.exe`, без учёта регистра;
@@ -530,7 +541,7 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 - **Сеть.** Таймауты: подключение 15 с, чтение 30 с. Не больше 3 повторов. Бесконечных ожиданий нет.
 
 ### Обновление лаунчера
-- Описание выпуска — `https://github.com/phase-mc/phase-core/releases/latest/download/latest.json`: `{"version":"0.14.0","file":"Phase.Core_0.14.0_x64-setup.exe","sha256":"…","signature":"…"}`. Его пишет `launcher/scripts/update-manifest.mjs` в сборке выпуска. Проверка — один раз при старте; без сети ничего не показывается, данных о пользователе запрос не несёт.
+- Описание выпуска — `https://github.com/phase-mc/phase-core/releases/latest/download/latest.json`: `{"version":"0.15.0","file":"Phase.Core_0.15.0_x64-setup.exe","sha256":"…","signature":"…"}`. Его пишет `launcher/scripts/update-manifest.mjs` в сборке выпуска. Проверка — один раз при старте; без сети ничего не показывается, данных о пользователе запрос не несёт.
 - `signature` — подпись minisign с версией внутри: старый подписанный установщик под видом нового не проходит. Закрытый ключ — только в секрете репозитория `TAURI_SIGNING_PRIVATE_KEY`, открытый — в переменной `PHASE_UPDATE_PUBKEY` и попадает в сборку.
 - Нет ключа в сборке или подписи в выпуске — лаунчер ничего не ставит сам, только открывает страницу выпуска.
 

@@ -115,7 +115,7 @@ const EMPTY_SETTINGS: Settings = {
 };
 
 const EMPTY_SYSTEM: SystemInfo = {
-  appVersion: "0.14.0",
+  appVersion: "0.15.0",
   os: "",
   arch: "",
   totalMemoryMb: 0,
@@ -181,6 +181,9 @@ class AppStore {
   modsRefused = $state<Record<string, boolean>>({});
   logsOpen = $state(false);
   newProfileOpen = $state(false);
+  /** «Время в игре»: окно и чей профиль показан (null — все). */
+  playtimeOpen = $state(false);
+  playtimeProfile = $state<string | null>(null);
   /** Версия, с которой откроется мастер профиля; null — предложит сам. */
   newProfileVersion = $state<string | null>(null);
   /** Палитра Ctrl+K. */
@@ -605,6 +608,11 @@ class AppStore {
     if (!profile) return this.newProfile(room.mcVersion);
     this.goto("play");
     void this.play({ kind: "server", target: room.address }, profile.id);
+  }
+
+  openPlaytime(profileId: string | null = null) {
+    this.playtimeProfile = profileId;
+    this.playtimeOpen = true;
   }
 
   newProfile(version: string | null = null) {

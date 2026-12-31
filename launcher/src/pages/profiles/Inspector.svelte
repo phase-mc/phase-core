@@ -1,7 +1,7 @@
 <script lang="ts">
   // Лист-инспектор профиля 470px: обложка, 4 числа, вкладки страницы профиля, разбор краша,
   // обновления с Modrinth и «Играть в «…»».
-  import { FolderOpen, PanelsTopLeft, ScrollText, SlidersHorizontal, Square } from "@lucide/svelte";
+  import { ChartColumn, FolderOpen, PanelsTopLeft, ScrollText, SlidersHorizontal, Square } from "@lucide/svelte";
   import CrashCard from "../../components/CrashCard.svelte";
   import ModCheckCard from "../../components/ModCheckCard.svelte";
   import ProfileArt from "../../components/ProfileArt.svelte";
@@ -132,7 +132,13 @@
                 <span class="truncate-1">{core.text}</span>
               </dd>
             </div>
-            <div><dt>{t("profiles.inspector.playtime")}</dt><dd class="num">{formatDuration(profile.playtimeSec)}</dd></div>
+            <div>
+              <dt>{t("profiles.inspector.playtime")}</dt>
+              <dd class="num">
+                {formatDuration(profile.playtimeSec)}
+                <button class="btn btn-ghost btn-sm byday" onclick={() => app.openPlaytime(profile.id)}><ChartColumn size={14} />{t("profiles.inspector.byDay")}</button>
+              </dd>
+            </div>
             <div>
               <dt>{t("profiles.inspector.lastPlayed")}</dt>
               <dd>{profile.lastPlayedAt ? formatAgo(profile.lastPlayedAt) : t("profiles.stats.never")}</dd>
@@ -283,6 +289,12 @@
     gap: 12px;
     min-height: 36px;
     border-top: 1px solid var(--line);
+  }
+  .byday {
+    height: 28px;
+    margin-right: -10px;
+    padding: 0 10px;
+    font-size: 12.5px;
   }
   dt {
     flex-shrink: 0;

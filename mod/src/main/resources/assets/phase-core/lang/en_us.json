@@ -1114,6 +1114,9 @@
   "phase-core.module.ambient": "Ambient Motes",
   "phase-core.module.ambient.desc": "Moon dust, fireflies, snow or ash",
   "phase-core.module.ambient.long": "Soft motes around you: moon dust, warm fireflies at night, snow or ash. At most 64 at once, hidden behind walls, still while the game is paused. Only you see them.",
+  "phase-core.module.motion_blur": "Motion Blur",
+  "phase-core.module.motion_blur.desc": "A soft trail as the camera moves",
+  "phase-core.module.motion_blur.long": "Turns look smoother. A still world, the HUD and menus stay sharp. If your eyes tire, lower the strength.",
   "phase-core.module.waypoints": "Waypoints",
   "phase-core.module.waypoints.desc": "Your places and the last death",
   "phase-core.module.waypoints.long": "A tap of the key marks the place you stand on, holding it opens the list. The place of your last death is marked by itself until you reach it. Marks stay with you and only you see them; worlds behind one server address share one list.",
@@ -1213,6 +1216,7 @@
   "phase-core.module.clips": "Clips",
   "phase-core.module.clips.desc": "The last seconds of the game as a video",
   "phase-core.module.clips.long": "The key saves the last seconds of the game to the clips folder. While the module is on, it records into memory, and nothing is written to disk before you press the key. A clip holds everything on the screen and only the sound of the game, without the microphone or other programs.",
+  "phase-core.setting.blur_strength": "Strength",
   "phase-core.setting.clip_length": "Clip length",
   "phase-core.setting.clip_quality": "Quality",
   "phase-core.setting.clip_rate": "Frame rate",
@@ -1223,5 +1227,6 @@
   "phase-core.clip.saved_silent": "Clip saved without sound: %s s",
   "phase-core.clip.chat": "Clip saved: %s",
   "phase-core.clip.not_saved": "The clip was not saved",
+  "phase-core.blur.broken": "Motion blur stopped, the game log says why",
   "phase-core.clip.broken": "Clip recording stopped, the game log says why"
 }

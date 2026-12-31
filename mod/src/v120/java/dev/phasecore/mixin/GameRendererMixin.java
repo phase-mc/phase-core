@@ -25,11 +25,12 @@ public abstract class GameRendererMixin {
         Motion.frame();
     }
 
-    /** The sharp world cover: taken right after the game's own icon check, once the world is drawn and before the HUD. */
+    /** Once the world is drawn and before the HUD: the sharp world cover, then motion blur. */
     @Inject(method = "render", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/GameRenderer;tryTakeScreenshotIfNeeded()V", shift = At.Shift.AFTER))
     private void phasecore$worldCover(CallbackInfo ci) {
         dev.phasecore.visual.WorldCover.tick(Minecraft.getInstance());
+        dev.phasecore.visual.MotionBlur.worldDrawn(Minecraft.getInstance());
     }
 
     /** Zoom narrows the world FOV only; the held item keeps its normal FOV. */

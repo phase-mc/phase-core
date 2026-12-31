@@ -34,6 +34,16 @@ export function formatDuration(sec: number): string {
   return h > 0 ? t("time.hm", { h, m }) : t("time.m", { m });
 }
 
+/** Время в игре: меньше минуты — словами, а не «0 мин». */
+export function formatPlayed(sec: number): string {
+  return sec > 0 && sec < 60 ? t("time.underMinute") : formatDuration(sec);
+}
+
+/** Отметка шкалы: «3 ч», «30 мин». */
+export function formatHours(sec: number): string {
+  return sec % 3600 ? formatDuration(sec) : t("time.h", { h: formatNumber(sec / 3600) });
+}
+
 /** Секунды → «0:07», «1:02» (доли отбрасываются, как на часах плеера). */
 export function formatLength(sec: number): string {
   const s = Math.floor(Math.max(0, sec));

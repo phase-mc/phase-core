@@ -1,7 +1,7 @@
 <script lang="ts">
   // «Профили»: сетка карточек с обложками из скриншотов профиля (нет снимков — луна) и лист-инспектор справа.
   // Плитка «Перетащите сюда .mrpack» — настоящий импорт модпака новым профилем.
-  import { Download, Ellipsis, Plus } from "@lucide/svelte";
+  import { ChartColumn, Download, Ellipsis, Plus } from "@lucide/svelte";
   import ProfileArt from "../../components/ProfileArt.svelte";
   import Popover from "../../components/ui/Popover.svelte";
   import { isTauri, pickMrpack, type Profile } from "../../lib/api";
@@ -83,6 +83,9 @@
         <h1 class="ptitle">{t("profiles.title")}</h1>
         <p class="sub">{t("profiles.leadShots")}</p>
       </div>
+      <button class="btn btn-ghost newbtn time" onclick={() => app.openPlaytime()} title={t("playtime.title")} aria-label={t("playtime.title")}>
+        <ChartColumn size={18} /><span>{t("playtime.title")}</span>
+      </button>
       <button class="btn btn-secondary newbtn" onclick={() => (app.newProfileOpen = true)}><Plus size={16} />{t("profiles.newProfile")}</button>
     </header>
 
@@ -168,6 +171,7 @@
     background: radial-gradient(900px 600px at 78% -10%, color-mix(in srgb, var(--acc) 7%, transparent), transparent 60%);
   }
   .main {
+    container-type: inline-size;
     position: absolute;
     top: 0;
     right: 470px;
@@ -198,6 +202,19 @@
   .newbtn {
     height: 42px;
     padding: 0 16px;
+  }
+  /* Место для подписи есть только в широком окне. */
+  .time {
+    margin-right: -8px;
+    padding: 0 12px;
+  }
+  .time span {
+    display: none;
+  }
+  @container (min-width: 720px) {
+    .time span {
+      display: inline;
+    }
   }
   .grid {
     display: grid;

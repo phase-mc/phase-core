@@ -142,6 +142,20 @@ export interface CoreModStatus {
   presetOnly: FpsPreset | null;
 }
 
+/** Отрезок игры, мс от эпохи. Пустой `profileId` — профиль удалён. */
+export interface PlaySpan {
+  profileId: string;
+  start: number;
+  end: number;
+}
+
+/** Время в игре: `since` — с какого момента ведётся учёт; `live` — последний отрезок ещё идёт, в `playtimeSec` его нет. */
+export interface Playtime {
+  since: number;
+  spans: PlaySpan[];
+  live: boolean;
+}
+
 export interface ProfileOverview {
   profileId: string;
   mods: number;
