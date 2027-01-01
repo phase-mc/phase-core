@@ -1,8 +1,9 @@
 <script lang="ts">
   // Левая панель разделов: значок и подпись у каждого, скользящая подложка (420ms), «Настройки» внизу.
   // Панель начинается под шапкой; знак и словесный знак лежат в шапке над ней.
-  import { Layers, Play, Puzzle, Settings, Shirt, UsersRound } from "@lucide/svelte";
+  import { Heart, Layers, Play, Puzzle, Settings, Shirt, UsersRound } from "@lucide/svelte";
   import type { Component } from "svelte";
+  import { api } from "../lib/api";
   import { t, type TKey } from "../lib/i18n/index.svelte";
   import { app, PAGES, type Page } from "../lib/stores/app.svelte";
 
@@ -92,6 +93,12 @@
       {@render item(page)}
     {/each}
     <span class="grow"></span>
+    {#if app.supportReady}
+      <button class="item support" title={t("nav.supportHint")} onclick={() => api.supportOpen().catch((e) => app.fail(e))}>
+        <span class="icon"><Heart size={20} strokeWidth={1.75} /></span>
+        <span class="label">{t("nav.support")}</span>
+      </button>
+    {/if}
     {@render item("settings")}
   </div>
 </nav>
@@ -154,6 +161,14 @@
     transition:
       color var(--dur) var(--ease),
       background-color var(--dur) var(--ease);
+  }
+  /* Подпись длиннее остальных: место берём у полей панели. */
+  .support {
+    width: calc(var(--rail-w) - 2px);
+  }
+  .support .label {
+    max-width: none;
+    font-size: 11px;
   }
   .item:hover {
     color: var(--bone);

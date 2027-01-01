@@ -158,15 +158,19 @@ type ErrorCode =
   | "invalid_input" | "not_found" | "busy" | "last_profile" | "game_running"
   | "java" | "launch" | "unknown"
   | "mods_broken"  // Fabric не запустит моды профиля, подробности — `mods_check`
-  | "auth_cancelled" | "auth_expired" | "auth_failed" | "auth_no_game" | "auth_no_xbox" | "auth_age" | "auth_region"  // вход Microsoft
+  | "no_account"   // нет ни одного аккаунта: сначала вход Microsoft
+  | "auth_cancelled" | "auth_expired" | "auth_failed" | "auth_no_game" | "auth_no_profile" | "auth_no_xbox" | "auth_age" | "auth_region" | "auth_timeout" | "auth_not_approved"  // вход Microsoft
+  | "auth_recheck"  // нет связи, а лицензию подтверждали больше 30 дней назад
   | "update_rejected";  // обновление лаунчера не подписано нашим ключом
 
-interface Account { nick: string; uuid: string; addedAt: number; kind: "offline" | "microsoft" }   // uuid с дефисами: оффлайн UUID v3 или UUID лицензии; addedAt — unix ms; kind по умолчанию "offline"
+interface Account { nick: string; uuid: string; addedAt: number; needsLogin: boolean }   // только лицензии Microsoft; uuid лицензии с дефисами; addedAt — unix ms; needsLogin — вход устарел, нужно войти ещё раз; по умолчанию false
+interface OldNick { nick: string; uuid: string }   // ник из версий до перехода на лицензии: играть с ним нельзя, нужен только для переноса прогресса
 interface WindowSettings { width: number; height: number; fullscreen: boolean }
 interface Settings {
   language: Language;                 // по умолчанию "ru"
   accounts: Account[];
-  activeAccount: string | null;       // ник
+  activeAccount: string | null;       // uuid аккаунта
+  oldNicks: OldNick[];                // по умолчанию []
   ramMb: number;                      // по умолчанию 4096
   gc: GcMode;                         // по умолчанию "g1"
   extraJvmArgs: string;               // по умолчанию ""
@@ -212,7 +216,9 @@ interface ProfileOverview {
   quickPlay: boolean;                 // версия умеет прямой вход в мир и на сервер (1.20+)
 }
 interface GameVersion { id: string; releaseTime: string; recommended: boolean; phaseMod: boolean }
-interface PlayResult { quickPlay: boolean }
+interface PlayResult { quickPlay: boolean; withoutNetwork: boolean }   // withoutNetwork — нет связи, игра идёт по ранее подтверждённой лицензии
+interface ProgressResult { worlds: number; skipped: number }   // миров с перенесённым прогрессом; миров, которые не удалось обработать
+interface LoginStep { step: "browser" | "xbox" | "minecraft"; url: string | null }   // url — только у шага browser; шаг minecraft длится до конца входа, вместе с проверкой покупки и профиля
 
 interface InstalledItem {
   fileName: string;                   // имя на диске (с .disabled, если выключен)
@@ -312,7 +318,7 @@ interface DropResult { items: { path: string; kind: DropKind; target: string | n
 interface PackExportResult { linked: number; inside: string[]; skipped: string[] }  // ссылок на Modrinth; файлы внутри архива; файлы, которые не попали
 interface LauncherUpdate { version: string; canInstall: boolean }  // canInstall: false — выпуск без подписи или сборка без ключа, открываем страницу выпуска
 interface CacheInfo { bytes: number }
-interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLibrary; capes: CapeLibrary; system: SystemInfo; game: GameState; microsoftLogin: boolean }  // microsoftLogin — есть ли в сборке вход Microsoft
+interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLibrary; capes: CapeLibrary; system: SystemInfo; game: GameState; microsoftLogin: boolean; supportReady: boolean }  // microsoftLogin — есть ли в сборке вход Microsoft; supportReady — показывать ли кнопку «Пожертвовать»
 ```
 
 ## 4. Команды Tauri
@@ -325,11 +331,13 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 | `launcher_update_install` | `version` | — | скачивает установщик, сверяет SHA-256 и подпись, запускает его и закрывает лаунчер; `game_running` при идущей игре, `busy` при копировании мира, `update_rejected` при неверной подписи; событие `launcher-update://progress` |
 | `launcher_update_page` | `version` | — | открывает страницу выпуска в браузере |
 | `settings_update` | `patch: SettingsPatch` | `Settings` | `ramMb`: округление к шагу 512 в `[2048, maxRamMb]`; `window`: 640..7680 × 480..4320; `extraJvmArgs`: ≤ 1000 символов, без переводов строк, без `-Xmx`/`-Xms`, иначе `invalid_input` |
-| `account_add` | `nick` | `Settings` | `invalid_nick`; дубликат без учёта регистра — `invalid_input`; первый аккаунт становится активным |
-| `account_remove` | `nick` | `Settings` | при удалении активного активным становится первый оставшийся или `null`; у лицензии удаляется и токен |
-| `account_ms_login` | — | `Settings` | вход Microsoft, см. раздел 5; ждёт до 5 минут; новый вызов отменяет прежний; лицензия становится активной и заменяет запись с тем же ником |
-| `account_ms_cancel` | — | `void` | ждущий вход отвечает `auth_cancelled` |
-| `account_set_active` | `nick` | `Settings` | `not_found` |
+| `account_remove` | `uuid` | `Settings` | выход: удаляет запись, токен и время подтверждения; при удалении активного активным становится первый оставшийся или `null` |
+| `account_ms_login` | — | `Settings` | вход Microsoft, см. раздел 5; ждёт до 5 минут; новый вызов отменяет прежний; аккаунт становится активным, повторный вход обновляет его запись и снимает `needsLogin`; при ошибке прежняя запись, её токен и время подтверждения не меняются, новая запись не создаётся; без идентификатора приложения — `auth_failed`; событие `auth://step` |
+| `account_refresh` | — | `Settings` | тихая проверка активного аккаунта, интерфейс вызывает её сразу после `app_bootstrap`. Успех: новый токен, ник, время подтверждения, `needsLogin` снят. `auth_expired` ставит `needsLogin`, `auth_no_game` стирает время подтверждения. Ошибкой команда не отвечает никогда, без аккаунта или связи настройки прежние |
+| `account_bring_progress` | `oldUuid, profileId` | `ProgressResult` | переносит прогресс прежнего ника в активный аккаунт, см. раздел 5; `oldUuid` не из `oldNicks` — `not_found`; `needsLogin` у активного аккаунта — `auth_expired`; `game_running`, `busy`, `no_account` |
+| `old_nick_forget` | `uuid` | `Settings` | убирает прежний ник из списка; файлы миров не трогает |
+| `account_ms_cancel` | — | `void` | идущий вход на любом шаге отвечает `auth_cancelled` |
+| `account_set_active` | `uuid` | `Settings` | `not_found`; во всех командах аккаунтов `uuid` и `oldUuid` — только вида `[0-9a-f]{8}-[0-9a-f]{4}-…` (36 знаков), иначе `invalid_input` |
 | `profiles_list` | — | `ProfilesState` | |
 | `list_game_versions` | — | `GameVersion[]` | релизы Mojang от 1.16.5, под которые есть стабильный Fabric, новые сверху; кэш `<appData>/game-versions.json` на час; если списка нет ни в сети, ни в кэше, создание профиля на другой версии отвечает `network` |
 | `profile_create` | `name, base?: ProfileBase, mcVersion?: string` | `ProfilesState` | имя 1..32 символа после trim; `base` по умолчанию `phase`, `mcVersion` — `1.21.1`; новый профиль становится активным |
@@ -438,6 +446,8 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 | `lan_session` | — | `LanSession \| null` | комната Phase LAN на этом компьютере (файл ниже); только чтение файла |
 | `lan_join` | `invite` | — | код, ссылка `https://phase.yeskendir.com/[ru/\|en/\|tr/]join/#<код>` или `phase://join/<код>` → `Phase.exe phase://join/<код>`; соединяет Phase LAN после согласия игрока. `invalid_input` — не приглашение, `not_found` — нет Phase LAN |
 | `lan_open_site` | — | — | `https://phase.yeskendir.com` в браузере по умолчанию |
+| `minecraft_site_open` | — | — | `https://www.minecraft.net` в браузере по умолчанию: купить игру (`auth_no_game`) или создать ник (`auth_no_profile`); браузер не открылся — `io`, интерфейс копирует адрес |
+| `support_open` | — | — | страница добровольной поддержки в браузере: `https://core.phase.yeskendir.com/support/`, при английском языке `/en/support/`; адрес хранит Rust. Пока `SUPPORT_READY` в `support.rs` — `false`, отвечает `not_found`, а кнопок нет |
 
 ### События
 | Событие | Данные |
@@ -451,13 +461,22 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 | `pack://progress` | `{ stage: "read" \| "download" \| "overrides" \| "done", current, total, detail: string \| null }`: `read` 0/1 → 1/1 (detail — имя модпака), `download` — файлы (detail — путь), `overrides` — записи архива, `done` 1/1 |
 | `wardrobe://changed` | `{ skins: SkinLibrary, capes: CapeLibrary }` — выбор из игрового гардероба, после выхода из игры |
 | `friends://changed` | `FriendList` — список друзей из игры, после выхода из игры (v0.4) |
-| `launch://intent` | `null` — ярлык открыли при работающем лаунчере: окно выходит вперёд, просьбу забирает `launch_intent` (v0.6.2). Если идёт игра или нет ника, просьба остаётся строкой с кнопкой на «Играть», сам лаунчер её не выполняет. Лаунчер запущен в одном экземпляре |
+| `launch://intent` | `null` — ярлык открыли при работающем лаунчере: окно выходит вперёд, просьбу забирает `launch_intent` (v0.6.2). Если идёт игра или нет аккаунта, просьба остаётся строкой с кнопкой на «Играть», сам лаунчер её не выполняет. Лаунчер запущен в одном экземпляре |
 | `backup://progress` | `BackupProgress` — копия или откат мира |
 | `version://progress` | `{ profileId, current, total }` — загрузка модов под другую версию |
 | `launcher-update://progress` | `number` — проценты загрузки нового лаунчера |
+| `auth://step` | `LoginStep` — шаг идущего входа Microsoft |
 
 ## 5. Поведение бэкенда
-- **Вход Microsoft (по желанию)**: рядом с оффлайн-никами, они работают как раньше. Идентификатор приложения — переменная `PHASE_MS_CLIENT_ID` при сборке; без неё `microsoftLogin: false` и кнопки нет. Лаунчер открывает страницу Microsoft в браузере игрока (OAuth с PKCE и `state`), ответ принимает на `http://localhost:<порт>`, пароль не видит. Дальше Xbox Live → XSTS → Minecraft. Токен обновления хранится только в диспетчере учётных данных Windows (`Phase Core/microsoft/<uuid>/<часть>`), токен игры — только в памяти; в `settings.json`, журналы и тексты ошибок токены не попадают. При запуске токен обновляется; если это не удалось, игра стартует без него с предупреждением: одиночная игра работает, серверы с проверкой лицензии не пустят.
+- **Вход Microsoft (обязателен для игры, решение 2027-01-01)**: играть можно только с лицензией Minecraft: Java Edition. Оффлайн-ников нет: команды для них, вид аккаунта и UUID из ника удалены. Без аккаунта лаунчер открывается и даёт смотреть и настраивать всё, но `game_play` отвечает `no_account`. Аккаунтов может быть несколько.
+  - Вход: идентификатор приложения — переменная `PHASE_MS_CLIENT_ID` при сборке; без неё `microsoftLogin: false`, войти и играть в такой сборке нельзя, интерфейс говорит об этом прямо. Лаунчер открывает страницу Microsoft в браузере игрока (OAuth с PKCE и `state`), ответ принимает на `http://localhost:<порт>`, пароль не видит. Адрес страницы приходит в `auth://step`, чтобы скопировать его, если браузер не открылся. Дальше Xbox Live → XSTS → Minecraft.
+  - Покупка: после получения токена игры запрашивается `GET /entitlements/mcstore`. Игра есть, если в `items` есть `product_minecraft`, `game_minecraft`, `product_game_pass_pc` или `product_game_pass_ultimate`; одни записи `*_bedrock` не подходят. Игры нет — `auth_no_game`. Игра есть, а `GET /minecraft/profile` отвечает 404 — `auth_no_profile`: ник ещё не создан. При ошибке новая запись не создаётся, прежняя не меняется.
+  - Хранение: токен обновления и время последнего подтверждения лицензии — только в диспетчере учётных данных Windows (`Phase Core/microsoft/<uuid>/<часть>`), токен игры — только в памяти; в `settings.json`, журналы и тексты ошибок токены не попадают. Обновление токена одного аккаунта идёт под замком: прежний токен обновления погашается, два запроса сразу сломали бы вход.
+  - Запуск: порядок `game_play`: `busy` → аккаунт и лицензия → загрузки → `mods_broken`: моды сверяются, когда ядро и Fabric API уже на месте, иначе отказ был бы ложным; перед стартом процесса токен берётся из памяти или обновляется. Каждое обновление заново проверяет покупку и профиль и записывает время подтверждения.
+  - Без связи (`network`): если лицензию этого аккаунта подтверждали не больше 30 дней назад, игра запускается с его ником и UUID без токена, `PlayResult.withoutNetwork: true`; одиночные миры работают, серверы с проверкой не пустят. Иначе `auth_recheck`. Время подтверждения из будущего не считается. Любая другая ошибка входа запуск останавливает: `auth_expired` ещё и ставит `needsLogin`, `auth_no_game` стирает время подтверждения.
+  - Ошибки: `auth_not_approved` — `api.minecraftservices.com` ответил 403, приложение не одобрено Mojang; `auth_no_xbox`, `auth_age`, `auth_region` — отказ Xbox; `auth_expired` — токен обновления не действует или его нет; `auth_timeout` — вход в браузере не завершён за 5 минут; `network` — нет связи, 429 или 5xx; `auth_cancelled` — отмена в лаунчере или на странице Microsoft; `auth_no_game`, `auth_no_profile`, `auth_recheck`, `no_account` описаны выше; `auth_failed` — любая другая ошибка, сборка без идентификатора приложения.
+- **Прежние ники**: при чтении `settings.json` прошлых версий записи без `kind` или с `kind: "offline"` переходят в `oldNicks`, записи `kind: "microsoft"` остаются аккаунтами с `needsLogin: false`; пока для них нет времени подтверждения, запуск без связи отвечает `auth_recheck`. Формат v0.1 (поле `nick` без `accounts`) тоже даёт `oldNicks`, UUID считается из ника, как в игре: v3 от `OfflinePlayer:<ник>`; записи с недопустимым ником отбрасываются. Поле `oldNicks` при повторном чтении сохраняется; `activeAccount`, который указывал на ник, становится первым аккаунтом или `null`. Профили, миры, моды и облик не меняются.
+- **Перенос прогресса**: по кнопке игрока, для миров одного профиля, под замком копий миров и при закрытой игре (проверяется уже под замком). Сначала копия каждого затронутого мира; не вышла — мир пропускается. Файлы прежнего UUID (данные игрока, достижения, статистика) копируются под UUID аккаунта, только если такого файла ещё нет; прежние файлы остаются. Владельцы питомцев и записи внутри чанков не меняются, интерфейс говорит об этом. Повторный вызов ничего не портит. Предлагать перенос нужно до первой игры с лицензией: файл, который у аккаунта уже есть, не заменяется; мир, где копировать нечего, не меняется и не входит ни в `worlds`, ни в `skipped`. Запрета после первой игры нет, об этом только предупреждает интерфейс.
 - **Слабая сеть**: файл с известным хэшем качается в `<имя>.part` и после обрыва, в том числе после перезапуска лаунчера, продолжается с того же байта; загрузка сдаётся после трёх попыток подряд без новых данных. Используется системный прокси Windows (HTTP, HTTPS, SOCKS). Короткий запрос при обрыве повторяется до трёх раз. Если адрес так и не ответил, короткие запросы к нему 15 секунд отвечают `network` сразу, а после двух разных адресов — к любому; успешный ответ и нажатие «Играть» сбрасывают это. Поэтому установленный профиль без сети запускается без долгого ожидания.
 - **Копии миров**: `<gameDir>/phase-backups/<папка мира>/<мс>-<вид>.zip`, всё содержимое мира, кроме `session.lock`; ссылки и junction не раскрываются. Перед `content_update` при `settings.backupWorlds` (по умолчанию включено) копируются миры, у которых `level.dat` новее последней копии; если копия не удалась, мод не обновляется. Автоматических и защитных копий хранится по три на мир, ручные сами не удаляются. Откат: копия распаковывается в `saves/.phase-restore-<мс>`, затем снимается копия текущего мира, папки меняются местами; ошибка на любом шаге оставляет мир прежним. Пока идёт копирование, `game_play` отвечает `busy`. Замок общий для всех открытых лаунчеров (`%TEMP%/phase-core-worlds.lock`). Откат, прерванный падением, доводится до конца при следующем старте. Копии удаляются вместе с профилем и не переносятся в его дубликат.
 - **Перенос миров и серверов**: источник только читается. Мир копируется в `saves/.phase-bring-<мс>-<n>` профиля и переименовывается в конце; занятое имя — `Имя (2)`; `session.lock` не копируется; ссылки и junction внутри мира не раскрываются. Мир, открытый игрой, получает свою ошибку, остальные копируются. До первого изменения проверяются свободное место (размер миров + 256 МБ) и `servers.dat`. Серверы, которых нет по адресу (без учёта регистра и порта 25565), дописываются в конец списка; прежние записи остаются байт в байт, скрытые записи источника не переносятся, всего не больше 200. Нечитаемый `servers.dat` профиля не перезаписывается. Идёт под замком копий миров. `newer` — версия мира новее версии профиля; снимки считаются новее всегда. `sizeBytes: null` — файлов слишком много (50 000 на мир, 300 000 на ответ). Отмены нет.
@@ -560,4 +579,3 @@ interface Bootstrap { settings: Settings; profiles: ProfilesState; skins: SkinLi
 ### Версии игры
 - Java берётся из описания версии Mojang, кроме 1.17.x: там нужна 16, а моды собраны под 17, поэтому ставится Java 17.
 - Файл игрока в `mods/`, который занял имя нашего мода (его нет в индексе, содержимое другое), лаунчер не перезаписывает и не удаляет, в том числе выключенный.
-- На 1.16.5 с оффлайн-ником игре задаются адреса-заглушки сервисов Mojang (`*.invalid`): иначе «Сетевая игра» недоступна. Когда вход Microsoft удался, они не ставятся.

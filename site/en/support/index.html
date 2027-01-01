@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Support the author · Phase Core</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0b0d">
+<link rel="preload" href="/assets/fonts/unbounded-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/onest-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/core.css">
+<script type="module" src="/assets/core.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="wordmark" href="/en/" aria-label="Phase Core, home">
+      <svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg>
+      <span>Phase <b>Core</b></span>
+    </a>
+    <div class="nav__end">
+      <a class="nav__lang" href="/support/" hreflang="ru" lang="ru" aria-label="Русская версия">RU</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="band lost" aria-labelledby="sup-h">
+    <div class="band__art">
+      <picture><source type="image/avif" srcset="/assets/img/lost-640.avif 640w, /assets/img/lost-960.avif 960w, /assets/img/lost-1440.avif 1440w, /assets/img/lost-1920.avif 1920w, /assets/img/lost-2880.avif 2880w, /assets/img/lost-3840.avif 3840w" sizes="(max-aspect-ratio: 1/1) 140vh, 100vw"><img src="/assets/img/lost-1440.webp" srcset="/assets/img/lost-640.webp 640w, /assets/img/lost-960.webp 960w, /assets/img/lost-1440.webp 1440w, /assets/img/lost-1920.webp 1920w, /assets/img/lost-2880.webp 2880w, /assets/img/lost-3840.webp 3840w" sizes="(max-aspect-ratio: 1/1) 140vh, 100vw" width="3840" height="2400" alt="" fetchpriority="high" decoding="async"></picture>
+    </div>
+    <div class="wrap band__body">
+      <span class="label">Voluntary</span>
+      <h1 class="h-xl" id="sup-h">Support <span class="dim">the author.</span></h1>
+      <p class="lead">Phase Core is completely free and has no paid features. How much to send is up to you. You get nothing in return: no rewards and no difference in the game.</p>
+      <template data-when="support">
+      <div class="band__acts">
+        <a class="btn btn--sun" data-href data-forward>Go to payment</a>
+        <a class="btn btn--ghost" href="/en/">Home</a>
+      </div>
+      <p class="note"><span data-host></span> opens now, and the transfer happens there. If it did not open, press the button.</p>
+      </template>
+      <div data-unless="support">
+        <div class="band__acts"><a class="btn btn--sun" href="/en/">Home</a></div>
+        <p class="note">There is no way to send money right now: no payment page is connected. The client stays the same, free.</p>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

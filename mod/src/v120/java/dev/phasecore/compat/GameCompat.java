@@ -90,7 +90,7 @@ public final class GameCompat {
         /*return client.getFrameTime();*/
     }
 
-    /** True for a session without a Microsoft account. */
+    /** True for a game started without a sign-in token: the launcher could not reach Microsoft. */
     public static boolean offline(Minecraft client) {
         return client.getUser().getType() != User.Type.MSA;
     }

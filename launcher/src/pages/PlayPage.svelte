@@ -195,6 +195,15 @@
     if (profile) void app.createShortcut(profile.id, quickOf(direct), direct?.name ?? profile.name);
   }
 
+  /** Чего не хватает до игры. */
+  const need = $derived(
+    app.signIn === "closed"
+      ? t("play.signInClosed")
+      : app.signIn === "expired"
+        ? t("play.signInAgain", { nick: app.activeAccount?.nick ?? "" })
+        : t(app.settings.oldNicks.length ? "play.signInOld" : "play.signInFirst"),
+  );
+
   function runAction() {
     const f = failure;
     if (!f) return;
@@ -202,6 +211,8 @@
     if (a === "retry") void app.play(f.quick, f.profileId);
     else if (a === "menu") void app.play(null, f.profileId);
     else if (a === "logs") app.openProfile(f.profileId, "logs");
+    else if (a === "login") app.openLogin("play");
+    else if (a === "site") void app.openMinecraftSite();
     else if (a === "accounts") app.openSettings("accounts");
     else if (a === "mods") app.openProfile(f.profileId);
     else if (a === "folder") api.openFolder(f.view.code === "io" ? "data" : "game", f.profileId).catch((e) => app.fail(e));
@@ -250,12 +261,18 @@
         </button>
         <button class="btn big btn-danger square" onclick={() => app.stop()} title={t("play.stop")} aria-label={t("play.stop")}><Square size={16} /></button>
       {:else}
-        <button class="btn big btn-primary" onclick={() => app.play(quickOf(current))} disabled={!profile}>
+        <button
+          class="btn big btn-primary"
+          data-play-main
+          aria-describedby={app.signIn === "ok" || failure ? undefined : "play-need"}
+          onclick={() => app.play(quickOf(current))}
+          disabled={!profile || app.signIn === "closed"}
+        >
           <Moon phase={0.62} size={20} radius={8.6} dark="transparent" ring="color-mix(in srgb, currentColor 40%, transparent)" ringWidth={1.3} lit="currentColor" />
           {mainLabel}
         </button>
         {#if current}
-          <button class="btn big btn-secondary ghost" onclick={() => app.play(null)} disabled={!profile}>{t("play.mainMenu")}</button>
+          <button class="btn big btn-secondary ghost" onclick={() => app.play(null)} disabled={!profile || app.signIn === "closed"}>{t("play.mainMenu")}</button>
         {/if}
         {#if profile}
           <button class="btn big btn-secondary ghost square" onclick={makeShortcut} title={shortcutHint} aria-label={shortcutHint}><MonitorDown size={18} /></button>
@@ -278,6 +295,7 @@
           <span class="sdot ok"></span>
           <span>{app.game.startedAt ? t("play.runningFor", { time: formatDuration((now - app.game.startedAt) / 1000) }) : t("play.running")}</span>
         </div>
+        {#if app.withoutNetwork}<div class="sline"><span class="caption">{t("play.withoutNetwork")}</span></div>{/if}
       {:else if failure}
         <div class="fail">
           <div class="ftitle"><span class="dot dot-danger"></span>{tk(failure.view.titleKey)}</div>
@@ -290,10 +308,11 @@
             <button class="link quiet" onclick={() => app.play(f.quick, f.profileId, true)}>{t("modcheck.anyway")}</button>
           {/if}
         </div>
-      {:else if !app.activeAccount}
-        <div class="sline">
-          <span>{t("play.noAccount")}</span>
-          <button class="link" onclick={() => (app.settings.accounts.length ? app.openSettings("accounts") : (app.onboardingOpen = true))}>{t("play.addNick")}</button>
+      {:else if app.signIn !== "ok"}
+        <div class="sline need" id="play-need">
+          <span class="sdot warn"></span>
+          <span>{need}</span>
+          {#if app.signIn === "expired"}<button class="link" onclick={() => app.openLogin("play", true)}>{t("account.signInAgain")}</button>{/if}
         </div>
       {:else if app.waitingIntent && app.profileById(app.waitingIntent.profileId)}
         {@const w = app.waitingIntent}
@@ -535,6 +554,11 @@
     color: var(--dust);
     font-size: 12.5px;
   }
+  .sline.need {
+    max-width: 560px;
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
   .sline.mono {
     min-width: 0;
   }
@@ -547,6 +571,9 @@
   }
   .sdot.ok {
     background: var(--ok);
+  }
+  .sdot.warn {
+    background: var(--warn);
   }
   .sep {
     color: var(--ash);
@@ -937,6 +964,35 @@
     gap: 10px;
   }
 
+  /* Низкое окно: причина отказа и профиль помещаются над рядом миров. */
+  @media (max-height: 700px) {
+    .hero {
+      top: 92px;
+    }
+    .pcard {
+      height: 56px;
+      margin-top: 14px;
+    }
+    .fail {
+      display: grid;
+      grid-template-columns: auto auto 1fr;
+      max-width: none;
+      margin-top: 12px;
+    }
+    .ftitle {
+      grid-area: 1 / 1;
+    }
+    .fail .link {
+      grid-row: 1;
+      justify-self: start;
+      padding: 0;
+    }
+    .fhint {
+      grid-row: 2;
+      grid-column: 1 / -1;
+      max-width: 560px;
+    }
+  }
   @media (max-width: 1180px) {
     .crash-slot {
       top: auto;

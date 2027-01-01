@@ -83,7 +83,7 @@
       <div class="sec__head rise">
         <span class="label">Способ первый</span>
         <h2 class="h-l" id="invite-h">Позвать друга <span class="dim">в свой мир.</span></h2>
-        <p class="lead">В Phase Core это одна кнопка в паузе. Без Phase Core то же самое делает само приложение Phase LAN.</p>
+        <p class="lead">В Phase Core это одна кнопка в паузе. Без Phase Core то же самое делает само приложение Phase LAN. У каждого должна быть своя лицензия Minecraft.</p>
       </div>
       <ol class="steps steps--3 rise">
         <li><h3>Поставьте Phase LAN</h3><p>Приложение нужно и вам, и другу. Скачать: <a href="https://phase.yeskendir.com">phase.yeskendir.com</a>.</p></li>
@@ -107,7 +107,7 @@
         <li><h3>Прочитайте лицензию</h3><p>При первом запуске сервер создаст eula.txt и остановится. Он заработает, когда вы прочитаете условия и согласитесь с ними.</p></li>
         <li><h3>Пустите друзей</h3><p>Дома хватит локального адреса. Через интернет нужен проброс порта 25565 на роутере и внешний IP, поэтому часто проще вернуться к первому способу.</p></li>
       </ol>
-      <p class="note rise">Оффлайн-ники работают только при <span class="mono">online-mode=false</span>. Тогда любой, кто знает адрес, может войти под чужим ником. Не публикуйте адрес и держите копию мира.</p>
+      <p class="note rise">Оставьте <span class="mono">online-mode=true</span>: так сервер проверяет лицензию каждого игрока. При <span class="mono">false</span> любой, кто знает адрес, может войти под чужим ником. И держите копию мира.</p>
     </div>
   </section>
 
@@ -125,7 +125,15 @@
         <div><dt>Fabric и своя версия</dt><dd>Проверьте, что можно поставить свою версию игры и свои моды.</dd></div>
         <div><dt>Возврат денег</dt><dd>Прочитайте условия до оплаты и начните с одного месяца.</dd></div>
       </dl>
-      <p class="note rise">На этой странице нет рекламы и партнёрских ссылок. Если они появятся, у каждой будет пометка «реклама».</p>
+      <p class="note rise" data-unless="hosting">На этой странице нет рекламы и партнёрских ссылок. Если они появятся, у каждой будет пометка «реклама».</p>
+      <template data-when="hosting">
+      <div class="file file--ad rise">
+        <span class="label">Реклама, партнёрская ссылка</span>
+        <p>Если купите хостинг по этой ссылке, автор Phase Core может получить вознаграждение от продавца. Сверьте тариф с пунктами выше, как и у любого другого хостинга.</p>
+        <a class="btn btn--ghost" rel="sponsored nofollow" data-href><span>Открыть <span data-host></span></span></a>
+      </div>
+      <p class="note rise">На этой странице одна партнёрская ссылка, она помечена словом «реклама». Другой рекламы здесь нет.</p>
+      </template>
     </div>
   </section>
 </main>
@@ -139,7 +147,7 @@
       </div>
       <div><h3>В игре</h3><ul><li><a href="/#game">Пульт</a></li><li><a href="/#combat">Бой</a></li><li><a href="/#look">Облик</a></li><li><a href="/#hud">HUD</a></li></ul></div>
       <div><h3>Скачать</h3><ul><li><a href="/download/#download">Для Windows</a></li><li><a href="/download/#first-run">Первый запуск</a></li><li><a href="/download/#verify">Проверка сборки</a></li></ul></div>
-      <div><h3>Проект</h3><ul><li><a href="https://github.com/phase-mc/phase-core">Исходный код</a></li><li><a href="/#faq">Вопросы</a></li><li><a href="https://phase.yeskendir.com">Phase LAN</a></li><li><a href="/server/">Сервер для друзей</a></li><li><a href="/en/server/" hreflang="en" lang="en">English</a></li></ul></div>
+      <div><h3>Проект</h3><ul><li><a href="https://github.com/phase-mc/phase-core">Исходный код</a></li><li><a href="/#faq">Вопросы</a></li><li><a href="https://phase.yeskendir.com">Phase LAN</a></li><li><a href="/server/">Сервер для друзей</a></li><template data-when="support"><li><a href="/#support">Поддержать автора</a></li></template><li><a href="/en/server/" hreflang="en" lang="en">English</a></li></ul></div>
     </div>
     <div class="foot__bottom">
       <span>© 2026 Phase Core · GPL-3.0</span>

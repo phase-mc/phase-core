@@ -41,6 +41,7 @@ import type {
   PackImportResult,
   PlayResult,
   Playtime,
+  ProgressResult,
   ProfileBase,
   ProfileLog,
   ProfileOverview,
@@ -130,12 +131,17 @@ export const api = {
   bootstrap: () => call<Bootstrap>("app_bootstrap"),
 
   settingsUpdate: (patch: SettingsPatch) => call<Settings>("settings_update", { patch }),
-  accountAdd: (nick: string) => call<Settings>("account_add", { nick }),
-  accountRemove: (nick: string) => call<Settings>("account_remove", { nick }),
+  accountRemove: (uuid: string) => call<Settings>("account_remove", { uuid }),
   /** Отвечает, когда игрок закончил вход в браузере; отмена — ошибка `auth_cancelled`. */
   accountMsLogin: () => call<Settings>("account_ms_login"),
   accountMsCancel: () => call<void>("account_ms_cancel"),
-  accountSetActive: (nick: string) => call<Settings>("account_set_active", { nick }),
+  accountSetActive: (uuid: string) => call<Settings>("account_set_active", { uuid }),
+  /** Тихая проверка активного аккаунта: ошибкой не отвечает. */
+  accountRefresh: () => call<Settings>("account_refresh"),
+  /** Прогресс прежнего ника в мирах профиля — активному аккаунту. */
+  accountBringProgress: (oldUuid: string, profileId: string) =>
+    call<ProgressResult>("account_bring_progress", { oldUuid, profileId }),
+  oldNickForget: (uuid: string) => call<Settings>("old_nick_forget", { uuid }),
 
   profilesList: () => call<ProfilesState>("profiles_list"),
   listGameVersions: () => call<GameVersion[]>("list_game_versions"),
@@ -285,6 +291,10 @@ export const api = {
   lanSession: () => call<LanSession | null>("lan_session"),
   lanJoin: (invite: string) => call<void>("lan_join", { invite }),
   lanOpenSite: () => call<void>("lan_open_site"),
+  /** Официальный сайт Minecraft в браузере. */
+  minecraftSiteOpen: () => call<void>("minecraft_site_open"),
+  /** Страница добровольной поддержки в браузере; адрес знает лаунчер. */
+  supportOpen: () => call<void>("support_open"),
 };
 
 /** Выбор файла .png через системный диалог. В предпросмотре в браузере — null. */

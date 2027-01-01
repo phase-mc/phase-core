@@ -28,6 +28,16 @@ pub enum ErrorCode {
     AuthNoXbox,
     AuthAge,
     AuthRegion,
+    /// Игрок не закончил вход в браузере за отведённое время.
+    AuthTimeout,
+    /// Игра куплена, но ник в Minecraft ещё не создан.
+    AuthNoProfile,
+    /// Связи нет, а лицензию давно не подтверждали.
+    AuthRecheck,
+    /// Нет ни одного аккаунта.
+    NoAccount,
+    /// Mojang не одобрила приложение: сервис Minecraft отвечает 403 на любой вход из него.
+    AuthNotApproved,
     /// Обновление лаунчера не подписано нашим ключом.
     UpdateRejected,
     Unknown,
@@ -128,6 +138,15 @@ mod tests {
         assert_eq!(v["message"], "x");
         let n = serde_json::to_value(ApiError::new(ErrorCode::NickNotFound, "")).unwrap();
         assert_eq!(n["code"], "nick_not_found");
+        let a = serde_json::to_value([
+            ErrorCode::AuthTimeout,
+            ErrorCode::AuthNotApproved,
+            ErrorCode::AuthNoProfile,
+            ErrorCode::AuthRecheck,
+            ErrorCode::NoAccount,
+        ])
+        .unwrap();
+        assert_eq!(a, serde_json::json!(["auth_timeout", "auth_not_approved", "auth_no_profile", "auth_recheck", "no_account"]));
     }
 
     #[test]

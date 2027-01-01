@@ -58,12 +58,13 @@
       <div class="rise">
         <span class="label">Windows 10 and 11 · 64-bit</span>
         <h1 class="h-l" id="dl-h">Phase Core <span class="dim">for Windows.</span></h1>
-        <p class="lead">On the first launch the launcher downloads Java, Minecraft and Fabric itself, then opens your world in one click. Free, no subscription.</p>
+        <p class="lead">On the first launch the launcher downloads Java, Minecraft and Fabric itself, then opens your world in one click. The launcher is free, but to play you need a licence for Minecraft: Java Edition.</p>
         <div class="file">
           <div class="file__name">Phase.Core_0.15.0_x64-setup.exe</div>
           <div class="file__meta"><span>Launcher <b>0.15.0</b></span><span>Mod <b>0.15.0</b></span><span>Minecraft <b>1.16.5 and up</b></span></div>
           <button class="btn btn--sun" type="button" disabled data-release data-ready="Download for Windows"><span data-label>Soon</span></button>
           <p class="note" data-release-note>The installer will appear in the <a href="https://github.com/phase-mc/phase-core/releases">GitHub releases</a>. Until it is there, the button stays off.</p>
+          <template data-when="curseforge"><p class="note">Need only the mod, without the launcher? It is <a data-href>on CurseForge</a> and needs Fabric and Fabric API.</p></template>
         </div>
       </div>
       <figure class="rise">
@@ -82,7 +83,7 @@
       </div>
       <ol class="steps rise">
         <li><h3>Run the installer</h3><p>Open Phase.Core_0.15.0_x64-setup.exe and go through the setup steps.</p></li>
-        <li><h3>Go through four steps</h3><p>The launcher asks for a name, a game version and an accent colour, and offers to copy the worlds it finds. A profile with the Phase FPS core is already set up.</p></li>
+        <li><h3>Sign in with Microsoft</h3><p>The sign-in page opens in your browser, and the launcher never sees your password. Then pick a game version and an accent colour; the launcher offers to copy the worlds it finds. A profile with the Phase FPS core is already set up.</p></li>
         <li><h3>Press Continue</h3><p>The first launch downloads Java, Minecraft and Fabric. After that the game starts right away.</p></li>
         <li><h3>Open the Console</h3><p>In game, press Right Shift: modules, the HUD and configs sit in six categories.</p></li>
       </ol>
@@ -90,8 +91,8 @@
         <div><dt>System</dt><dd>Windows 10 or 11, 64-bit</dd></div>
         <div><dt>Java</dt><dd>The right version from Adoptium installs itself</dd></div>
         <div><dt>Game</dt><dd>Any version from 1.16.5 and Fabric install themselves; the Phase Core mod is for 1.20.1, 1.21, 1.21.1, 1.21.4–1.21.8, 1.21.10, 1.21.11 and every version from 26.1 to 26.4.1</dd></div>
-        <div><dt>Internet</dt><dd>Needed on the first launch</dd></div>
-        <div><dt>Account</dt><dd>An offline name, no Microsoft account</dd></div>
+        <div><dt>Internet</dt><dd>Needed to sign in and for the first launch. After that singleplayer works without it if the licence was confirmed within the last 30 days</dd></div>
+        <div><dt>Account</dt><dd>Microsoft, with Minecraft: Java Edition bought at <a href="https://www.minecraft.net">minecraft.net</a> or through Xbox Game Pass for PC</dd></div>
         <div><dt>Language</dt><dd>Russian, English in the settings</dd></div>
       </dl>
     </div>
@@ -126,7 +127,7 @@
       </div>
       <div><h3>In game</h3><ul><li><a href="/en/#game">Console</a></li><li><a href="/en/#combat">Combat</a></li><li><a href="/en/#look">Looks</a></li><li><a href="/en/#hud">HUD</a></li></ul></div>
       <div><h3>Download</h3><ul><li><a href="#download">For Windows</a></li><li><a href="#first-run">First launch</a></li><li><a href="#verify">Checking a build</a></li></ul></div>
-      <div><h3>Project</h3><ul><li><a href="https://github.com/phase-mc/phase-core">Source code</a></li><li><a href="/en/#faq">Questions</a></li><li><a href="https://phase.yeskendir.com">Phase LAN</a></li><li><a href="/en/server/">Server for friends</a></li><li><a href="/download/" hreflang="ru" lang="ru">Русский</a></li></ul></div>
+      <div><h3>Project</h3><ul><li><a href="https://github.com/phase-mc/phase-core">Source code</a></li><li><a href="/en/#faq">Questions</a></li><li><a href="https://phase.yeskendir.com">Phase LAN</a></li><li><a href="/en/server/">Server for friends</a></li><template data-when="support"><li><a href="/en/#support">Support the author</a></li></template><li><a href="/download/" hreflang="ru" lang="ru">Русский</a></li></ul></div>
     </div>
     <div class="foot__bottom">
       <span>© 2026 Phase Core · GPL-3.0</span>

@@ -3,6 +3,7 @@ package dev.phasecore.ui.screen;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.phasecore.Features;
 import dev.phasecore.PhaseCoreClient;
+import dev.phasecore.Support;
 import dev.phasecore.combat.FriendList;
 import dev.phasecore.combat.ShadowPass;
 import dev.phasecore.compat.GameCompat;
@@ -47,6 +48,7 @@ import dev.phasecore.ui.render.Txt;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
+import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import org.lwjgl.glfw.GLFW;
 
@@ -77,7 +79,7 @@ final class VisualsScreen {
     }
 
     private enum Kind { SETTING, SCALE, KEY, ACTION_KEY, EDITOR, ACCENT, HUD_LOOK, HUD_PLATE, HUD_OPACITY, HUD_COLOR, UI_SCALE, MOTION, LANGUAGE, SERVER, NOTE,
-        FRIEND_ADD, FRIEND, SOUND_FOLDER }
+        FRIEND_ADD, FRIEND, SOUND_FOLDER, DONATE }
 
     static final float ROW_H = 26f;
     private static final float LABEL = 0.95f;
@@ -254,6 +256,7 @@ final class VisualsScreen {
                     case LANGUAGE -> rows.add(new Row(Kind.LANGUAGE, null, null, null, 0));
                     case SERVER -> {
                     }
+                    case SUPPORT -> rows.add(new Row(Kind.DONATE, null, null, null, 0));
                 }
             }
             rowsOf.put(key, rows);
@@ -550,6 +553,7 @@ final class VisualsScreen {
                 case MOTION -> Txt.tr("phase-core.settings.reduced_motion");
                 case LANGUAGE -> Txt.tr("phase-core.settings.language");
                 case SOUND_FOLDER -> Txt.tr("phase-core.sounds.folder");
+                case DONATE -> Txt.tr("phase-core.support.browser");
                 default -> r.label;
             };
         }
@@ -639,7 +643,7 @@ final class VisualsScreen {
         fitLabel(g, r, right - controlW - 8f - labelX);
         Txt.draw(g, r.fitLabel, labelX, cy - Txt.height(g, LABEL) / 2f, LABEL, held != null ? Colors.DANGER_TEXT : Colors.BONE);
         if (visibleRow) {
-            boolean wholeRow = r.kind == Kind.ACCENT || r.kind == Kind.EDITOR;
+            boolean wholeRow = r.kind == Kind.ACCENT || r.kind == Kind.EDITOR || r.kind == Kind.DONATE;
             if (wholeRow) {
                 ui.click(r.id, x, y, right - x, ROW_H, r.onClick, resettable ? r.onReset : null);
             } else if (resettable) {
@@ -697,6 +701,18 @@ final class VisualsScreen {
                     Controls.secondary(g, right - bw, cy - 8f, bw, 16f, 5f, hv);
                     Txt.draw(g, label, right - bw + 7f, cy - Txt.height(g, Txt.SMALL) / 2f, Txt.SMALL, Colors.BONE, Weight.MEDIUM);
                     g.popAlpha();
+                }
+                return bw;
+            }
+            case DONATE -> {
+                if (r.code != 0) {
+                    r.code = 0;
+                    r.value = Txt.tr("phase-core.support.donate");
+                }
+                float bw = Txt.width(g, r.value, Txt.SMALL, Weight.SEMIBOLD) + 18f;
+                if (!measure) {
+                    int text = Controls.primary(g, right - bw, cy - 9f, bw, 18f, 5f, ui.hover(r.id));
+                    Txt.draw(g, r.value, right - bw + 9f, cy - Txt.height(g, Txt.SMALL) / 2f, Txt.SMALL, text, Weight.SEMIBOLD);
                 }
                 return bw;
             }
@@ -1397,6 +1413,7 @@ final class VisualsScreen {
             case SERVER -> {
                 Icons.draw(g, Icon.LOCK, cx, cy - 4f, 22f, SpaceSwitch.restricted(all()) > 0 ? Colors.DANGER_TEXT : Colors.ASH);
             }
+            case SUPPORT -> Icons.draw(g, Icon.HEART, cx, cy, 30f, ThemeAccent.current());
         }
     }
 
@@ -1422,6 +1439,19 @@ final class VisualsScreen {
         return Txt.tr("phase-core.pult.undo.setting", what, r.label);
     }
 
+    /** The game's own «open this link?» question first, then the browser. */
+    private void donate() {
+        var back = host.self();
+        String url = Support.page(LauncherSync.RU.equals(LanguageSync.currentSyncLanguage(Minecraft.getInstance())));
+        //? if >=26.1 {
+        /*ConfirmLinkScreen.confirmLinkNow(back, java.net.URI.create(url));
+        *///?} else if >=1.21 {
+        ConfirmLinkScreen.confirmLinkNow(back, url);
+        //?} else {
+        /*ConfirmLinkScreen.confirmLinkNow(url, back, true);
+        *///?}
+    }
+
     private void activate(Row r) {
         switch (r.kind) {
             case SETTING -> {
@@ -1443,6 +1473,7 @@ final class VisualsScreen {
                     host.go(e.editor(host.self()));
                 }
             }
+            case DONATE -> donate();
             case ACCENT -> {
                 ThemeAccent before = ThemeAccent.active();
                 ThemeAccent next = ThemeAccent.values()[r.index];

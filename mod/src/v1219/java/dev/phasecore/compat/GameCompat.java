@@ -91,7 +91,7 @@ public final class GameCompat {
         return client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
     }
 
-    /** True for a session without a Microsoft account: such a session has a stand-in where the long token would be. */
+    /** True for a game started without a sign-in token (the launcher could not reach Microsoft): a short stand-in is in its place. */
     public static boolean offline(Minecraft client) {
         return client.getUser().getAccessToken().length() < SHORTEST_TOKEN;
     }

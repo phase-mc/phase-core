@@ -16,7 +16,7 @@ use crate::paths::Paths;
 use crate::progress::Reporter;
 use crate::util::{copy_recursive, TempDir};
 use crate::content::{self, ContentIndex, ContentKind, ContentRecord};
-use crate::{accounts, core, fabric_meta, java, jvm, mc, net, presets, profiles::FpsPreset, settings, version_change};
+use crate::{core, fabric_meta, java, jvm, mc, net, presets, profiles::FpsPreset, settings, version_change};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -173,9 +173,8 @@ async fn launch(paths: &Paths, game_dir: &Path, mod_jar: &Path, mc_version: &str
     let mut jvm_args = jvm::jvm_args(java_major, RAM_MB, settings::GcMode::G1, "");
     jvm_args.push(prepared.logging_arg.clone());
     jvm_args.push("-Dlog4j2.formatMsgNoLookups=true".into());
-    jvm_args.extend(launch::offline_api_args(mc_version));
     let ctx = LaunchContext {
-        uuid: accounts::offline_uuid("PhaseProbe"),
+        uuid: settings::old_nick_uuid("PhaseProbe"),
         nick: "PhaseProbe".into(),
         access_token: None,
         jvm_args,

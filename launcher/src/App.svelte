@@ -3,6 +3,7 @@
   import Backdrop from "./components/Backdrop.svelte";
   import Dialogs from "./components/Dialogs.svelte";
   import Header from "./components/Header.svelte";
+  import LoginDialog from "./components/LoginDialog.svelte";
   import Logo from "./components/Logo.svelte";
   import LogsModal from "./components/LogsModal.svelte";
   import PlaytimeDialog from "./components/PlaytimeDialog.svelte";
@@ -11,6 +12,7 @@
   import ChangeVersionDialog from "./components/ChangeVersionDialog.svelte";
   import ExportDialog from "./components/ExportDialog.svelte";
   import NewProfileDialog from "./components/NewProfileDialog.svelte";
+  import OldNickDialog from "./components/OldNickDialog.svelte";
   import Onboarding from "./components/Onboarding.svelte";
   import Palette from "./components/Palette.svelte";
   import Rail from "./components/Rail.svelte";
@@ -137,6 +139,8 @@
 <Palette />
 <Toasts />
 <Dialogs />
+<LoginDialog />
+<OldNickDialog />
 <LogsModal />
 <PlaytimeDialog />
 <NewProfileDialog />

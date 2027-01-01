@@ -38,6 +38,7 @@ import { friendProfile } from "../room";
 import { BUILTIN_CAPES, BUILTIN_SKIN, BUILTIN_SKIN_ID } from "../assets";
 import { i18n, t, tk, type TKey } from "../i18n/index.svelte";
 import { describeLaunchError, type LaunchErrorView } from "../launchError";
+import { createLogin, isAuthCode, isFirstRun, LOGIN_IDLE, MINECRAFT_SITE, shouldTellOldNicks, signInState, type LoginView, type SignIn } from "../login";
 import { forgetBackdrop, forgetShots } from "../shots";
 import { setUserReducedMotion } from "../ticker";
 
@@ -72,6 +73,18 @@ export interface PlayFailure {
 }
 
 const MOTION_KEY = "phase.reducedMotion";
+/** Знакомство уже показывали; о прежних никах уже рассказали. */
+const GREETED_KEY = "phase.greeted";
+const OLD_NICKS_KEY = "phase.oldNicksTold";
+
+/** Зачем открыто окно входа: игра, повторный вход, ещё один аккаунт или просто вход. */
+export type LoginReason = "play" | "again" | "add" | "plain";
+
+/** Окно переноса прогресса: рассказ после первого входа или один ник из настроек. */
+export interface BringNick {
+  intro: boolean;
+  uuid: string | null;
+}
 
 export interface ConfirmDialog {
   kind: "confirm";
@@ -102,6 +115,7 @@ const EMPTY_SETTINGS: Settings = {
   language: "ru",
   accounts: [],
   activeAccount: null,
+  oldNicks: [],
   ramMb: 4096,
   gc: "g1",
   extraJvmArgs: "",
@@ -137,14 +151,24 @@ const IDLE: GameState = {
 
 export function errorText(e: ApiError | unknown): string {
   const err = toApiError(e);
-  const key = `errors.${err.code}`;
+  const key = isAuthCode(err.code) ? `authErr.${err.code}.title` : `errors.${err.code}`;
   const text = tk(key);
   return text === key ? t("errors.unknown") : text;
 }
 
 class AppStore {
   ready = $state(false);
+  /** Есть ли в сборке вход Microsoft: без него играть нельзя. */
   microsoftAvailable = $state(false);
+  /** Идущий вход или его ошибка: один на весь лаунчер. */
+  login = $state<LoginView>(LOGIN_IDLE);
+  /** Открытое окно входа. */
+  loginFor = $state<LoginReason | null>(null);
+  /** Чей вход устарел — для текста окна. */
+  loginNick = $state("");
+  /** Открытое окно переноса прогресса прежнего ника. */
+  bringNick = $state<BringNick | null>(null);
+  supportReady = $state(false);
   bootError = $state<string | null>(null);
 
   page = $state<Page>("play");
@@ -188,7 +212,7 @@ class AppStore {
   newProfileVersion = $state<string | null>(null);
   /** Палитра Ctrl+K. */
   paletteOpen = $state(false);
-  /** Первый запуск: лист-онбординг (ник, акцент, готово). */
+  /** Первый запуск: лист-онбординг (вход, версия, акцент, готово). */
   onboardingOpen = $state(false);
   /** Ярлык открыли, пока шла игра: запустить можно кнопкой, когда она закончится. */
   waitingIntent = $state<LaunchIntent | null>(null);
@@ -229,6 +253,8 @@ class AppStore {
   progress = $state<InstallProgress | null>(null);
   playFailure = $state<PlayFailure | null>(null);
   playNotice = $state<string | null>(null);
+  /** Игра идёт без связи, по ранее подтверждённой лицензии. */
+  withoutNetwork = $state(false);
   contentProgress = $state<Record<string, ContentProgress>>({});
   packProgress = $state<PackProgress | null>(null);
   logs = $state<LogEntry[]>([]);
@@ -247,8 +273,9 @@ class AppStore {
   );
   activeCape: CapeEntry | null = $derived(this.capes.capes.find((c) => c.id === this.capes.activeId) ?? null);
   activeAccount: Account | null = $derived(
-    this.settings.accounts.find((a) => a.nick === this.settings.activeAccount) ?? null,
+    this.settings.accounts.find((a) => a.uuid === this.settings.activeAccount) ?? null,
   );
+  signIn: SignIn = $derived(signInState(this.activeAccount, this.microsoftAvailable));
   busy = $derived(this.game.phase !== "idle");
 
   private textures = new Map<string, Promise<string>>();
@@ -257,6 +284,13 @@ class AppStore {
   private contentInflight = new Map<string, Promise<void>>();
   private toastSeq = 0;
   private unlisten: (() => void)[] = [];
+  private accountSeq = 0;
+  private loginRun = createLogin({
+    login: () => api.accountMsLogin(),
+    cancel: () => api.accountMsCancel(),
+    show: (v) => (this.login = v),
+    done: (s, more) => (more ? this.accountsChanged(s) : this.signedIn(s)),
+  });
 
   async init() {
     this.bootError = null;
@@ -269,18 +303,21 @@ class AppStore {
       this.system = b.system;
       this.game = b.game;
       this.microsoftAvailable = b.microsoftLogin;
+      this.supportReady = b.supportReady;
       this.applyLanguage(b.settings.language);
       this.applyLook(b.settings);
       this.setReducedMotion(localStorage.getItem(MOTION_KEY) === "1", false);
       await this.subscribe();
       if (b.game.phase === "running") this.logs = (await api.gameLogs()).map((line) => ({ line, stream: "out", ts: 0 }));
-      this.onboardingOpen = b.settings.accounts.length === 0;
+      this.onboardingOpen = isFirstRun(b.settings, localStorage.getItem(GREETED_KEY) === "1");
+      if (!this.onboardingOpen) localStorage.setItem(GREETED_KEY, "1");
       this.ready = true;
+      void this.refreshAccount();
       void this.refreshLan();
       void this.checkLauncherUpdate();
       void this.loadContinue();
       void this.loadFriends();
-      void this.takeIntent();
+      void this.takeIntent().then(() => this.tellOldNicks());
     } catch (e) {
       this.bootError = errorText(e);
     }
@@ -309,6 +346,7 @@ class AppStore {
       on("game://exit", (e) => {
         if (e.crashed) this.toast("error", t("play.crashed", { code: e.code ?? "?" }));
         else this.playNotice = null;
+        this.withoutNetwork = false;
         forgetShots(e.profileId);
         forgetBackdrop();
         this.shotsVersion++;
@@ -338,6 +376,7 @@ class AppStore {
         this.capes = capes;
       }),
       on("launch://intent", () => void this.takeIntent()),
+      on("auth://step", (s) => this.loginRun.step(s)),
       on("friends://changed", (list) => {
         this.friends = list;
         this.toast("info", t("network.friends.fromGame"));
@@ -639,10 +678,6 @@ class AppStore {
     return this.updateSettings({ language: lang });
   }
 
-  async accountAdd(nick: string) {
-    this.settings = await api.accountAdd(nick.trim());
-  }
-
   /** Тихая проверка при старте: без сети просто ничего не показываем. */
   async checkLauncherUpdate() {
     this.update = await api.launcherUpdateCheck().catch(() => null);
@@ -672,28 +707,132 @@ class AppStore {
     }
   }
 
-  async microsoftLogin() {
-    this.settings = await api.accountMsLogin();
+  // ------------------------------------------------------------------ аккаунты
+  /** Окно входа; `now` — сразу открыть страницу Microsoft, если игрок уже нажал «Войти». */
+  openLogin(reason: LoginReason, now = false, nick = this.activeAccount?.nick ?? "") {
+    this.paletteOpen = false;
+    this.loginNick = nick;
+    this.loginFor = reason;
+    if (now && this.microsoftAvailable) this.startLogin();
   }
 
-  async microsoftCancel() {
-    await api.accountMsCancel().catch(() => {});
+  closeLogin() {
+    this.loginFor = null;
+    void this.loginRun.cancel();
   }
 
-  async accountRemove(nick: string) {
+  /** Знакомство закончено или закрыто: само оно больше не откроется. */
+  greeted() {
+    localStorage.setItem(GREETED_KEY, "1");
+    this.onboardingOpen = false;
+  }
+
+  startLogin() {
+    void this.loginRun.start();
+  }
+
+  cancelLogin() {
+    void this.loginRun.cancel();
+  }
+
+  /** Вход удался: игрок остаётся там, где начал, игра сама не запускается. */
+  private signedIn(settings: Settings) {
+    const toPlay = this.loginFor === "play";
+    this.accountsChanged(settings);
+    this.loginFor = null;
+    if (!this.onboardingOpen && this.tellOldNicks()) return;
+    this.toast("ok", t(toPlay ? "account.signedInPlay" : "account.signedIn", { nick: this.activeAccount?.nick ?? "" }));
+  }
+
+  private accountsChanged(settings: Settings) {
+    this.accountSeq++;
+    this.settings = settings;
+    // Отказ запуска из-за входа к новому аккаунту не относится.
+    if (this.playFailure && isAuthCode(this.playFailure.view.code)) this.playFailure = null;
+  }
+
+  /** Тихая проверка входа при старте. Пока она шла, аккаунт могли сменить: тогда ответ уже не о нём. */
+  private async refreshAccount() {
+    const seq = this.accountSeq;
     try {
-      this.settings = await api.accountRemove(nick);
+      const { accounts, activeAccount, oldNicks } = await api.accountRefresh();
+      if (seq === this.accountSeq) this.settings = { ...this.settings, accounts, activeAccount, oldNicks };
+    } catch {
+      /* проверка повторится при запуске игры */
+    }
+  }
+
+  /** Вход устарел: бэкенд уже записал это себе, помечаем и здесь. */
+  expireActive() {
+    const id = this.settings.activeAccount;
+    this.settings = { ...this.settings, accounts: this.settings.accounts.map((a) => (a.uuid === id ? { ...a, needsLogin: true } : a)) };
+  }
+
+  /** Один раз и до первой игры с аккаунтом рассказать, что ников больше нет. Если открыто другое, рассказ подождёт следующего входа или запуска. */
+  private tellOldNicks(): boolean {
+    if (this.onboardingOpen || this.busy || this.loginFor || this.signIn !== "ok") return false;
+    if (!shouldTellOldNicks(this.settings, localStorage.getItem(OLD_NICKS_KEY) === "1")) return false;
+    localStorage.setItem(OLD_NICKS_KEY, "1");
+    this.bringNick = { intro: true, uuid: null };
+    return true;
+  }
+
+  async signOut(account: Account) {
+    const ok = await this.confirm({
+      title: t("account.signOutTitle", { nick: account.nick }),
+      body: t("account.signOutBody"),
+      confirmText: t("account.signOut"),
+    });
+    if (!ok) return;
+    try {
+      this.accountsChanged(await api.accountRemove(account.uuid));
     } catch (e) {
       this.fail(e);
     }
   }
 
-  async accountSetActive(nick: string) {
+  async accountSetActive(uuid: string) {
+    if (uuid === this.settings.activeAccount) return;
     try {
-      this.settings = await api.accountSetActive(nick);
+      this.accountsChanged(await api.accountSetActive(uuid));
     } catch (e) {
       this.fail(e);
     }
+  }
+
+  async forgetOldNick(uuid: string, nick: string) {
+    const ok = await this.confirm({
+      title: t("oldNicks.forgetTitle", { nick }),
+      body: t("oldNicks.forgetBody"),
+      confirmText: t("oldNicks.forgetGo"),
+    });
+    if (!ok) return;
+    try {
+      this.accountsChanged(await api.oldNickForget(uuid));
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  async copyText(text: string): Promise<boolean> {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      this.toast("error", t("errors.unknown"));
+      return false;
+    }
+  }
+
+  /** Сайт Minecraft в браузере; если он не открылся, адрес копируется. */
+  async openMinecraftSite() {
+    try {
+      await api.minecraftSiteOpen();
+      return;
+    } catch {
+      // ниже — запасной путь
+    }
+    if (await this.copyText(MINECRAFT_SITE)) this.toast("ok", t("login.siteCopied"));
   }
 
   // ------------------------------------------------------------------ профили
@@ -780,22 +919,18 @@ class AppStore {
   async play(quick: QuickPlay | null = null, profileId: string | null = null, anyway = false) {
     if (this.busy) return;
     const id = profileId ?? this.profiles.activeId;
-    if (!this.activeAccount) {
-      this.toast("info", t("play.noAccount"));
-      if (this.settings.accounts.length === 0) this.onboardingOpen = true;
-      else this.openSettings("accounts");
-      return;
-    }
+    if (this.signIn !== "ok") return this.openLogin("play");
     if (id !== this.profiles.activeId && !(await this.setActiveProfile(id))) return;
     const profile = this.activeProfile;
     if (!profile) return;
     this.playFailure = null;
     this.playNotice = null;
+    this.withoutNetwork = false;
     this.waitingIntent = null;
     this.logs = [];
     this.progress = { profileId: profile.id, stage: "java", current: 0, total: 0, detail: null };
     try {
-      await api.gamePlay(profile.id, quick, anyway);
+      this.withoutNetwork = (await api.gamePlay(profile.id, quick, anyway)).withoutNetwork;
       this.game = await api.gameState();
       const core = await api.coreStatus(profile.id);
       const missing = core.filter((c) => c.state === "unavailable").map((c) => c.name);
@@ -805,6 +940,7 @@ class AppStore {
       const err = toApiError(e);
       const view = describeLaunchError(err.code, quick !== null);
       this.playFailure = { view, message: err.message, profileId: profile.id, quick };
+      if (view.code === "auth_expired") this.expireActive();
       if (view.code === "mods_broken") {
         this.modsRefused = { ...this.modsRefused, [profile.id]: true };
         this.overviewVersion++;
@@ -820,7 +956,7 @@ class AppStore {
 
   /**
    * Ярлык с рабочего стола: открыть «Играть» и запустить то, что в нём записано. Пока идёт знакомство,
-   * просьба ждёт его конца. Если игра уже идёт, или нет ника, просьба остаётся строкой с кнопкой на «Играть»: сам
+   * просьба ждёт его конца. Если игра уже идёт или нужен вход, просьба остаётся строкой с кнопкой на «Играть»: сам
    * лаунчер потом ничего не запускает, это было бы внезапно.
    */
   async takeIntent() {
@@ -830,7 +966,8 @@ class AppStore {
       if (!intent) return;
       this.goto("play");
       if (!this.profileById(intent.profileId)) this.toast("error", t("shortcut.gone"));
-      else if (this.settings.accounts.length === 0) this.waitingIntent = intent;
+      // Перенести прогресс прежнего ника нужно до первой игры с аккаунтом, поэтому ярлык подождёт.
+      else if (this.signIn !== "ok" || this.tellOldNicks() || this.bringNick) this.waitingIntent = intent;
       else if (this.game.phase !== "idle") {
         this.waitingIntent = intent;
         this.toast("info", t("shortcut.busy"));

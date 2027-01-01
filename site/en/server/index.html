@@ -83,7 +83,7 @@
       <div class="sec__head rise">
         <span class="label">First way</span>
         <h2 class="h-l" id="invite-h">Invite a friend <span class="dim">to your world.</span></h2>
-        <p class="lead">In Phase Core it is one button in the pause menu. Without Phase Core the Phase LAN app does the same.</p>
+        <p class="lead">In Phase Core it is one button in the pause menu. Without Phase Core the Phase LAN app does the same. Everyone needs their own Minecraft licence.</p>
       </div>
       <ol class="steps steps--3 rise">
         <li><h3>Install Phase LAN</h3><p>Both you and your friend need the app. Get it at <a href="https://phase.yeskendir.com">phase.yeskendir.com</a>.</p></li>
@@ -107,7 +107,7 @@
         <li><h3>Read the licence</h3><p>On the first start the server creates eula.txt and stops. It runs once you have read the terms and agreed to them.</p></li>
         <li><h3>Let friends in</h3><p>At home a local address is enough. Over the internet you need port 25565 forwarded on the router and a public IP, so the first way is often easier.</p></li>
       </ol>
-      <p class="note rise">Offline names work only with <span class="mono">online-mode=false</span>. Then anyone who knows the address can join under someone else’s name. Do not publish the address, and keep a copy of the world.</p>
+      <p class="note rise">Keep <span class="mono">online-mode=true</span>: the server then checks the licence of every player. With <span class="mono">false</span> anyone who knows the address can join under someone else’s name. And keep a copy of the world.</p>
     </div>
   </section>
 
@@ -125,7 +125,15 @@
         <div><dt>Fabric and your version</dt><dd>Check that you can install your game version and your mods.</dd></div>
         <div><dt>Refunds</dt><dd>Read the terms before you pay and start with one month.</dd></div>
       </dl>
-      <p class="note rise">This page has no ads or affiliate links. If any appear, each will be marked as an ad.</p>
+      <p class="note rise" data-unless="hosting">This page has no ads or affiliate links. If any appear, each will be marked as an ad.</p>
+      <template data-when="hosting">
+      <div class="file file--ad rise">
+        <span class="label">Ad, affiliate link</span>
+        <p>If you buy hosting through this link, the author of Phase Core may get a commission from the seller. Check the plan against the points above, as with any other hosting.</p>
+        <a class="btn btn--ghost" rel="sponsored nofollow" data-href><span>Open <span data-host></span></span></a>
+      </div>
+      <p class="note rise">This page has one affiliate link, and it is marked as an ad. There are no other ads here.</p>
+      </template>
     </div>
   </section>
 </main>
@@ -139,7 +147,7 @@
       </div>
       <div><h3>In game</h3><ul><li><a href="/en/#game">Console</a></li><li><a href="/en/#combat">Combat</a></li><li><a href="/en/#look">Looks</a></li><li><a href="/en/#hud">HUD</a></li></ul></div>
       <div><h3>Download</h3><ul><li><a href="/en/download/#download">For Windows</a></li><li><a href="/en/download/#first-run">First launch</a></li><li><a href="/en/download/#verify">Checking a build</a></li></ul></div>
-      <div><h3>Project</h3><ul><li><a href="https://github.com/phase-mc/phase-core">Source code</a></li><li><a href="/en/#faq">Questions</a></li><li><a href="https://phase.yeskendir.com">Phase LAN</a></li><li><a href="/en/server/">Server for friends</a></li><li><a href="/server/" hreflang="ru" lang="ru">Русский</a></li></ul></div>
+      <div><h3>Project</h3><ul><li><a href="https://github.com/phase-mc/phase-core">Source code</a></li><li><a href="/en/#faq">Questions</a></li><li><a href="https://phase.yeskendir.com">Phase LAN</a></li><li><a href="/en/server/">Server for friends</a></li><template data-when="support"><li><a href="/en/#support">Support the author</a></li></template><li><a href="/server/" hreflang="ru" lang="ru">Русский</a></li></ul></div>
     </div>
     <div class="foot__bottom">
       <span>© 2026 Phase Core · GPL-3.0</span>

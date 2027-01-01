@@ -34,6 +34,14 @@ describe("describeLaunchError", () => {
     expect(describeLaunchError("io", false).action).toBe("folder");
     expect(describeLaunchError("mods_broken", true).action).toBe("mods");
   });
+  it("stops on sign-in errors and names the next step", () => {
+    expect(describeLaunchError("no_account", false).action).toBe("login");
+    expect(describeLaunchError("auth_expired", true).action).toBe("login");
+    expect(describeLaunchError("auth_recheck", false).action).toBe("retry");
+    expect(describeLaunchError("auth_no_game", false).action).toBe("site");
+    expect(describeLaunchError("auth_no_profile", false).action).toBe("site");
+    expect(describeLaunchError("auth_expired", false).titleKey).toBe("authErr.auth_expired.title");
+  });
   it("treats unknown codes as unknown", () => {
     const v = describeLaunchError("weird", false);
     expect(v.code).toBe("unknown");

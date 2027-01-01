@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ExternalLink, FolderOpen, HardDrive, Trash2 } from "@lucide/svelte";
+  import { ExternalLink, FolderOpen, HardDrive, Heart, Trash2 } from "@lucide/svelte";
   import { onMount } from "svelte";
   import Logo from "../../components/Logo.svelte";
   import { api } from "../../lib/api";
@@ -86,6 +86,14 @@
   <button class="btn btn-secondary btn-sm site" onclick={() => api.lanOpenSite().catch((e) => app.fail(e))}>
     {t("settings.files.site")}<ExternalLink size={14} />
   </button>
+  {#if app.supportReady}
+    <div class="support">
+      <span class="caption">{t("settings.files.support")}</span>
+      <button class="btn btn-secondary btn-sm" title={t("nav.supportHint")} onclick={() => api.supportOpen().catch((e) => app.fail(e))}>
+        <Heart size={14} />{t("nav.support")}
+      </button>
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -172,5 +180,13 @@
   }
   .site {
     align-self: flex-start;
+  }
+  .support {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
   }
 </style>

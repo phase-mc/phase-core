@@ -1,6 +1,7 @@
 <script lang="ts">
-  // Первый запуск (нет ников): лист из четырёх шагов — ник, версия игры, акцент, готово → «Играть».
-  import { ArrowLeft, Check, HardDriveDownload, UserRound, X } from "@lucide/svelte";
+  // Первый запуск: лист из четырёх шагов — вход Microsoft, версия игры, акцент, готово → «Играть».
+  // Вход можно отложить: всё остальное настраивается и без аккаунта.
+  import { ArrowLeft, Check, ExternalLink, HardDriveDownload, X } from "@lucide/svelte";
   import { tick, untrack } from "svelte";
   import { expoOut } from "svelte/easing";
   import { fade } from "svelte/transition";
@@ -9,8 +10,7 @@
   import { t, tk } from "../lib/i18n/index.svelte";
   import { app, errorText } from "../lib/stores/app.svelte";
   import { motion } from "../lib/ticker";
-  import MicrosoftLogin from "./MicrosoftLogin.svelte";
-  import { nickError } from "../lib/validate";
+  import LoginPanel from "./LoginPanel.svelte";
   import { DEFAULT_VERSION, groupVersions } from "../lib/versions";
   import Moon from "./ui/Moon.svelte";
   import VersionPicker from "./VersionPicker.svelte";
@@ -18,10 +18,9 @@
   const STEPS = [1, 2, 3, 4];
 
   let step = $state(1);
-  let nick = $state("");
-  let nickErr = $state<string | null>(null);
+  /** Куда идти после входа: его можно начать и с последнего шага. */
+  let afterLogin = 2;
   let saving = $state(false);
-  let input = $state<HTMLInputElement | null>(null);
   let sheet = $state<HTMLElement | null>(null);
 
   let versions = $state<GameVersion[]>([]);
@@ -45,10 +44,18 @@
   $effect(() => {
     if (!app.onboardingOpen) return;
     void step;
-    void tick().then(() => (step === 1 ? input?.focus() : sheet?.focus()));
+    void tick().then(() => ((step === 1 && sheet?.querySelector<HTMLElement>("[data-first]")) || sheet)?.focus());
   });
 
-  // Список версий и другие установки игры ищем заранее, пока игрок вводит ник. Без них шаги работают как раньше.
+  // Вход удался — шаг пройден.
+  let was = app.signIn;
+  $effect(() => {
+    const now = app.signIn;
+    if (app.onboardingOpen && was !== "ok" && now === "ok" && untrack(() => step) === 1) step = afterLogin;
+    was = now;
+  });
+
+  // Список версий и другие установки игры ищем заранее, пока игрок входит. Без них шаги работают как раньше.
   $effect(() => {
     const id = profileId;
     if (!app.onboardingOpen || !id) return;
@@ -84,31 +91,11 @@
   }
 
   function close() {
-    // Ник или версия ещё сохраняются: ошибку показать было бы негде.
+    // Версия ещё сохраняется: ошибку показать было бы негде.
     if (saving) return;
-    app.onboardingOpen = false;
+    app.cancelLogin();
+    app.greeted();
     void app.takeIntent();
-  }
-
-  async function submitNick(e: SubmitEvent) {
-    e.preventDefault();
-    const err = nickError(nick);
-    if (err) {
-      nickErr = t(err);
-      return;
-    }
-    const n = nick.trim();
-    saving = true;
-    try {
-      if (!app.settings.accounts.some((a) => a.nick.toLowerCase() === n.toLowerCase())) await app.accountAdd(n);
-      await app.accountSetActive(app.settings.accounts.find((a) => a.nick.toLowerCase() === n.toLowerCase())?.nick ?? n);
-      nickErr = null;
-      step = 2;
-    } catch (er) {
-      nickErr = errorText(er);
-    } finally {
-      saving = false;
-    }
   }
 
   /** Стрелки ходят по плиткам, как в обычной группе выбора. */
@@ -122,10 +109,22 @@
     next?.click();
   }
 
+  /** «Позже»: лаунчер настраивается и без аккаунта. */
+  function later() {
+    app.cancelLogin();
+    step = afterLogin;
+  }
+
   function play() {
     close();
     app.goto("play");
     void app.play();
+  }
+
+  function signIn() {
+    afterLogin = 4;
+    step = 1;
+    app.startLogin();
   }
 
   function onkeydown(e: KeyboardEvent) {
@@ -146,7 +145,7 @@
         {/each}
         <span class="mono stepn">{t("onboarding.step", { n: step })}</span>
       </div>
-      <button class="icon-btn" disabled={saving} onclick={close} aria-label={t("onboarding.later")} title={t("onboarding.later")}><X size={18} /></button>
+      <button class="icon-btn" disabled={saving} onclick={close} aria-label={t("common.close")} title={t("common.close")}><X size={18} /></button>
     </header>
 
     {#key step}
@@ -154,30 +153,20 @@
         {#if step === 1}
           <div class="eyebrow">{t("onboarding.eyebrow")}</div>
           <h2 class="title" id="ob-title">{t("onboarding.s1Title")}</h2>
-          <p class="lead">{t("onboarding.s1Lead")}</p>
-          <form class="nickform" onsubmit={submitNick}>
-            <div class="field-icon">
-              <UserRound size={16} />
-              <input
-                bind:this={input}
-                class="field big"
-                bind:value={nick}
-                placeholder={t("onboarding.nickPlaceholder")}
-                maxlength={16}
-                spellcheck="false"
-                autocomplete="off"
-                aria-label={t("onboarding.nickPlaceholder")}
-                aria-invalid={nickErr ? "true" : "false"}
-                oninput={() => (nickErr = null)}
-              />
-            </div>
-            {#if nickErr}<div class="field-error">{nickErr}</div>{/if}
-            <MicrosoftLogin wide onDone={() => (step = 2)} />
-            <p class="caption">{t("settings.accounts.note")}</p>
+          {#if app.signIn === "ok"}
+            <p class="lead">{t("onboarding.s1Signed", { nick: app.activeAccount?.nick ?? "" })}</p>
             <div class="actions">
-              <button class="btn btn-primary" type="submit" disabled={saving}>{t("onboarding.next")}</button>
+              <button class="btn btn-primary" data-first onclick={() => (step = afterLogin)}>{t("onboarding.next")}</button>
             </div>
-          </form>
+          {:else}
+            <LoginPanel
+              sheet
+              lead={t("login.need")}
+              note={t("onboarding.s1Later")}
+              later={app.signIn === "closed" ? t("onboarding.next") : t("onboarding.later")}
+              onlater={later}
+            />
+          {/if}
         {:else if step === 2}
           <div class="eyebrow">{t("onboarding.eyebrow")}</div>
           <h2 class="title" id="ob-title">{t("onboarding.versionTitle")}</h2>
@@ -220,8 +209,8 @@
           </div>
         {:else}
           <div class="eyebrow">{t("onboarding.eyebrow")}</div>
-          <h2 class="title" id="ob-title">{t("onboarding.s3Title", { nick: app.activeAccount?.nick ?? "" })}</h2>
-          <p class="lead">{t("onboarding.s3Lead", { profile: profile?.name ?? "", v: profile?.mcVersion ?? "" })}</p>
+          <h2 class="title" id="ob-title">{app.activeAccount ? t("onboarding.s3Title", { nick: app.activeAccount.nick }) : t("onboarding.s3TitleNoAccount")}</h2>
+          <p class="lead">{t(app.signIn === "ok" ? "onboarding.s3Lead" : "onboarding.s3NoAccount", { profile: profile?.name ?? "", v: profile?.mcVersion ?? "" })}</p>
           {#if profile && sources.length}
             <div class="found">
               <HardDriveDownload size={18} />
@@ -236,10 +225,14 @@
             <button class="btn btn-ghost" onclick={() => (step = 3)}><ArrowLeft size={16} />{t("onboarding.back")}</button>
             <span class="grow"></span>
             <button class="btn btn-secondary" onclick={close}>{t("onboarding.look")}</button>
-            <button class="btn btn-primary" onclick={play} disabled={!profile || app.busy}>
-              <Moon phase={0.68} size={20} radius={8.6} dark="transparent" ring="color-mix(in srgb, currentColor 40%, transparent)" ringWidth={1.3} lit="currentColor" />
-              {t("play.play")}
-            </button>
+            {#if app.signIn === "ok"}
+              <button class="btn btn-primary" onclick={play} disabled={!profile || app.busy}>
+                <Moon phase={0.68} size={20} radius={8.6} dark="transparent" ring="color-mix(in srgb, currentColor 40%, transparent)" ringWidth={1.3} lit="currentColor" />
+                {t("play.play")}
+              </button>
+            {:else if app.signIn !== "closed"}
+              <button class="btn btn-primary" onclick={signIn}><ExternalLink size={16} />{t("login.ms")}</button>
+            {/if}
           </div>
         {/if}
       </div>
@@ -305,24 +298,11 @@
     font-size: 15px;
     line-height: 1.6;
   }
-  .nickform {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin-top: 28px;
-  }
-  .field.big {
-    height: 48px;
-    font-size: 16px;
-  }
   .actions {
     display: flex;
     align-items: center;
     gap: 10px;
     margin-top: 32px;
-  }
-  .nickform .actions {
-    margin-top: 18px;
   }
   .grow {
     flex: 1;

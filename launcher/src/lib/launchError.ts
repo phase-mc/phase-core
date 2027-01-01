@@ -1,20 +1,24 @@
 // Ошибки запуска (ApiError.code) человеческим языком: заголовок, подсказка и одно действие.
 import type { ErrorCode } from "./api/types";
+import { AUTH_ACTIONS, isAuthCode, type AuthCode } from "./login";
 
-export type LaunchAction = "retry" | "menu" | "logs" | "accounts" | "folder" | "stop" | "mods" | "none";
+/** `login` — окно входа, `site` — открыть minecraft.net. */
+export type LaunchAction = "retry" | "menu" | "logs" | "login" | "site" | "accounts" | "folder" | "stop" | "mods" | "none";
 
 export interface LaunchErrorView {
   code: ErrorCode;
-  /** Ключи i18n: `launchErr.<code>.title` и `.hint`; для быстрого входа — `launchErr.<code>Quick.*`. */
+  /** Ключи i18n: `launchErr.<code>.title` и `.hint`; для быстрого входа — `launchErr.<code>Quick.*`; для входа Microsoft — `authErr.<code>.*`. */
   titleKey: string;
   hintKey: string;
   action: LaunchAction;
 }
 
-/** Ошибки входа Microsoft запуск не останавливают (игра стартует с предупреждением), обновление лаунчера к нему не относится. */
-type LaunchCode = Exclude<ErrorCode, `auth_${string}` | "update_rejected">;
+/** Не про запуск: ник друга и скина, отмена входа, обновление лаунчера. */
+type Foreign = "invalid_nick" | "nick_not_found" | "auth_cancelled" | "update_rejected";
+type LaunchCode = Exclude<ErrorCode, Foreign>;
 
 const ACTIONS: Record<LaunchCode, LaunchAction> = {
+  ...(AUTH_ACTIONS satisfies Record<AuthCode, LaunchAction>),
   network: "retry",
   java: "retry",
   launch: "logs",
@@ -24,8 +28,6 @@ const ACTIONS: Record<LaunchCode, LaunchAction> = {
   io: "folder",
   not_found: "retry",
   invalid_input: "retry",
-  invalid_nick: "accounts",
-  nick_not_found: "accounts",
   invalid_image: "none",
   last_profile: "none",
   unknown: "logs",
@@ -39,8 +41,8 @@ export const LAUNCH_CODES = Object.keys(ACTIONS) as ErrorCode[];
 export function describeLaunchError(code: ErrorCode | string, quick: boolean): LaunchErrorView {
   const c = (code in ACTIONS ? code : "unknown") as LaunchCode;
   const q = quick && QUICK[c] !== undefined;
-  const base = q ? `${c}Quick` : c;
-  return { code: c, titleKey: `launchErr.${base}.title`, hintKey: `launchErr.${base}.hint`, action: q ? QUICK[c]! : ACTIONS[c] };
+  const base = isAuthCode(c) ? `authErr.${c}` : `launchErr.${q ? `${c}Quick` : c}`;
+  return { code: c, titleKey: `${base}.title`, hintKey: `${base}.hint`, action: q ? QUICK[c]! : ACTIONS[c] };
 }
 
 export const QUICK_CODES = Object.keys(QUICK) as ErrorCode[];

@@ -15,6 +15,7 @@ use crate::game::{self, GameState, PlayResult};
 use crate::lan::{self, LanStatus};
 use crate::lan_session::{self, LanSession};
 use crate::launch::QuickPlay;
+use crate::license;
 use crate::mod_groups::{self, ModGroup, ModGroupToggle};
 use crate::modcheck::{self, ModProblem};
 use crate::project_page::{self, ProjectPage};
@@ -37,8 +38,10 @@ use crate::settings::{self, Settings, SettingsPatch};
 use crate::shortcut::{self, IntentSlot, LaunchIntent, ShortcutResult};
 use crate::skins::{self, Mascot, SkinLibrary};
 use crate::sounds::{self, ProfileSounds, SoundKind};
-use crate::msauth;
+use crate::msauth::{self, Endpoints, LoginStep};
+use crate::old_progress::{self, ProgressResult};
 use crate::state::{self, lock, AppState, Bootstrap};
+use crate::support;
 use crate::system::{self, CacheInfo, SystemInfo};
 use crate::util::now_ms;
 use crate::mc::DEFAULT_MC_VERSION;
@@ -128,38 +131,57 @@ pub async fn launcher_update_page(app: AppHandle, version: String) -> ApiResult<
         .map_err(|e| ApiError::new(ErrorCode::Io, format!("Не удалось открыть браузер: {e}")))
 }
 
+/// Выход из аккаунта.
 #[tauri::command]
-pub async fn account_add(state: S<'_>, nick: String) -> ApiResult<Settings> {
-    let ((), s) = state.update_settings(|s| accounts::add(s, &nick, now_ms()))?;
-    Ok(s)
-}
-
-#[tauri::command]
-pub async fn account_remove(state: S<'_>, nick: String) -> ApiResult<Settings> {
-    let licensed = state
-        .settings_snapshot()
-        .accounts
-        .into_iter()
-        .find(|a| a.nick == nick && a.kind == settings::AccountKind::Microsoft);
-    if let Some(a) = licensed {
-        msauth::forget(&a.uuid)?;
-    }
-    let ((), s) = state.update_settings(|s| accounts::remove(s, &nick))?;
-    Ok(s)
+pub async fn account_remove(state: S<'_>, uuid: String) -> ApiResult<Settings> {
+    license::sign_out(&state, &uuid)
 }
 
 /// Вход Microsoft в браузере игрока; отвечает, когда вход завершён, отменён или прошло 5 минут.
 #[tauri::command]
 pub async fn account_ms_login(app: AppHandle, state: S<'_>) -> ApiResult<Settings> {
-    let lang = state.settings_snapshot().language;
-    let open = |url: &str| {
-        app.opener()
-            .open_url(url, None::<&str>)
-            .map_err(|e| ApiError::new(ErrorCode::Io, format!("Не удалось открыть браузер: {e}")))
+    let id = msauth::client_id().ok_or_else(msauth::no_client_id)?;
+    let on = |step: LoginStep| {
+        let _ = app.emit(msauth::STEP_EVENT, &step);
+        if let Some(url) = &step.url {
+            // Браузер не открылся — адрес уже у интерфейса, и вход ещё можно закончить.
+            let _ = app.opener().open_url(url, None::<&str>);
+        }
     };
-    let session = msauth::login(&state.client, lang, now_ms(), open).await?;
+    license::sign_in(&state, &Endpoints::default(), id, now_ms(), &on).await
+}
+
+/// Тихая проверка активного аккаунта сразу после старта.
+#[tauri::command]
+pub async fn account_refresh(state: S<'_>) -> ApiResult<Settings> {
+    Ok(license::refresh(&state, &Endpoints::default(), msauth::client_id(), now_ms()).await)
+}
+
+/// Копирует прогресс прежнего ника в активный аккаунт во всех мирах профиля.
+#[tauri::command]
+pub async fn account_bring_progress(app: AppHandle, state: S<'_>, old_uuid: String, profile_id: String) -> ApiResult<ProgressResult> {
+    let new_uuid = accounts::heir(&state.settings_snapshot(), &old_uuid)?;
+    let dir = game_dir_of(&state, &profile_id)?;
+    blocking(move || {
+        let _op = backup_op(&app, &profile_id)?;
+        let mut shown = (String::new(), u64::MAX);
+        old_progress::bring(&dir, &old_uuid, &new_uuid, now_ms(), &mut |world, current, total| {
+            let now = (world.to_string(), current * 100 / total.max(1));
+            if now != shown {
+                shown = now;
+                let ev = BackupProgress { profile_id: profile_id.clone(), world: world.to_string(), current, total };
+                let _ = app.emit(backups::BACKUP_EVENT, ev);
+            }
+        })
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn old_nick_forget(state: S<'_>, uuid: String) -> ApiResult<Settings> {
+    accounts::check_uuid(&uuid)?;
     let ((), s) = state.update_settings(|s| {
-        accounts::add_microsoft(s, &session.nick, &session.uuid, now_ms());
+        s.old_nicks.retain(|o| o.uuid != uuid);
         Ok(())
     })?;
     Ok(s)
@@ -172,8 +194,9 @@ pub async fn account_ms_cancel() -> ApiResult<()> {
 }
 
 #[tauri::command]
-pub async fn account_set_active(state: S<'_>, nick: String) -> ApiResult<Settings> {
-    let ((), s) = state.update_settings(|s| accounts::set_active(s, &nick))?;
+pub async fn account_set_active(state: S<'_>, uuid: String) -> ApiResult<Settings> {
+    accounts::check_uuid(&uuid)?;
+    let ((), s) = state.update_settings(|s| accounts::set_active(s, &uuid))?;
     Ok(s)
 }
 
@@ -1437,6 +1460,25 @@ pub async fn lan_open_site(app: AppHandle) -> ApiResult<()> {
     app.opener()
         .open_url(lan::SITE_URL, None::<&str>)
         .map_err(|e| ApiError::new(ErrorCode::Io, format!("Не удалось открыть сайт: {e}")))
+}
+
+/// Официальный сайт Minecraft в браузере: купить игру или создать ник.
+#[tauri::command]
+pub async fn minecraft_site_open(app: AppHandle) -> ApiResult<()> {
+    app.opener()
+        .open_url("https://www.minecraft.net", None::<&str>)
+        .map_err(|e| ApiError::new(ErrorCode::Io, format!("Не удалось открыть браузер: {e}")))
+}
+
+/// Страница добровольной поддержки в браузере; адрес выбирает лаунчер по языку.
+#[tauri::command]
+pub async fn support_open(app: AppHandle, state: S<'_>) -> ApiResult<()> {
+    if !support::SUPPORT_READY {
+        return Err(ApiError::not_found("Страница поддержки ещё не открыта"));
+    }
+    app.opener()
+        .open_url(support::url(state.settings_snapshot().language), None::<&str>)
+        .map_err(|e| ApiError::new(ErrorCode::Unknown, format!("Не удалось открыть браузер: {e}")))
 }
 
 #[cfg(test)]

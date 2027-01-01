@@ -163,7 +163,7 @@ public final class ModulesScreen extends PhaseScreen implements ModuleList.Host,
                     out.add(ModuleList.Tile.of(m));
                 }
             } else {
-                for (SystemPage p : SystemPage.values()) {
+                for (SystemPage p : SystemPage.shown()) {
                     out.add(ModuleList.Tile.of(p));
                 }
             }
@@ -246,6 +246,9 @@ public final class ModulesScreen extends PhaseScreen implements ModuleList.Host,
 
     @Override
     public String pageValue(SystemPage page) {
+        if (page == SystemPage.SUPPORT) {
+            return null;
+        }
         int i = page.ordinal();
         int code = switch (page) {
             case ACCENT -> ThemeAccent.active().ordinal();
@@ -253,6 +256,7 @@ public final class ModulesScreen extends PhaseScreen implements ModuleList.Host,
             case SCALE -> Float.floatToIntBits(PhaseCoreClient.get().config().data().uiScale);
             case LANGUAGE -> LauncherSync.RU.equals(LanguageSync.currentSyncLanguage(minecraft)) ? 0 : 1;
             case SERVER -> inWorld() ? SpaceSwitch.restricted(all) : -1;
+            case SUPPORT -> 0;
         };
         if (code != pageCodes[i] || pageValues[i] == null) {
             pageCodes[i] = code;
@@ -262,6 +266,7 @@ public final class ModulesScreen extends PhaseScreen implements ModuleList.Host,
                 case SCALE -> inspector.scaleText();
                 case LANGUAGE -> code == 0 ? "Русский" : "English";
                 case SERVER -> code < 0 ? Txt.tr("phase-core.pult.server.value_menu") : Integer.toString(code);
+                case SUPPORT -> "";
             };
         }
         return pageValues[i];

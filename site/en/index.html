@@ -73,7 +73,7 @@
       <div class="hero__facts" data-in="5">
         <span><b>Free</b>no subscription, no shop</span>
         <span><b>Open source</b>GPL-3.0 on GitHub</span>
-        <span><b>No Microsoft account</b>an offline name</span>
+        <span><b>No telemetry</b>we collect no data about your play</span>
         <span><b>EN and RU</b>in the launcher and in game</span>
       </div>
     </div>
@@ -196,8 +196,8 @@
         <h2 class="h-l" id="faq-h">The short <span class="dim">answers.</span></h2>
       </div>
       <div class="rise">
-        <details open><summary>How much does Phase Core cost?</summary><p>Nothing. The launcher and the mod are free, with no subscription and no shop, and their code is open <a href="https://github.com/phase-mc/phase-core">on GitHub</a> under GPL-3.0.</p></details>
-        <details><summary>Do I need a Microsoft account?</summary><p>No. You play under an offline name from the launcher, so servers that check for a licence will not let that name in.</p></details>
+        <details open><summary>How much does Phase Core cost?</summary><p>Nothing. Minecraft: Java Edition itself is bought separately; the launcher and the mod are free, with no subscription and no shop, and their code is open <a href="https://github.com/phase-mc/phase-core">on GitHub</a> under GPL-3.0.</p></details>
+        <details><summary>Do I need a Microsoft account?</summary><p>Yes, with a licence for Minecraft: Java Edition on it: bought at <a href="https://www.minecraft.net">minecraft.net</a> or through Xbox Game Pass for PC. You sign in on Microsoft’s own page in the browser, and the launcher never sees your password. Without signing in the launcher opens but does not start the game. If the licence was confirmed within the last 30 days, singleplayer also works without the internet.</p></details>
         <details><summary>Can I play on servers?</summary><p>Yes. Modules a server restricts are marked and switched off by the Console itself.</p></details>
         <details><summary>Do Sodium and Iris work?</summary><p>Yes. Sodium is part of the FPS core and Iris of the With shaders preset. The game frames on this page were shot in Phase Core with Complementary shaders.</p></details>
         <details><summary>Who sees my look?</summary><p>Your look from the Wardrobe shows only in Phase Core, and only you see your mascot.</p></details>
@@ -206,18 +206,35 @@
     </div>
   </section>
 
+  <template data-when="support">
+  <section class="sec sec--tight" id="support" aria-labelledby="support-h">
+    <div class="wrap faq">
+      <div class="rise">
+        <span class="label">Voluntary</span>
+        <h2 class="h-l" id="support-h">Support <span class="dim">the author.</span></h2>
+      </div>
+      <div class="rise">
+        <p class="lead">All of Phase Core is free, and nothing in it is paid. If you want to help, send as much as you decide. You get nothing in return: no rewards and no difference in the game.</p>
+        <p class="band__acts"><a class="btn btn--ghost" data-href>Support the author</a></p>
+        <p class="note">The button opens <span data-host></span>, and the payment goes through there.</p>
+      </div>
+    </div>
+  </section>
+  </template>
+
   <section class="band close" aria-labelledby="close-h">
     <div class="band__art">
       <picture><source type="image/avif" srcset="/assets/img/close-640.avif 640w, /assets/img/close-960.avif 960w, /assets/img/close-1440.avif 1440w, /assets/img/close-1920.avif 1920w, /assets/img/close-2880.avif 2880w, /assets/img/close-3840.avif 3840w" sizes="(max-aspect-ratio: 1/1) 140vh, 100vw"><img src="/assets/img/close-1440.webp" srcset="/assets/img/close-640.webp 640w, /assets/img/close-960.webp 960w, /assets/img/close-1440.webp 1440w, /assets/img/close-1920.webp 1920w, /assets/img/close-2880.webp 2880w, /assets/img/close-3840.webp 3840w" sizes="(max-aspect-ratio: 1/1) 140vh, 100vw" width="3840" height="2400" alt="A close view of a player in the Phase hat and the moon cape on a cherry hill, the valley below in the sunset haze" loading="lazy" decoding="async"></picture>
     </div>
     <div class="wrap band__body rise">
       <h2 class="h-l" id="close-h">Download Phase Core <span class="dim">for Windows.</span></h2>
-      <p class="lead">Free. Windows 10 and 11, 64-bit. The launcher installs Java, Minecraft and Fabric itself on the first launch.</p>
+      <p class="lead">Free. You need Windows 10 or 11, 64-bit, and a licence for Minecraft: Java Edition. The launcher installs Java, the game and Fabric itself on the first launch.</p>
       <div class="band__acts">
         <button class="btn btn--sun" type="button" disabled data-release data-ready="Download for Windows"><span data-label>Soon</span></button>
         <a class="btn btn--ghost" href="/en/download/">How the first launch goes</a>
       </div>
       <p class="note" data-release-note>The installer will appear in the <a href="https://github.com/phase-mc/phase-core/releases">GitHub releases</a>. Until it is there, the button stays off.</p>
+      <template data-when="curseforge"><p class="note">Need only the mod, without the launcher? It is <a data-href>on CurseForge</a> and needs Fabric and Fabric API.</p></template>
     </div>
   </section>
 </main>
@@ -231,7 +248,7 @@
       </div>
       <div><h3>In game</h3><ul><li><a href="#game">Console</a></li><li><a href="#combat">Combat</a></li><li><a href="#look">Looks</a></li><li><a href="#hud">HUD</a></li></ul></div>
       <div><h3>Download</h3><ul><li><a href="/en/download/">For Windows</a></li><li><a href="/en/download/#first-run">First launch</a></li><li><a href="/en/download/#verify">Checking a build</a></li></ul></div>
-      <div><h3>Project</h3><ul><li><a href="https://github.com/phase-mc/phase-core">Source code</a></li><li><a href="#faq">Questions</a></li><li><a href="https://phase.yeskendir.com">Phase LAN</a></li><li><a href="/en/server/">Server for friends</a></li><li><a href="/" hreflang="ru" lang="ru">Русский</a></li></ul></div>
+      <div><h3>Project</h3><ul><li><a href="https://github.com/phase-mc/phase-core">Source code</a></li><li><a href="#faq">Questions</a></li><li><a href="https://phase.yeskendir.com">Phase LAN</a></li><li><a href="/en/server/">Server for friends</a></li><template data-when="support"><li><a href="#support">Support the author</a></li></template><li><a href="/" hreflang="ru" lang="ru">Русский</a></li></ul></div>
     </div>
     <div class="foot__bottom">
       <span>© 2026 Phase Core · GPL-3.0</span>

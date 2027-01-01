@@ -2,13 +2,12 @@
   // Шапка 64px над левой панелью разделов: знак с фазой и словесный знак, по центру поиск-палитра Ctrl+K,
   // справа статус Phase LAN, аккаунт и кнопки окна. Разделы и «Настройки» — в левой панели (Rail).
   // Шапка прозрачная и тащит окно: пустые места помечены data-tauri-drag-region.
-  import { Check, ChevronDown, Copy, Download, Plus, Search, Settings, UserRound } from "@lucide/svelte";
+  import { Check, ChevronDown, Copy, Download, LogIn, LogOut, Plus, Search, Settings, UserRound } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { onWindowResized, windowAction, windowIsMaximized } from "../lib/api";
   import { shortId } from "../lib/format";
   import { t, tk } from "../lib/i18n/index.svelte";
-  import { app, errorText } from "../lib/stores/app.svelte";
-  import { nickError } from "../lib/validate";
+  import { app } from "../lib/stores/app.svelte";
   import Logo from "./Logo.svelte";
   import SkinHead from "./SkinHead.svelte";
   import Popover from "./ui/Popover.svelte";
@@ -18,8 +17,6 @@
 
   let accountPop: Popover;
   let maximized = $state(false);
-  let newNick = $state("");
-  let nickErr = $state<string | null>(null);
   let copied = $state(false);
 
   const lanState = $derived(!app.lan ? "unknown" : app.lan.running ? "running" : app.lan.installed ? "installed" : "missing");
@@ -37,37 +34,17 @@
     };
   });
 
-  async function addNick(e: SubmitEvent) {
-    e.preventDefault();
-    const err = nickError(newNick);
-    if (err) {
-      nickErr = t(err);
-      return;
-    }
-    if (app.settings.accounts.some((a) => a.nick.toLowerCase() === newNick.trim().toLowerCase())) {
-      nickErr = t("validate.nickDuplicate");
-      return;
-    }
-    try {
-      await app.accountAdd(newNick);
-      await app.accountSetActive(newNick.trim());
-      newNick = "";
-      nickErr = null;
-    } catch (er) {
-      nickErr = errorText(er);
-    }
-  }
-
   async function copyId() {
     const id = app.activeAccount?.uuid;
-    if (!id) return;
-    try {
-      await navigator.clipboard.writeText(id);
-      copied = true;
-      setTimeout(() => (copied = false), 1600);
-    } catch {
-      app.toast("error", t("errors.unknown"));
-    }
+    if (!id || !(await app.copyText(id))) return;
+    copied = true;
+    setTimeout(() => (copied = false), 1600);
+  }
+
+  /** Пока никто не вошёл, меню показывать нечего: кнопка сразу открывает вход. */
+  function account(e: MouseEvent & { currentTarget: HTMLElement }) {
+    if (app.activeAccount) accountPop.toggle(e.currentTarget);
+    else app.openLogin("plain");
   }
 </script>
 
@@ -105,10 +82,16 @@
       <span class="ltext"><span class="lpre">Phase</span> LAN</span>
     </button>
 
-    <button class="account" onclick={(e) => accountPop.toggle(e.currentTarget)} aria-haspopup="true" aria-expanded="false" title={t("top.account")}>
-      <SkinHead size={28} rounded={8} />
-      <span class="nick truncate-1">{app.activeAccount?.nick ?? t("top.noAccount")}</span>
-      <ChevronDown size={14} />
+    <button class="account" class:out={!app.activeAccount} onclick={account} aria-haspopup={app.activeAccount ? "true" : "dialog"} aria-expanded={app.activeAccount ? "false" : undefined} title={app.signIn === "expired" ? t("account.needsLogin") : t("top.account")}>
+      {#if app.activeAccount}
+        <SkinHead size={28} rounded={8} />
+        <span class="nick truncate-1">{app.activeAccount.nick}</span>
+        {#if app.signIn === "expired"}<span class="dot dot-warn"></span><span class="sr-only">{t("account.needsLogin")}</span>{/if}
+        <ChevronDown size={14} />
+      {:else}
+        <LogIn size={16} />
+        <span class="nick truncate-1">{t(app.signIn === "closed" ? "top.noLogin" : "top.signIn")}</span>
+      {/if}
     </button>
   {/if}
 
@@ -137,73 +120,96 @@
   </div>
 </header>
 
-<Popover bind:this={accountPop} placement="bottom-end" width={320} label={t("top.account")} onclose={() => (nickErr = null)}>
+<Popover bind:this={accountPop} placement="bottom-end" width={320} label={t("top.account")}>
   {#snippet children(close)}
-    <div class="acc">
-      <div class="acc-head">
-        <SkinHead size={44} rounded={10} />
-        <div class="acc-id">
-          <div class="acc-nick truncate-1">{app.activeAccount?.nick ?? t("account.empty")}</div>
-          <div class="acc-sub">
-            <span class="badge badge-soft">{t(app.activeAccount?.kind === "microsoft" ? "account.license" : "account.offline")}</span>
-            {#if app.activeAccount}
+    {#if app.activeAccount}
+      {@const me = app.activeAccount}
+      <div class="acc">
+        <div class="acc-head">
+          <SkinHead size={44} rounded={10} />
+          <div class="acc-id">
+            <div class="acc-nick truncate-1">{me.nick}</div>
+            <div class="acc-sub">
+              {#if me.needsLogin}<span class="badge badge-warn">{t("account.needsLogin")}</span>{/if}
               <button class="idcopy mono" onclick={copyId} title={t("account.copyId")}>
-                {shortId(app.activeAccount.uuid)}
+                {shortId(me.uuid)}
                 {#if copied}<Check size={12} />{:else}<Copy size={12} />{/if}
               </button>
-            {/if}
+            </div>
           </div>
         </div>
-      </div>
 
-      <div class="acc-section">
-        <div class="menu-head">{t("account.accounts")}</div>
-        <div class="acc-list">
-          {#each app.settings.accounts as a (a.nick)}
-            <button class="menu-item" onclick={() => app.accountSetActive(a.nick)}>
-              <span class="dot" class:dot-ok={a.nick === app.settings.activeAccount}></span>
-              <span class="truncate-1 grow">{a.nick}</span>
-              {#if a.nick === app.settings.activeAccount}<Check size={15} />{/if}
+        {#if app.signIn === "closed"}
+          <p class="caption acc-note">{t("play.signInClosed")}</p>
+        {:else if me.needsLogin}
+          <div class="acc-again">
+            <button
+              class="btn btn-accent btn-sm btn-block"
+              onclick={() => {
+                close();
+                app.openLogin("again", true);
+              }}><LogIn size={15} />{t("account.signInAgain")}</button
+            >
+          </div>
+        {/if}
+
+        <div class="acc-section">
+          <div class="menu-head">{t("account.accounts")}</div>
+          <div class="acc-list">
+            {#each app.settings.accounts as a (a.uuid)}
+              {@const on = a.uuid === app.settings.activeAccount}
+              <button class="menu-item" aria-pressed={on} onclick={() => app.accountSetActive(a.uuid)}>
+                <span class="dot" class:dot-ok={on && !a.needsLogin} class:dot-warn={a.needsLogin}></span>
+                <span class="truncate-1 grow">{a.nick}</span>
+                {#if a.needsLogin}<span class="caption">{t("account.needsLogin")}</span>{/if}
+                {#if on}<Check size={15} />{/if}
+              </button>
+            {/each}
+          </div>
+          {#if app.signIn !== "closed"}
+            <button
+              class="menu-item"
+              onclick={() => {
+                close();
+                app.openLogin("add");
+              }}
+            >
+              <Plus size={15} />{t("account.add")}
             </button>
-          {/each}
+          {/if}
         </div>
-        <form class="acc-add" onsubmit={addNick}>
-          <input
-            class="field"
-            placeholder={t("account.newNick")}
-            bind:value={newNick}
-            maxlength={16}
-            spellcheck="false"
-            aria-label={t("account.newNick")}
-            aria-invalid={nickErr ? "true" : "false"}
-            oninput={() => (nickErr = null)}
-          />
-          <button class="btn btn-secondary add" type="submit" aria-label={t("common.add")}><Plus size={16} /></button>
-        </form>
-        {#if nickErr}<div class="field-error">{nickErr}</div>{/if}
-      </div>
 
-      <div class="menu acc-foot">
-        <button
-          class="menu-item"
-          onclick={() => {
-            app.openSettings("accounts");
-            close();
-          }}
-        >
-          <UserRound size={16} />{t("account.manage")}
-        </button>
-        <button
-          class="menu-item"
-          onclick={() => {
-            app.openSettings();
-            close();
-          }}
-        >
-          <Settings size={16} />{t("account.settings")}
-        </button>
+        <div class="menu acc-foot">
+          <button
+            class="menu-item"
+            onclick={() => {
+              app.openSettings("accounts");
+              close();
+            }}
+          >
+            <UserRound size={16} />{t("account.manage")}
+          </button>
+          <button
+            class="menu-item"
+            onclick={() => {
+              app.openSettings();
+              close();
+            }}
+          >
+            <Settings size={16} />{t("account.settings")}
+          </button>
+          <button
+            class="menu-item danger"
+            onclick={() => {
+              close();
+              void app.signOut(me);
+            }}
+          >
+            <LogOut size={16} />{t("account.signOut")}
+          </button>
+        </div>
       </div>
-    </div>
+    {/if}
   {/snippet}
 </Popover>
 
@@ -364,6 +370,9 @@
   .account:global([aria-expanded="true"]) {
     background: var(--fill-2);
   }
+  .account.out {
+    padding: 0 14px 0 12px;
+  }
   .account :global(svg) {
     flex-shrink: 0;
     color: var(--dust);
@@ -512,22 +521,17 @@
     flex: 1;
     min-width: 0;
   }
-  .acc-add {
-    display: flex;
-    gap: 6px;
-    padding: 6px 2px 0;
+  .acc-note {
+    margin: 0;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
   }
-  .acc-add .field {
-    height: 36px;
+  .acc-again {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
   }
-  .acc-add .add {
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    border-radius: var(--r-control);
-  }
-  .acc-section .field-error {
-    padding: 0 4px;
+  .acc-list .caption {
+    font-weight: 400;
   }
   .acc-foot {
     padding: 6px;

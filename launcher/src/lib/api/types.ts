@@ -31,13 +31,21 @@ export type ErrorCode =
   | "java"
   | "launch"
   | "mods_broken"
+  /** Нет ни одного аккаунта: сначала вход Microsoft. */
+  | "no_account"
   | "auth_cancelled"
   | "auth_expired"
   | "auth_failed"
   | "auth_no_game"
+  /** Игра куплена, но ник ещё не создан. */
+  | "auth_no_profile"
   | "auth_no_xbox"
   | "auth_age"
   | "auth_region"
+  | "auth_timeout"
+  | "auth_not_approved"
+  /** Нет связи, а лицензию подтверждали больше 30 дней назад. */
+  | "auth_recheck"
   | "update_rejected"
   | "unknown";
 
@@ -46,12 +54,31 @@ export interface ApiError {
   message: string;
 }
 
+/** Лицензия Minecraft, вход через Microsoft. */
 export interface Account {
   nick: string;
   uuid: string;
   addedAt: number;
-  /** `microsoft` — лицензия, вход через браузер. */
-  kind: "offline" | "microsoft";
+  /** Вход устарел: играть можно после повторного. */
+  needsLogin: boolean;
+}
+
+/** Ник из версий до перехода на лицензии: нужен только для переноса прогресса. */
+export interface OldNick {
+  nick: string;
+  uuid: string;
+}
+
+/** Шаг идущего входа; `url` — страница Microsoft, есть только у шага `browser`. */
+export interface LoginStep {
+  step: "browser" | "xbox" | "minecraft";
+  url: string | null;
+}
+
+/** Перенос прогресса прежнего ника: миры с переносом и миры, которые не удалось обработать. */
+export interface ProgressResult {
+  worlds: number;
+  skipped: number;
 }
 
 export interface WindowSettings {
@@ -63,7 +90,9 @@ export interface WindowSettings {
 export interface Settings {
   language: Language;
   accounts: Account[];
+  /** UUID аккаунта. */
   activeAccount: string | null;
+  oldNicks: OldNick[];
   ramMb: number;
   gc: GcMode;
   extraJvmArgs: string;
@@ -119,6 +148,8 @@ export interface GameVersion {
 /** Ответ `game_play`: `quickPlay: false` при заданной цели — версия не умеет прямой вход. */
 export interface PlayResult {
   quickPlay: boolean;
+  /** Нет связи: игра идёт по ранее подтверждённой лицензии. */
+  withoutNetwork: boolean;
 }
 
 export interface PackSource {
@@ -619,6 +650,8 @@ export interface Bootstrap {
   game: GameState;
   /** Есть ли в сборке вход Microsoft. */
   microsoftLogin: boolean;
+  /** Показывать ли кнопку «Пожертвовать». */
+  supportReady: boolean;
 }
 
 /** `sounds` — `<gameDir>/config/phase-core/sounds` с папками `hit` и `kill`. */
@@ -724,4 +757,6 @@ export interface EventMap {
   "friends://changed": FriendList;
   /** Ярлык запустили при открытом лаунчере; сама просьба — в `launch_intent`. */
   "launch://intent": null;
+  /** Шаг идущего входа Microsoft. */
+  "auth://step": LoginStep;
 }

@@ -73,7 +73,7 @@
       <div class="hero__facts" data-in="5">
         <span><b>Бесплатно</b>без подписки и магазина</span>
         <span><b>Открытый код</b>GPL-3.0 на GitHub</span>
-        <span><b>Без аккаунта Microsoft</b>оффлайн-ник</span>
+        <span><b>Без телеметрии</b>данные об игре не собираем</span>
         <span><b>RU и EN</b>в лаунчере и в игре</span>
       </div>
     </div>
@@ -196,8 +196,8 @@
         <h2 class="h-l" id="faq-h">Коротко <span class="dim">о главном.</span></h2>
       </div>
       <div class="rise">
-        <details open><summary>Сколько стоит Phase Core?</summary><p>Нисколько. Лаунчер и мод бесплатны, без подписки и магазина, а их код открыт <a href="https://github.com/phase-mc/phase-core">на GitHub</a> под лицензией GPL-3.0.</p></details>
-        <details><summary>Нужен ли аккаунт Microsoft?</summary><p>Нет. Вы играете под оффлайн-ником из лаунчера, поэтому серверы с проверкой лицензии такой ник не пустят.</p></details>
+        <details open><summary>Сколько стоит Phase Core?</summary><p>Нисколько. Саму Minecraft: Java Edition покупают отдельно, а лаунчер и мод бесплатны, без подписки и магазина, а их код открыт <a href="https://github.com/phase-mc/phase-core">на GitHub</a> под лицензией GPL-3.0.</p></details>
+        <details><summary>Нужен ли аккаунт Microsoft?</summary><p>Да, и на нём должна быть лицензия Minecraft: Java Edition: купленная на <a href="https://www.minecraft.net">minecraft.net</a> или по подписке Xbox Game Pass для ПК. Вход идёт на странице Microsoft в браузере, пароль лаунчер не видит. Без входа лаунчер откроется, но игру не запустит. Если лицензию подтверждали не больше 30 дней назад, одиночная игра работает и без интернета.</p></details>
         <details><summary>Можно ли играть на серверах?</summary><p>Да. Модули, которые сервер ограничивает, Пульт отмечает и выключает сам.</p></details>
         <details><summary>Работают ли Sodium и Iris?</summary><p>Да. Sodium входит в FPS-ядро, а Iris — в пресет «С шейдерами». Кадры игры на этой странице сняты в Phase Core с шейдером Complementary.</p></details>
         <details><summary>Кто видит мой облик?</summary><p>Облик из гардероба виден только в Phase Core, а маскота видите только вы.</p></details>
@@ -206,18 +206,35 @@
     </div>
   </section>
 
+  <template data-when="support">
+  <section class="sec sec--tight" id="support" aria-labelledby="support-h">
+    <div class="wrap faq">
+      <div class="rise">
+        <span class="label">Добровольно</span>
+        <h2 class="h-l" id="support-h">Поддержать <span class="dim">автора.</span></h2>
+      </div>
+      <div class="rise">
+        <p class="lead">Phase Core бесплатный целиком, и платных функций в нём нет. Если хотите помочь, переведите сколько решите сами. Взамен ничего не появится: ни наград, ни отличий в игре.</p>
+        <p class="band__acts"><a class="btn btn--ghost" data-href>Поддержать автора</a></p>
+        <p class="note">Кнопка откроет сайт <span data-host></span>, перевод проходит там.</p>
+      </div>
+    </div>
+  </section>
+  </template>
+
   <section class="band close" aria-labelledby="close-h">
     <div class="band__art">
       <picture><source type="image/avif" srcset="/assets/img/close-640.avif 640w, /assets/img/close-960.avif 960w, /assets/img/close-1440.avif 1440w, /assets/img/close-1920.avif 1920w, /assets/img/close-2880.avif 2880w, /assets/img/close-3840.avif 3840w" sizes="(max-aspect-ratio: 1/1) 140vh, 100vw"><img src="/assets/img/close-1440.webp" srcset="/assets/img/close-640.webp 640w, /assets/img/close-960.webp 960w, /assets/img/close-1440.webp 1440w, /assets/img/close-1920.webp 1920w, /assets/img/close-2880.webp 2880w, /assets/img/close-3840.webp 3840w" sizes="(max-aspect-ratio: 1/1) 140vh, 100vw" width="3840" height="2400" alt="Игрок в шляпе Phase и плаще с луной крупным планом на вишнёвом холме, внизу долина в закатной дымке" loading="lazy" decoding="async"></picture>
     </div>
     <div class="wrap band__body rise">
       <h2 class="h-l" id="close-h">Скачайте Phase Core <span class="dim">для Windows.</span></h2>
-      <p class="lead">Бесплатно. Windows 10 и 11, 64 бита. Java, Minecraft и Fabric лаунчер поставит сам при первом запуске.</p>
+      <p class="lead">Бесплатно. Нужны Windows 10 или 11, 64 бита, и лицензия Minecraft: Java Edition. Java, саму игру и Fabric лаунчер поставит при первом запуске.</p>
       <div class="band__acts">
         <button class="btn btn--sun" type="button" disabled data-release data-ready="Скачать для Windows"><span data-label>Скоро</span></button>
         <a class="btn btn--ghost" href="/download/">Как пройдёт первый запуск</a>
       </div>
       <p class="note" data-release-note>Установщик появится в <a href="https://github.com/phase-mc/phase-core/releases">релизах на GitHub</a>. Пока его там нет, кнопка неактивна.</p>
+      <template data-when="curseforge"><p class="note">Нужен только мод, без лаунчера? Он есть <a data-href>на CurseForge</a>, для него понадобятся Fabric и Fabric API.</p></template>
     </div>
   </section>
 </main>
@@ -231,7 +248,7 @@
       </div>
       <div><h3>В игре</h3><ul><li><a href="#game">Пульт</a></li><li><a href="#combat">Бой</a></li><li><a href="#look">Облик</a></li><li><a href="#hud">HUD</a></li></ul></div>
       <div><h3>Скачать</h3><ul><li><a href="/download/">Для Windows</a></li><li><a href="/download/#first-run">Первый запуск</a></li><li><a href="/download/#verify">Проверка сборки</a></li></ul></div>
-      <div><h3>Проект</h3><ul><li><a href="https://github.com/phase-mc/phase-core">Исходный код</a></li><li><a href="#faq">Вопросы</a></li><li><a href="https://phase.yeskendir.com">Phase LAN</a></li><li><a href="/server/">Сервер для друзей</a></li><li><a href="/en/" hreflang="en" lang="en">English</a></li></ul></div>
+      <div><h3>Проект</h3><ul><li><a href="https://github.com/phase-mc/phase-core">Исходный код</a></li><li><a href="#faq">Вопросы</a></li><li><a href="https://phase.yeskendir.com">Phase LAN</a></li><li><a href="/server/">Сервер для друзей</a></li><template data-when="support"><li><a href="#support">Поддержать автора</a></li></template><li><a href="/en/" hreflang="en" lang="en">English</a></li></ul></div>
     </div>
     <div class="foot__bottom">
       <span>© 2026 Phase Core · GPL-3.0</span>

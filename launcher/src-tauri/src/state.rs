@@ -46,7 +46,7 @@ impl AppState {
         let total = system::total_memory_mb();
         let max_ram = settings::max_ram_mb(total);
         let safe_ram = settings::safe_default_ram(total, max_ram);
-        let loaded = settings::load(&paths.settings_file(), max_ram, safe_ram, now);
+        let loaded = settings::load(&paths.settings_file(), max_ram, safe_ram);
         if loaded.migrated || !paths.settings_file().exists() {
             let _ = settings::save(&paths.settings_file(), &loaded.settings);
         }
@@ -147,6 +147,8 @@ pub struct Bootstrap {
     pub game: GameState,
     /// Есть ли в этой сборке вход Microsoft (без него кнопки нет).
     pub microsoft_login: bool,
+    /// Показывать ли кнопку «Пожертвовать».
+    pub support_ready: bool,
 }
 
 pub fn bootstrap(state: &AppState) -> crate::error::ApiResult<Bootstrap> {
@@ -166,5 +168,6 @@ pub fn bootstrap(state: &AppState) -> crate::error::ApiResult<Bootstrap> {
         system: state.system_info(),
         game: lock(&state.game).state.clone(),
         microsoft_login: crate::msauth::client_id().is_some(),
+        support_ready: crate::support::SUPPORT_READY,
     })
 }

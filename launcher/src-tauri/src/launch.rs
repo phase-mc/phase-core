@@ -1,4 +1,4 @@
-//! Оффлайн-запуск: аргументы JVM/игры из version json, старт процесса.
+//! Запуск игры: аргументы JVM/игры из version json, старт процесса.
 
 use crate::error::{ApiError, ApiResult};
 use crate::jvm;
@@ -16,7 +16,7 @@ pub const LAUNCHER_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub struct LaunchContext {
     pub nick: String,
     pub uuid: String,
-    /// Токен игры лицензионного аккаунта; `None` — оффлайн.
+    /// Токен игры; `None` — нет связи, лицензию недавно подтверждали.
     pub access_token: Option<String>,
     /// `-Xmx`, GC и пользовательские аргументы (см. `jvm::jvm_args`).
     pub jvm_args: Vec<String>,
@@ -140,7 +140,7 @@ fn expand(args: &[Argument], os: &OsInfo, feats: &Features) -> Vec<String> {
     out
 }
 
-/// Убирает пары `--опция ""` (например, пустые clientId/xuid в оффлайне).
+/// Убирает пары `--опция ""` (например, пустые clientId/xuid).
 fn drop_empty_options(args: Vec<String>) -> Vec<String> {
     let mut out = Vec::with_capacity(args.len());
     let mut i = 0;
@@ -153,19 +153,6 @@ fn drop_empty_options(args: Vec<String>) -> Vec<String> {
         i += 1;
     }
     out
-}
-
-/// 1.16.5 с оффлайн-ником: authlib получает отказ сервиса Mojang на пустой токен и гасит в меню
-/// «Сетевую игру». Адрес-заглушка (`.invalid` не существует) превращает отказ в «нет связи»,
-/// и сетевая игра остаётся доступной. Только для оффлайн-ников: вход на серверы с проверкой
-/// с этими адресами не работает.
-pub fn offline_api_args(mc: &str) -> Vec<String> {
-    if mc != "1.16.5" {
-        return Vec::new();
-    }
-    ["auth", "account", "session", "services"]
-        .map(|host| format!("-Dminecraft.api.{host}.host=https://offline.invalid"))
-        .into()
 }
 
 pub fn build_args(v: &VersionJson, ctx: &LaunchContext, os: &OsInfo) -> LaunchArgs {
@@ -250,14 +237,15 @@ pub fn spawn(java: &Path, args: &LaunchArgs, game_dir: &Path) -> Result<std::pro
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::accounts::offline_uuid;
     use crate::mc::{merge_profiles, resolve_libraries};
     use crate::settings::GcMode;
+
+    const PLAYER: &str = "069a79f4-44e9-4726-a5be-fca90e38aaf5";
 
     fn ctx() -> LaunchContext {
         LaunchContext {
             nick: "Tester".into(),
-            uuid: offline_uuid("Tester"),
+            uuid: PLAYER.into(),
             access_token: None,
             jvm_args: jvm::jvm_args(21, 4096, GcMode::G1, "-Dcustom=1"),
             resolution: None,
@@ -305,10 +293,8 @@ mod tests {
         let g = &args.game;
         let val = |opt: &str| g[g.iter().position(|a| a == opt).unwrap() + 1].clone();
         assert_eq!(val("--username"), "Tester");
-        assert_eq!(val("--uuid"), offline_uuid("Tester"));
+        assert_eq!(val("--uuid"), PLAYER);
         assert_eq!(val("--accessToken"), "0");
-        assert_eq!(offline_api_args("1.16.5").len(), 4);
-        assert!(offline_api_args("1.17.1").is_empty() && offline_api_args("1.21.1").is_empty());
         assert_eq!(val("--userType"), "legacy");
         assert_eq!(val("--version"), "fabric-loader-0.16.5-1.21.1");
         assert_eq!(val("--gameDir"), "/data/game");

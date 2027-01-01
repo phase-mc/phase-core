@@ -1,131 +1,106 @@
 <script lang="ts">
-  import { Check, Copy, Info, Plus, Trash2, UserRound } from "@lucide/svelte";
-  import MicrosoftLogin from "../../components/MicrosoftLogin.svelte";
+  // Аккаунты Microsoft: вход, переключение, выход. Ниже — прежние ники, пока их прогресс не перенесён или не забыт.
+  import { Check, Copy, LogIn, LogOut, Plus, X } from "@lucide/svelte";
   import { formatAgo } from "../../lib/format";
   import { t } from "../../lib/i18n/index.svelte";
-  import { app, errorText } from "../../lib/stores/app.svelte";
+  import { app } from "../../lib/stores/app.svelte";
   import { toneOf } from "../../lib/tone";
-  import { nickError } from "../../lib/validate";
 
-  let nick = $state("");
-  let error = $state<string | null>(null);
   let copied = $state<string | null>(null);
 
-  async function add(e: SubmitEvent) {
-    e.preventDefault();
-    const err = nickError(nick);
-    if (err) {
-      error = t(err);
-      return;
-    }
-    if (app.settings.accounts.some((a) => a.nick.toLowerCase() === nick.trim().toLowerCase())) {
-      error = t("validate.nickDuplicate");
-      return;
-    }
-    try {
-      await app.accountAdd(nick);
-      nick = "";
-      error = null;
-    } catch (er) {
-      error = errorText(er);
-    }
-  }
-
-  async function remove(n: string, licensed: boolean) {
-    const texts = licensed
-      ? { title: t("settings.accounts.removeMsTitle", { nick: n }), body: t("settings.accounts.removeMsBody"), confirmText: t("settings.accounts.signOut") }
-      : { title: t("settings.accounts.removeTitle", { nick: n }), body: t("settings.accounts.removeBody") };
-    if (!(await app.confirm(texts))) return;
-    await app.accountRemove(n);
-  }
-
   async function copy(uuid: string) {
-    try {
-      await navigator.clipboard.writeText(uuid);
-      copied = uuid;
-      setTimeout(() => (copied = null), 1500);
-    } catch {
-      app.toast("error", t("errors.unknown"));
-    }
+    if (!(await app.copyText(uuid))) return;
+    copied = uuid;
+    setTimeout(() => (copied = null), 1500);
   }
 
   const hue = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   const tone = (s: string) => toneOf(hue(s));
+  const closed = $derived(app.signIn === "closed");
 </script>
 
 <div class="card card-pad">
-  <h2 class="section-title">{t("settings.sections.accounts")}</h2>
-  <p class="caption lead2">{t(app.microsoftAvailable ? "settings.accounts.lead" : "settings.accounts.leadOffline")}</p>
-
-  <form class="add" onsubmit={add}>
-    <div class="field-icon grow">
-      <UserRound size={16} />
-      <input
-        class="field"
-        placeholder={t("settings.accounts.placeholder")}
-        bind:value={nick}
-        maxlength={16}
-        spellcheck="false"
-        aria-invalid={error ? "true" : "false"}
-        oninput={() => (error = null)}
-      />
+  <div class="top">
+    <div class="ttext">
+      <h2 class="section-title">{t("settings.sections.accounts")}</h2>
+      <p class="caption lead2">{t(closed ? "login.closed" : "settings.accounts.lead")}</p>
     </div>
-    <button class="btn btn-secondary" type="submit"><Plus size={16} />{t("settings.accounts.add")}</button>
-  </form>
-  {#if error}<div class="field-error">{error}</div>{/if}
-  <div class="mslogin"><MicrosoftLogin /></div>
+    {#if app.settings.accounts.length && !closed}
+      <button class="btn btn-secondary" onclick={() => app.openLogin("add")}><Plus size={16} />{t("account.add")}</button>
+    {/if}
+  </div>
 
-  <div class="list">
-    {#if app.settings.accounts.length === 0}
-      <div class="empty">
-        <div class="etitle">{t("settings.accounts.empty")}</div>
-        <div class="caption">{t("settings.accounts.emptyD")}</div>
-      </div>
-    {:else}
-      {#each app.settings.accounts as a (a.nick)}
-        {@const active = a.nick === app.settings.activeAccount}
+  {#if app.settings.accounts.length || !closed}
+    <div class="list">
+      {#if app.settings.accounts.length === 0}
+        <div class="empty">
+          <div class="etitle">{t("settings.accounts.empty")}</div>
+          <div class="caption">{t("settings.accounts.emptyD")}</div>
+          <button class="btn btn-primary" onclick={() => app.openLogin("plain", true)}><LogIn size={16} />{t("login.ms")}</button>
+        </div>
+      {/if}
+      {#each app.settings.accounts as a (a.uuid)}
+        {@const active = a.uuid === app.settings.activeAccount}
         <div class="row" class:active>
           <span class="avatar" style:--tone={tone(a.nick)}>{a.nick.slice(0, 1).toUpperCase()}</span>
           <div class="info">
             <div class="name">
               <span class="truncate-1">{a.nick}</span>
-              {#if a.kind === "microsoft"}<span class="badge badge-soft">{t("account.license")}</span>{/if}
-              {#if active}<span class="badge badge-ok">{t("common.active")}</span>{/if}
+              {#if a.needsLogin}<span class="badge badge-warn">{t("account.needsLogin")}</span>{:else if active}<span class="badge badge-ok">{t("common.active")}</span>{/if}
             </div>
             <button class="uuid mono" onclick={() => copy(a.uuid)} title={t("account.copyId")}>
-              <span class="uuid-text">{a.kind === "microsoft" ? "UUID" : t("settings.accounts.uuid")}: {a.uuid}</span>
+              <span class="uuid-text">UUID: {a.uuid}</span>
               {#if copied === a.uuid}<Check size={12} />{:else}<Copy size={12} />{/if}
             </button>
           </div>
-          <span class="caption when">{formatAgo(a.addedAt)}</span>
-          {#if !active}
-            <button class="btn btn-secondary btn-sm" onclick={() => app.accountSetActive(a.nick)}>{t("common.makeActive")}</button>
+          {#if !a.needsLogin}<span class="caption when">{formatAgo(a.addedAt)}</span>{/if}
+          {#if a.needsLogin && !closed}
+            <button class="btn btn-accent btn-sm" onclick={() => app.openLogin("again", true, a.nick)}>{t("account.signInAgain")}</button>
           {/if}
-          <button class="icon-btn danger" onclick={() => remove(a.nick, a.kind === "microsoft")} aria-label={t("common.delete")} title={t("common.delete")}><Trash2 size={16} /></button>
+          {#if !active}
+            <button class="btn btn-secondary btn-sm" onclick={() => app.accountSetActive(a.uuid)}>{t("common.makeActive")}</button>
+          {/if}
+          <button class="icon-btn danger" onclick={() => app.signOut(a)} aria-label="{t("account.signOut")}: {a.nick}" title={t("account.signOut")}><LogOut size={16} /></button>
         </div>
       {/each}
-    {/if}
-  </div>
-
-  <div class="note caption"><Info size={14} />{t("settings.accounts.note")}</div>
+    </div>
+  {/if}
 </div>
 
+{#if app.settings.oldNicks.length}
+  <div class="card card-pad old">
+    <h2 class="section-title">{t("oldNicks.section")}</h2>
+    <p class="caption lead2">{t(app.activeAccount ? "oldNicks.sectionLead" : "oldNicks.sectionSignIn")}</p>
+    <div class="list">
+      {#each app.settings.oldNicks as o (o.uuid)}
+        <div class="row slim">
+          <span class="name grow"><span class="truncate-1">{o.nick}</span></span>
+          {#if app.activeAccount}
+            <button class="btn btn-secondary btn-sm" onclick={() => (app.bringNick = { intro: false, uuid: o.uuid })}>{t("oldNicks.go")}</button>
+          {/if}
+          <button class="icon-btn danger" onclick={() => app.forgetOldNick(o.uuid, o.nick)} aria-label="{t("oldNicks.forget")}: {o.nick}" title={t("oldNicks.forget")}><X size={16} /></button>
+        </div>
+      {/each}
+    </div>
+  </div>
+{/if}
+
 <style>
-  .lead2 {
-    margin: 4px 0 16px;
-  }
-  .add {
+  .top {
     display: flex;
-    gap: 8px;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
   }
-  .mslogin {
-    margin-top: 8px;
+  .lead2 {
+    margin: 4px 0 0;
   }
-  .mslogin:empty {
-    display: none;
+  .old {
+    margin-top: 16px;
   }
   .grow {
     flex: 1;
+    min-width: 0;
   }
   .list {
     display: flex;
@@ -142,6 +117,9 @@
     min-height: 62px;
     padding: 10px 12px;
     border-bottom: 1px solid var(--line);
+  }
+  .row.slim {
+    min-height: 52px;
   }
   .row:last-child {
     border-bottom: 0;
@@ -211,10 +189,7 @@
     font-size: 15px;
     font-weight: 600;
   }
-  .note {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: 14px;
+  .empty .btn {
+    margin-top: 16px;
   }
 </style>

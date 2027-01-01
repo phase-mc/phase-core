@@ -9,14 +9,15 @@ use crate::friends;
 use crate::java;
 use crate::jvm;
 use crate::lan;
+use crate::license::{self, Access};
 use crate::launch::{self, LaunchContext, QuickPlay};
 use crate::mc::{self, OsInfo};
 use crate::modcheck;
-use crate::msauth;
+use crate::msauth::{self, Endpoints};
 use crate::presets::{self, LauncherSync};
 use crate::profiles::{self, Profile};
 use crate::progress::{Reporter, TauriReporter};
-use crate::settings::{Accent, Account, AccountKind, GcMode, Language, Settings};
+use crate::settings::{Accent, Account, GcMode, Language, Settings};
 use crate::skins;
 use crate::sounds;
 use crate::state::{lock, AppState};
@@ -103,11 +104,13 @@ pub struct LogBatch {
 }
 
 /// Ответ `game_play`: применён ли прямой вход. `false` при заданной цели — версия игры его не
-/// умеет, открылось главное меню.
+/// умеет, открылось главное меню. `without_network` — связи нет, игра идёт по недавно подтверждённой
+/// лицензии и без токена.
 #[derive(Serialize, Clone, Copy, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayResult {
     pub quick_play: bool,
+    pub without_network: bool,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -218,35 +221,26 @@ pub async fn play(app: AppHandle, profile_id: String, quick: Option<QuickPlay>, 
     let state = app.state::<AppState>();
     let profile = state.profiles_snapshot().get(&profile_id)?.clone();
     let settings = state.settings_snapshot();
-    if accounts::active(&settings).is_none() {
-        return Err(ApiError::new(ErrorCode::InvalidNick, "Добавь аккаунт, чтобы играть"));
-    }
     crate::net::forget_failures();
-    let quick_args = match &quick {
-        Some(q) => {
-            let dir = state
-                .paths
-                .game_dir(&profile.id)
-                .ok_or_else(|| ApiError::invalid_input("Некорректный id профиля"))?;
-            launch::quick_play_args(q, &dir)?
-        }
-        None => Vec::new(),
-    };
-    // Цель проверена всегда, но до 1.20 у игры нет таких аргументов.
-    let supported = versions::has_quick_play(&profile.mc_version);
     let asked_quick = quick.is_some();
-    let (quick, quick_args) = match supported {
-        true => (quick, quick_args),
-        false => (None, Vec::new()),
-    };
-    let result = PlayResult { quick_play: quick.is_some() };
-    {
+    let (account, quick, quick_args) = {
         // Замок копий держим до смены фазы: после неё копирование само увидит запущенную игру.
         let _op = backups::begin()?;
         let mut g = lock(&state.game);
         if g.state.phase != GamePhase::Idle {
             return Err(ApiError::busy("Игра уже запускается или запущена"));
         }
+        let account = accounts::active(&settings).cloned().ok_or_else(accounts::missing)?;
+        let quick_args = match &quick {
+            Some(q) => {
+                let dir = state
+                    .paths
+                    .game_dir(&profile.id)
+                    .ok_or_else(|| ApiError::invalid_input("Некорректный id профиля"))?;
+                launch::quick_play_args(q, &dir)?
+            }
+            None => Vec::new(),
+        };
         // Моды от оборванной смены версии не должны попасть в игру прежней.
         if let Some(dir) = state.paths.game_dir(&profile.id) {
             crate::version_change::recover(&dir, &profile.mc_version);
@@ -264,9 +258,15 @@ pub async fn play(app: AppHandle, profile_id: String, quick: Option<QuickPlay>, 
             last_profile_id: g.state.last_profile_id.clone(),
         };
         emit_state(&app, &g.state);
-    }
-    match run_pipeline(&app, &state, &profile, &settings, quick_args, quick.as_ref(), asked_quick, anyway).await {
-        Ok(()) => Ok(result),
+        // Цель проверена всегда, но до 1.20 у игры нет таких аргументов.
+        match versions::has_quick_play(&profile.mc_version) {
+            true => (account, quick, quick_args),
+            false => (account, None, Vec::new()),
+        }
+    };
+    let quick_play = quick.is_some();
+    match run_pipeline(&app, &state, &profile, &settings, &account, quick_args, quick.as_ref(), asked_quick, anyway).await {
+        Ok(without_network) => Ok(PlayResult { quick_play, without_network }),
         Err(e) => {
             let prev = lock(&state.game).state.clone();
             set_state(&app, &state, GameState::idle_after(&prev));
@@ -296,37 +296,17 @@ pub fn stop(app: &AppHandle) -> ApiResult<()> {
     Ok(())
 }
 
-/// Токен для лицензионного аккаунта. Без сети или с устаревшим входом игра всё равно
-/// запускается: одиночные миры доступны, об ограничении говорит предупреждение.
-async fn licensed_account(
-    state: &AppState,
-    app: &AppHandle,
-    account: Account,
-    warnings: &mut Vec<String>,
-) -> (Account, Option<String>) {
-    if account.kind != AccountKind::Microsoft {
-        return (account, None);
+/// Проверка лицензии перед запуском; обновлённую запись аккаунта сразу видит интерфейс.
+/// «Стоп» во время проверки важнее её итога.
+async fn admit(app: &AppHandle, state: &AppState, account: &Account) -> Result<Access> {
+    let before = state.settings_snapshot().accounts;
+    let access = license::for_launch(state, &Endpoints::default(), msauth::client_id(), account, now_ms()).await;
+    let after = state.settings_snapshot();
+    if after.accounts != before {
+        let _ = app.emit(SETTINGS_EVENT, after);
     }
-    match msauth::session(&state.client, &account.uuid, now_ms()).await {
-        Ok(s) => {
-            let mut account = account;
-            if account.nick != s.nick {
-                let saved = state.update_settings(|x| {
-                    crate::accounts::rename_microsoft(x, &s.uuid, &s.nick);
-                    Ok(())
-                });
-                if let Ok(((), all)) = saved {
-                    let _ = app.emit(SETTINGS_EVENT, all);
-                }
-                account.nick = s.nick;
-            }
-            (account, Some(s.access_token))
-        }
-        Err(e) => {
-            warnings.push(format!("{e}. Серверы с проверкой лицензии сейчас не пустят"));
-            (account, None)
-        }
-    }
+    check_cancel(state)?;
+    Ok(access?)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -335,11 +315,14 @@ async fn run_pipeline(
     state: &AppState,
     profile: &Profile,
     settings: &Settings,
+    account: &Account,
     quick_args: Vec<String>,
     quick: Option<&QuickPlay>,
     asked_quick: bool,
     anyway: bool,
-) -> Result<()> {
+) -> Result<bool> {
+    // Без лицензии не нужны ни загрузки, ни проверка модов.
+    admit(app, state, account).await?;
     let paths = &state.paths;
     let client = &state.client;
     let game_dir = paths
@@ -351,9 +334,6 @@ async fn run_pipeline(
         profile_id: profile.id.clone(),
     };
     let mut warnings: Vec<String> = Vec::new();
-    let account = accounts::active(settings)
-        .cloned()
-        .ok_or_else(|| ApiError::new(ErrorCode::InvalidNick, "Добавь аккаунт, чтобы играть"))?;
 
     // Профиль версии нужен раньше Java: он называет её основную версию.
     let mc_version = profile.mc_version.as_str();
@@ -453,7 +433,12 @@ async fn run_pipeline(
 
     // launch
     rep.report("launch", 0, 1, "");
-    let (account, access_token) = licensed_account(state, app, account, &mut warnings).await;
+    // Загрузки могли занять больше времени, чем живёт токен, а игрок — успеть выйти из аккаунта.
+    let Access { nick, token: access_token } = admit(app, state, account).await?;
+    let without_network = access_token.is_none();
+    if without_network {
+        warnings.push("Нет связи: одиночные миры работают, серверы с проверкой лицензии сейчас не пустят".into());
+    }
     let mut classpath = prepared.classpath.clone();
     classpath.push(prepared.client_jar.clone());
     let ram = profiles::effective_ram(profile, settings.ram_mb, state.max_ram_mb);
@@ -461,9 +446,6 @@ async fn run_pipeline(
     // Защита от Log4Shell: после пользовательских аргументов, чтобы её не перекрыли.
     jvm_args.push(prepared.logging_arg.clone());
     jvm_args.push("-Dlog4j2.formatMsgNoLookups=true".into());
-    if access_token.is_none() {
-        jvm_args.extend(launch::offline_api_args(mc_version));
-    }
     if settings.gc == GcMode::Zgc && !jvm::supports_zgc(java_major) {
         warnings.push(format!("ZGC нет в Java {java_major} — запускаем с G1"));
     }
@@ -473,7 +455,7 @@ async fn run_pipeline(
     let secret = access_token.clone();
     let ctx = LaunchContext {
         uuid: account.uuid.clone(),
-        nick: account.nick.clone(),
+        nick,
         access_token,
         jvm_args,
         resolution: Some((settings.window.width, settings.window.height)),
@@ -537,7 +519,7 @@ async fn run_pipeline(
         .name("game-monitor".into())
         .spawn(move || monitor.run(stdout, stderr))
         .map_err(|e| ApiError::new(ErrorCode::Launch, format!("Не удалось следить за игрой: {e}")))?;
-    Ok(())
+    Ok(without_network)
 }
 
 struct Monitor {

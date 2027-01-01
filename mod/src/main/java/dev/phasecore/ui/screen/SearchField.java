@@ -104,7 +104,7 @@ final class SearchField {
                 hits.add(best.get(m));
             }
         }
-        for (SystemPage page : SystemPage.values()) {
+        for (SystemPage page : SystemPage.shown()) {
             if (best.containsKey(page)) {
                 hits.add(best.get(page));
             }
@@ -154,7 +154,7 @@ final class SearchField {
                 }
             }
         }
-        for (SystemPage page : SystemPage.values()) {
+        for (SystemPage page : SystemPage.shown()) {
             String name = normalize(tr.apply(page.nameKey()));
             String about = normalize(tr.apply(page.descKey()) + " " + tr.apply(page.wordsKey()));
             int score = name.startsWith(q) ? 0 : matches(words, name) ? 1 : matches(words, name + " " + about) ? 2 : -1;

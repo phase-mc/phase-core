@@ -1,7 +1,7 @@
 <script lang="ts">
   // Палитра Ctrl+K: миры и серверы активного профиля (сразу в игру), профили, разделы, настройки
   // и поиск на Modrinth (от 2 символов; Enter — установка в активный профиль). ↑/↓, Enter, Esc.
-  import { ChartColumn, Clapperboard, ClipboardPaste, Compass, Download, Layers, Search, Server, SlidersHorizontal, UsersRound } from "@lucide/svelte";
+  import { ChartColumn, Clapperboard, ClipboardPaste, Compass, Download, Layers, Search, Server, SlidersHorizontal, UserRound, UsersRound } from "@lucide/svelte";
   import { tick, untrack } from "svelte";
   import { fade } from "svelte/transition";
   import { api, type CatalogHit, type ContentKind } from "../lib/api";
@@ -18,7 +18,7 @@
     title: string;
     keywords?: string;
     hint: string;
-    icon: "moon" | "server" | "profile" | "section" | "settings" | "catalog" | "code" | "clips" | "friends" | "playtime";
+    icon: "moon" | "server" | "profile" | "section" | "settings" | "catalog" | "code" | "clips" | "friends" | "playtime" | "account";
     disabled?: boolean;
     run: () => void;
   }
@@ -120,7 +120,7 @@
     { key: "accent", section: "appearance", keywords: "accent color цвет акцент солнце лёд мята коралл кость" },
     { key: "backdrop", section: "appearance", keywords: "backdrop background screenshots фон скриншоты луна" },
     { key: "motion", section: "appearance", keywords: "motion animation анимации движение" },
-    { key: "accounts", section: "accounts", keywords: "nick account ник аккаунт" },
+    { key: "accounts", section: "accounts", keywords: "account microsoft license sign in аккаунт лицензия вход" },
     { key: "memory", section: "performance", keywords: "ram memory озу память" },
     { key: "jvm", section: "performance", keywords: "jvm java gc аргументы" },
     { key: "window", section: "game", keywords: "window resolution fullscreen окно разрешение" },
@@ -172,6 +172,26 @@
         }),
       });
     }
+    // Без входа играть нельзя: он первый в списке. «Добавить аккаунт» — последним.
+    let login: Item | null = null;
+    if (app.signIn !== "closed") {
+      const nick = app.activeAccount?.nick ?? "";
+      const [title, reason] = {
+        none: [t("login.ms"), "plain"] as const,
+        expired: [t("account.signInAgain"), "again"] as const,
+        ok: [t("account.add"), "add"] as const,
+      }[app.signIn];
+      login = {
+        id: "a:login",
+        group: "actions",
+        title,
+        keywords: t("palette.loginKeywords"),
+        hint: nick || t("palette.toLogin"),
+        icon: "account",
+        run: act(() => app.openLogin(reason)),
+      };
+    }
+    if (login && app.signIn !== "ok") out.push(login);
     if (profile) {
       out.push({
         id: "a:config-import",
@@ -225,6 +245,7 @@
       icon: "friends",
       run: act(() => app.openFriends()),
     });
+    if (login && app.signIn === "ok") out.push(login);
     PAGES.forEach((pg, i) => {
       out.push({
         id: `s:${pg}`,
@@ -383,6 +404,7 @@
                 {:else if it.icon === "clips"}<Clapperboard size={16} />
                 {:else if it.icon === "friends"}<UsersRound size={16} />
                 {:else if it.icon === "playtime"}<ChartColumn size={16} />
+                {:else if it.icon === "account"}<UserRound size={16} />
                 {:else}<Download size={16} />{/if}
               </span>
               <span class="title truncate-1">{it.title}</span>

@@ -62,17 +62,15 @@ pub struct Account {
     pub nick: String,
     pub uuid: String,
     pub added_at: i64,
-    #[serde(default)]
-    pub kind: AccountKind,
+    /// Вход устарел: нужно войти ещё раз. По этому же полю узнаём запись нового формата.
+    pub needs_login: bool,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
-#[serde(rename_all = "lowercase")]
-pub enum AccountKind {
-    #[default]
-    Offline,
-    /// Лицензия Minecraft; токен — в диспетчере учётных данных Windows.
-    Microsoft,
+/// Ник из версий до обязательной лицензии: играть с ним нельзя, но его прогресс можно перенести.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct OldNick {
+    pub nick: String,
+    pub uuid: String,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
@@ -97,7 +95,10 @@ impl Default for WindowSettings {
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     pub language: Language,
+    /// Лицензии Minecraft; их токены — в диспетчере учётных данных Windows.
     pub accounts: Vec<Account>,
+    pub old_nicks: Vec<OldNick>,
+    /// UUID аккаунта; в прежних файлах здесь ник, `sanitize` переводит его в UUID.
     pub active_account: Option<String>,
     pub ram_mb: u32,
     pub gc: GcMode,
@@ -118,6 +119,7 @@ impl Default for Settings {
         Self {
             language: Language::Ru,
             accounts: Vec::new(),
+            old_nicks: Vec::new(),
             active_account: None,
             ram_mb: DEFAULT_RAM_MB,
             gc: GcMode::G1,
@@ -158,6 +160,25 @@ pub enum LegacySkin {
 pub fn valid_nick(nick: &str) -> bool {
     (3..=16).contains(&nick.len())
         && nick.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// UUID в записи игры: строчные шестнадцатеричные цифры с дефисами. Он попадает в имена файлов.
+pub fn is_uuid(id: &str) -> bool {
+    id.len() == 36
+        && id.bytes().enumerate().all(|(i, b)| match i {
+            8 | 13 | 18 | 23 => b == b'-',
+            _ => matches!(b, b'0'..=b'9' | b'a'..=b'f'),
+        })
+}
+
+/// UUID прежнего ника, как его считала игра: `UUID.nameUUIDFromBytes("OfflinePlayer:" + nick)`.
+/// Нужен только файлам v0.1, где UUID не записан.
+pub(crate) fn old_nick_uuid(nick: &str) -> String {
+    let mut b = md5::compute(format!("OfflinePlayer:{nick}").as_bytes()).0;
+    b[6] = (b[6] & 0x0f) | 0x30; // версия 3
+    b[8] = (b[8] & 0x3f) | 0x80; // вариант RFC 4122
+    let h = net::hex(&b);
+    format!("{}-{}-{}-{}-{}", &h[0..8], &h[8..12], &h[12..16], &h[16..20], &h[20..32])
 }
 
 /// `min(total − 2048, 16384)`, шаг 512, не меньше 2048; при `total = 0` — 8192.
@@ -261,37 +282,75 @@ pub fn sanitize(s: &mut Settings, max_ram: u32) {
     if validate_window(&s.window).is_err() {
         s.window = WindowSettings::default();
     }
-    s.accounts.retain(|a| a.kind == AccountKind::Microsoft || valid_nick(&a.nick));
-    let active_ok = s
+    let active = s
         .active_account
         .as_ref()
-        .map(|n| s.accounts.iter().any(|a| &a.nick == n))
-        .unwrap_or(false);
-    if !active_ok {
-        s.active_account = s.accounts.first().map(|a| a.nick.clone());
-    }
+        .and_then(|id| s.accounts.iter().find(|a| &a.uuid == id).or_else(|| s.accounts.iter().find(|a| &a.nick == id)))
+        .or(s.accounts.first())
+        .map(|a| a.uuid.clone());
+    s.active_account = active;
 }
 
-/// Разбирает settings.json: формат v0.2 или v0.1 (с миграцией).
-pub fn migrate_value(v: &Value, now_ms: i64) -> (Settings, Option<LegacySkin>) {
+/// Делит записи файла на лицензии и прежние ники. До обязательной лицензии запись ника была без
+/// `kind` или с `kind: "offline"`, лицензии — с `kind: "microsoft"`; теперь `kind` не пишем, а
+/// лицензию выдаёт поле `needsLogin`. Испорченная запись не мешает прочитать остальные.
+/// Третье значение — были ли записи прежнего формата.
+fn split_accounts(accounts: Option<Value>, old_nicks: Option<Value>) -> (Vec<Account>, Vec<OldNick>, bool) {
+    let items = |v: Option<Value>| match v {
+        Some(Value::Array(a)) => a,
+        _ => Vec::new(),
+    };
+    let text = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+    let (mut licensed, mut old, mut converted) = (Vec::<Account>::new(), Vec::<OldNick>::new(), false);
+    let mut keep_old = |nick: String, uuid: String| {
+        // Испорченный UUID восстанавливаем из ника: иначе прогресс стал бы недоступен.
+        let uuid = if is_uuid(&uuid) { uuid } else { old_nick_uuid(&nick) };
+        if valid_nick(&nick) && old.iter().all(|o| o.uuid != uuid) {
+            old.push(OldNick { nick, uuid });
+        }
+    };
+    for v in items(old_nicks) {
+        keep_old(text(&v, "nick"), text(&v, "uuid"));
+    }
+    for v in items(accounts) {
+        let (nick, uuid) = (text(&v, "nick"), text(&v, "uuid"));
+        let needs_login = v.get("needsLogin").and_then(Value::as_bool);
+        converted |= needs_login.is_none();
+        let license = match v.get("kind").and_then(Value::as_str) {
+            Some(kind) => kind == "microsoft",
+            None => needs_login.is_some(),
+        };
+        if !license {
+            keep_old(nick, uuid);
+        } else if !nick.is_empty() && is_uuid(&uuid) && licensed.iter().all(|a| a.uuid != uuid) {
+            licensed.push(Account {
+                nick,
+                uuid,
+                added_at: v.get("addedAt").and_then(Value::as_i64).unwrap_or(0),
+                needs_login: needs_login.unwrap_or(false),
+            });
+        }
+    }
+    (licensed, old, converted)
+}
+
+/// Разбирает settings.json любой прошлой версии. Второе значение — скин из v0.1, третье — формат
+/// был прежним и файл нужно переписать.
+pub fn migrate_value(v: &Value) -> (Settings, Option<LegacySkin>, bool) {
     let Some(obj) = v.as_object() else {
-        return (Settings::default(), None);
+        return (Settings::default(), None, false);
     };
     if obj.contains_key("accounts") || !(obj.contains_key("nick") || obj.contains_key("skinMode")) {
-        let s = serde_json::from_value::<Settings>(v.clone()).unwrap_or_default();
-        return (s, None);
+        let mut rest = obj.clone();
+        let (accounts, old_nicks, converted) = split_accounts(rest.remove("accounts"), rest.remove("oldNicks"));
+        let s = serde_json::from_value::<Settings>(Value::Object(rest)).unwrap_or_default();
+        return (Settings { accounts, old_nicks, ..s }, None, converted);
     }
     let mut s = Settings::default();
     let get_str = |k: &str| obj.get(k).and_then(Value::as_str).unwrap_or("").trim().to_string();
     let nick = get_str("nick");
     if valid_nick(&nick) {
-        s.accounts.push(Account {
-            uuid: crate::accounts::offline_uuid(&nick),
-            kind: AccountKind::Offline,
-            nick: nick.clone(),
-            added_at: now_ms,
-        });
-        s.active_account = Some(nick.clone());
+        s.old_nicks.push(OldNick { uuid: old_nick_uuid(&nick), nick: nick.clone() });
     }
     if let Some(ram) = obj.get("ramMb").and_then(Value::as_u64) {
         s.ram_mb = ram.min(u32::MAX as u64) as u32;
@@ -310,18 +369,18 @@ pub fn migrate_value(v: &Value, now_ms: i64) -> (Settings, Option<LegacySkin>) {
         }
         _ => None,
     };
-    (s, legacy)
+    (s, legacy, true)
 }
 
 pub struct Loaded {
     pub settings: Settings,
     pub legacy_skin: Option<LegacySkin>,
-    /// Файл был в формате v0.1 и требует перезаписи.
+    /// Файл был в прежнем формате и требует перезаписи.
     pub migrated: bool,
 }
 
 /// `safe_ram` — память по умолчанию для этого ПК (`safe_default_ram`).
-pub fn load(path: &Path, max_ram: u32, safe_ram: u32, now_ms: i64) -> Loaded {
+pub fn load(path: &Path, max_ram: u32, safe_ram: u32) -> Loaded {
     let value = std::fs::read_to_string(path)
         .ok()
         .and_then(|t| serde_json::from_str::<Value>(&t).ok());
@@ -337,10 +396,7 @@ pub fn load(path: &Path, max_ram: u32, safe_ram: u32, now_ms: i64) -> Loaded {
             migrated: false,
         };
     };
-    let (mut settings, legacy_skin) = migrate_value(&value, now_ms);
-    let mut migrated = value.is_object()
-        && !value.as_object().map(|o| o.contains_key("accounts")).unwrap_or(false)
-        && (value.get("nick").is_some() || value.get("skinMode").is_some());
+    let (mut settings, legacy_skin, mut migrated) = migrate_value(&value);
     sanitize(&mut settings, max_ram);
     // Один раз снижаем завышенную память из старых версий; дальше решает пользователь.
     if !settings.ram_reviewed {
@@ -466,12 +522,9 @@ mod tests {
                 "skinFilePath":"","slim":true,"ramMb":6144}"#,
         )
         .unwrap();
-        let (s, skin) = migrate_value(&v, 1000);
-        assert_eq!(s.accounts.len(), 1);
-        assert_eq!(s.accounts[0].nick, "Steve_1");
-        assert_eq!(s.accounts[0].added_at, 1000);
-        assert_eq!(s.accounts[0].uuid, crate::accounts::offline_uuid("Steve_1"));
-        assert_eq!(s.active_account.as_deref(), Some("Steve_1"));
+        let (s, skin, migrated) = migrate_value(&v);
+        assert!(migrated && s.accounts.is_empty() && s.active_account.is_none());
+        assert_eq!(s.old_nicks, [OldNick { nick: "Steve_1".into(), uuid: old_nick_uuid("Steve_1") }]);
         assert_eq!(s.ram_mb, 6144);
         assert_eq!(skin, Some(LegacySkin::Mojang { nick: "Notch".into(), slim: true }));
     }
@@ -482,35 +535,113 @@ mod tests {
             r#"{"nick":"Alex","skinMode":"file","skinFilePath":"C:\\s\\me.png","slim":false}"#,
         )
         .unwrap();
-        let (_, skin) = migrate_value(&v, 0);
+        let (_, skin, _) = migrate_value(&v);
         assert_eq!(skin, Some(LegacySkin::File { path: "C:\\s\\me.png".into(), slim: false }));
-        let (s, skin) = migrate_value(&serde_json::json!({"nick":"a b"}), 0);
-        assert!(s.accounts.is_empty() && s.active_account.is_none());
+        let (s, skin, _) = migrate_value(&serde_json::json!({"nick":"a b"}));
+        assert!(s.accounts.is_empty() && s.old_nicks.is_empty() && s.active_account.is_none());
         assert!(skin.is_none());
-        let (s, skin) = migrate_value(&serde_json::json!([1, 2]), 0);
+        let (s, skin, _) = migrate_value(&serde_json::json!([1, 2]));
         assert_eq!(s, Settings::default());
         assert!(skin.is_none());
     }
 
     #[test]
-    fn v02_file_is_not_migrated_and_sanitized() {
+    fn old_uuid_matches_java() {
+        assert_eq!(old_nick_uuid("Notch"), NOTCH);
+        let u = old_nick_uuid("Steve");
+        assert!(is_uuid(&u) && &u[14..15] == "3" && matches!(&u[19..20], "8" | "9" | "a" | "b"));
+        for bad in ["", "u1", "../../../../../../../../../../../../x", "B50AD385-829D-3141-A216-7E7D7539BA7F", "b50ad385829d3141a2167e7d7539ba7f"] {
+            assert!(!is_uuid(bad), "{bad}");
+        }
+    }
+
+    const NOTCH: &str = "b50ad385-829d-3141-a216-7e7d7539ba7f";
+    const LICENSE: &str = "069a79f4-44e9-4726-a5be-fca90e38aaf5";
+
+    /// Файл на диске → чтение лаунчером → запись → повторное чтение.
+    fn read_twice(text: &str) -> Settings {
+        let dir = TempDir::new("settings-old");
+        let file = dir.path().join("settings.json");
+        std::fs::write(&file, text).unwrap();
+        let first = load(&file, 8192, 4096);
+        assert!(first.migrated, "прежний формат переписывается");
+        save(&file, &first.settings).unwrap();
+        let second = load(&file, 8192, 4096);
+        assert!(!second.migrated, "новый формат второй раз не переводится");
+        assert_eq!(second.settings, first.settings, "повторное чтение ничего не меняет");
+        first.settings
+    }
+
+    /// Файл v0.2–v0.12: записи без `kind`, активный — по нику.
+    #[test]
+    fn v02_nicks_move_aside_and_the_rest_stays() {
+        let s = read_twice(
+            r#"{"language":"en","accounts":[{"nick":"Notch","uuid":"b50ad385-829d-3141-a216-7e7d7539ba7f","addedAt":5},
+                {"nick":"bad nick","uuid":"x","addedAt":1}],"activeAccount":"Notch","ramMb":99999,"gc":"zgc",
+                "extraJvmArgs":"-XX:+Foo","window":{"width":1920,"height":1080,"fullscreen":true},
+                "minimizeOnLaunch":false,"ramReviewed":true,"theme":"light","accent":"mint","backdrop":"moon"}"#,
+        );
+        assert_eq!(s.old_nicks, [OldNick { nick: "Notch".into(), uuid: NOTCH.into() }]);
+        assert!(s.accounts.is_empty() && s.active_account.is_none());
+        assert_eq!((s.language, s.ram_mb, s.gc, s.extra_jvm_args.as_str()), (Language::En, 8192, GcMode::Zgc, "-XX:+Foo"));
+        assert!(s.window.fullscreen && !s.minimize_on_launch);
+        assert_eq!((s.theme, s.accent, s.backdrop), (Theme::Light, Accent::Mint, Backdrop::Moon));
+    }
+
+    /// Файл 0.15.0: ники и лицензия рядом, активный — по UUID.
+    #[test]
+    fn v015_license_stays_and_nicks_move_aside() {
+        let file = |active: &str| {
+            format!(
+                r#"{{"accounts":[{{"nick":"Notch","uuid":"{NOTCH}","addedAt":5,"kind":"offline"}},
+                {{"nick":"Notch","uuid":"{LICENSE}","addedAt":6,"kind":"microsoft"}}],"activeAccount":{active},
+                "ramMb":4096,"ramReviewed":true,"backupWorlds":false}}"#
+            )
+        };
+        // Активным был ник, лицензия или ник по имени, как в старых файлах.
+        for active in [format!("\"{NOTCH}\""), format!("\"{LICENSE}\""), "\"Notch\"".into(), "null".into()] {
+            let s = read_twice(&file(&active));
+            assert_eq!(s.accounts, [Account { nick: "Notch".into(), uuid: LICENSE.into(), added_at: 6, needs_login: false }]);
+            assert_eq!(s.old_nicks, [OldNick { nick: "Notch".into(), uuid: NOTCH.into() }]);
+            assert_eq!(s.active_account.as_deref(), Some(LICENSE), "{active}");
+            assert!(!s.backup_worlds);
+        }
+    }
+
+    #[test]
+    fn broken_records_do_not_reset_the_settings() {
+        let s = read_twice(
+            r#"{"language":"en","accounts":[7,{"nick":"Steve"},{"nick":"Alex","uuid":"../../x","kind":"microsoft"},
+                {"nick":"Alex","uuid":"069a79f4-44e9-4726-a5be-fca90e38aaf5","kind":"robot"}],
+                "oldNicks":[{"nick":"Notch","uuid":"b50ad385-829d-3141-a216-7e7d7539ba7f"},{"nick":"Notch","uuid":"../x"},null],
+                "ramReviewed":true}"#,
+        );
+        assert_eq!(s.language, Language::En);
+        assert!(s.accounts.is_empty(), "лицензия без настоящего UUID не нужна: войти всё равно надо заново");
+        let nicks: Vec<_> = s.old_nicks.iter().map(|o| (o.nick.as_str(), o.uuid.as_str())).collect();
+        assert_eq!(nicks, [("Notch", NOTCH), ("Steve", old_nick_uuid("Steve").as_str()), ("Alex", LICENSE)]);
+    }
+
+    #[test]
+    fn new_format_keeps_accounts_and_expired_sign_ins() {
         let dir = TempDir::new("settings");
         let file = dir.path().join("settings.json");
-        let mut s = Settings::default();
-        s.accounts.push(Account { nick: "Notch".into(), uuid: "u".into(), added_at: 5, kind: AccountKind::Offline });
-        s.active_account = Some("Ghost".into());
-        s.ram_mb = 99999;
-        s.ram_reviewed = true;
+        let account = |uuid: &str, needs_login| Account { nick: "Notch".into(), uuid: uuid.into(), added_at: 5, needs_login };
+        let mut s = Settings {
+            accounts: vec![account(LICENSE, true), account("169a79f4-44e9-4726-a5be-fca90e38aaf5", false)],
+            old_nicks: vec![OldNick { nick: "Notch".into(), uuid: NOTCH.into() }],
+            active_account: Some("ghost".into()),
+            ram_reviewed: true,
+            ..Settings::default()
+        };
         save(&file, &s).unwrap();
-        let loaded = load(&file, 8192, 4096, 0);
-        assert!(!loaded.migrated);
-        assert_eq!(loaded.settings.ram_mb, 8192);
-        assert_eq!(loaded.settings.active_account.as_deref(), Some("Notch"));
-        assert!(loaded.legacy_skin.is_none());
-        std::fs::write(&file, r#"{"nick":"Steve"}"#).unwrap();
-        let loaded = load(&file, 8192, 4096, 7);
-        assert!(loaded.migrated);
-        assert_eq!(loaded.settings.accounts[0].added_at, 7);
+        let loaded = load(&file, 8192, 4096);
+        assert!(!loaded.migrated && loaded.legacy_skin.is_none());
+        s.active_account = Some(LICENSE.into());
+        assert_eq!(loaded.settings, s);
+        let v = serde_json::to_value(&s).unwrap();
+        assert_eq!(v["accounts"][0], serde_json::json!({"nick":"Notch","uuid":LICENSE,"addedAt":5,"needsLogin":true}));
+        assert_eq!(v["oldNicks"][0], serde_json::json!({"nick":"Notch","uuid":NOTCH}));
     }
 
     #[test]
@@ -523,13 +654,13 @@ mod tests {
 
         let dir = TempDir::new("settings-ram");
         let file = dir.path().join("settings.json");
-        let fresh = load(&file, 14336, 6144, 0);
+        let fresh = load(&file, 14336, 6144);
         assert_eq!(fresh.settings.ram_mb, 6144);
         assert!(fresh.settings.ram_reviewed);
 
         // Старый файл без отметки: 13.5 ГБ снижаются до безопасных 6 ГБ и файл перезаписывается.
         std::fs::write(&file, r#"{"accounts":[],"ramMb":13824}"#).unwrap();
-        let old = load(&file, 14336, 6144, 0);
+        let old = load(&file, 14336, 6144);
         assert!(old.migrated);
         assert_eq!(old.settings.ram_mb, 6144);
         assert!(old.settings.ram_reviewed);
@@ -538,7 +669,7 @@ mod tests {
         let mut s = old.settings;
         apply_patch(&mut s, SettingsPatch { ram_mb: Some(12288), ..Default::default() }, 14336).unwrap();
         save(&file, &s).unwrap();
-        let kept = load(&file, 14336, 6144, 0);
+        let kept = load(&file, 14336, 6144);
         assert!(!kept.migrated);
         assert_eq!(kept.settings.ram_mb, 12288);
     }

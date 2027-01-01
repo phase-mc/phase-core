@@ -2,6 +2,7 @@
 // поэтому здесь — правдоподобные данные в памяти, чтобы проверять вёрстку всех разделов.
 // В собранном приложении этот модуль не используется (см. ./index.ts).
 import defaultSkin from "../../assets/skins/phase-default.png";
+import { LOGIN_STEPS } from "../login";
 import type {
   ApiError,
   Bootstrap,
@@ -31,6 +32,7 @@ import type {
   InstallStage,
   LanSession,
   LanStatus,
+  LoginStep,
   Mascot,
   Playtime,
   Profile,
@@ -48,11 +50,19 @@ import type {
   WorldInfo,
 } from "./types";
 
-// Параметры предпросмотра: ?onboarding=1 — первый запуск без ников, ?crash=1 — прошлый запуск упал,
+// Параметры предпросмотра: ?onboarding=1 — первый запуск, ?crash=1 — прошлый запуск упал,
 // ?backdrop=moon — фон-луна, ?theme=light, ?accent=ice, ?noworlds=1 — профиль без миров,
 // ?noconfigs=1 — без конфигов, ?nofriends=1 — без друзей, ?playtime=new — учёт времени начат сегодня.
+// Аккаунты: ?signedout — никто не вошёл, ?one — один аккаунт, ?expired — вход активного устарел, ?expired=all — у всех,
+// ?noms — сборка без входа, ?oldnicks — есть прежние ники (?oldnicks=many — восемь), рассказ о них покажется снова.
+// Вход: ?login=browser|xbox|minecraft — застыл на шаге, ?login=<код ошибки> — не удался.
+// Запуск: ?play=<код ошибки> — отказ, ?nonet — игра без связи. Проверка при старте: ?refresh=expired — вход устарел.
+// Перенос прогресса: ?bring=partial|failed|empty или код ошибки.
 let culprit: CulpritSearch | null = null;
 const params = new URLSearchParams(typeof location === "undefined" ? "" : location.search);
+if (params.has("onboarding")) localStorage.removeItem("phase.greeted");
+if (params.has("signedout")) localStorage.setItem("phase.greeted", "1");
+if (params.has("oldnicks")) localStorage.removeItem("phase.oldNicksTold");
 const modProblem = (kind: ModProblem["kind"], name: string, more: Partial<ModProblem>): ModProblem => ({
   kind,
   file: `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.jar`,
@@ -136,15 +146,19 @@ const ROOMS: Record<string, LanSession> = {
   oldguest: { role: "guest", online: true, address: "127.0.0.1:25570", world: "Остров у маяка", mcVersion: "1.20.4", hostName: "Mira" },
 };
 
+const signedOut = params.has("onboarding") || params.has("signedout");
 const settings: Settings = {
   language: params.get("lang") === "en" ? "en" : "ru",
-  accounts: params.has("onboarding")
+  accounts: signedOut
     ? []
     : [
-        { nick: "Phase_Player", uuid: uuidFor("Phase_Player"), addedAt: now - 86_400_000 * 9, kind: "offline" },
-        { nick: "MoonWalker", uuid: uuidFor("MoonWalker"), addedAt: now - 86_400_000 * 2, kind: "offline" },
-      ],
-  activeAccount: params.has("onboarding") ? null : "Phase_Player",
+        { nick: "Phase_Player", uuid: uuidFor("Phase_Player"), addedAt: now - 86_400_000 * 9, needsLogin: params.has("expired") },
+        { nick: "MoonWalker", uuid: uuidFor("MoonWalker"), addedAt: now - 86_400_000 * 2, needsLogin: params.get("expired") === "all" },
+      ].slice(0, params.has("one") ? 1 : 2),
+  activeAccount: signedOut ? null : uuidFor("Phase_Player"),
+  oldNicks: !params.has("oldnicks")
+    ? []
+    : ["Phase_Player", "Steve_2019", ...(params.get("oldnicks") === "many" ? ["Mira", "WWWWWWWWWWWWWWWW", "Kirill_07", "Nova", "Ember", "x_X"] : [])].map((nick) => ({ nick, uuid: uuidFor(`old:${nick}`) })),
   ramMb: 4096,
   gc: "g1",
   extraJvmArgs: "",
@@ -240,6 +254,7 @@ const WORLDS: Record<string, WorldInfo[]> = {
   "pvp-1": [{ folder: "Arena", name: "Тренировочная арена", lastPlayed: now - 3 * D, gameMode: 2, hardcore: false, day: 4, version: "1.21.1", icon: null }],
 };
 let msCancel = () => {};
+const activeAccount = () => settings.accounts.find((a) => a.uuid === settings.activeAccount);
 const BACKUPS: Record<string, WorldBackup[]> = {
   default: params.has("noworlds")
     ? []
@@ -844,39 +859,78 @@ const handlers: Record<string, (a: never) => unknown> = {
         javaVersion: "21.0.7+6",
       },
       microsoftLogin: !params.has("noms"),
+      supportReady: !params.has("nosupport"),
       game,
     }) satisfies Bootstrap,
   settings_update: ({ patch }) => {
     Object.assign(settings, patch);
     return settings;
   },
-  account_add: ({ nick }: { nick: string }) => {
-    if (!NICK.test(nick)) fail("invalid_nick");
-    if (settings.accounts.some((a) => a.nick.toLowerCase() === nick.toLowerCase())) fail("invalid_input", "duplicate");
-    settings.accounts.push({ nick, uuid: uuidFor(nick), addedAt: Date.now(), kind: "offline" });
-    settings.activeAccount ??= nick;
+  account_ms_login: async () => {
+    msCancel();
+    const plan = params.get("login");
+    let cancelled = false;
+    const stop = new Promise<void>((done) => {
+      msCancel = () => {
+        cancelled = true;
+        done();
+      };
+    });
+    for (const step of LOGIN_STEPS) {
+      await delay(step === "browser" ? 60 : 0);
+      if (cancelled) break;
+      emit("auth://step", { step, url: step === "browser" ? "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?client_id=preview" : null });
+      await Promise.race([stop, plan === step ? new Promise(() => {}) : delay(step === "browser" ? 1800 : 900)]);
+      if (cancelled) break;
+    }
+    if (cancelled) fail("auth_cancelled");
+    if (plan && !LOGIN_STEPS.includes(plan as LoginStep["step"])) fail(plan as ApiError["code"], "invalid_grant: HTTP 400");
+    // Повторный вход — тем же ником, иначе первый свободный из предпросмотра.
+    const nick = activeAccount()?.needsLogin
+      ? activeAccount()!.nick
+      : (["Phase_Player", "MoonWalker", "NewMoon"].find((n) => !settings.accounts.some((a) => a.nick === n)) ?? "NewMoon");
+    const uuid = uuidFor(nick);
+    const known = settings.accounts.find((a) => a.uuid === uuid);
+    if (known) known.needsLogin = false;
+    else settings.accounts.push({ nick, uuid, addedAt: Date.now(), needsLogin: false });
+    settings.activeAccount = uuid;
     return settings;
   },
-  account_ms_login: async () => {
-    const ok = await new Promise<boolean>((done) => {
-      msCancel = () => done(false);
-      setTimeout(() => done(true), 2500);
-    });
-    if (!ok) fail("auth_cancelled");
-    if (params.has("nogame")) fail("auth_no_game");
-    const nick = "Moon_Rider";
-    settings.accounts = [...settings.accounts.filter((a) => a.nick !== nick), { nick, uuid: uuidFor(nick), addedAt: Date.now(), kind: "microsoft" }];
-    settings.activeAccount = nick;
+  account_refresh: async () => {
+    await delay(1200);
+    const a = activeAccount();
+    if (a && params.get("refresh") === "expired") a.needsLogin = true;
+    return settings;
+  },
+  account_bring_progress: async ({ oldUuid, profileId }: { oldUuid: string; profileId: string }) => {
+    const a = activeAccount() ?? fail("no_account");
+    if (a.needsLogin) fail("auth_expired");
+    if (game.phase !== "idle") fail("game_running");
+    if (!settings.oldNicks.some((o) => o.uuid === oldUuid)) fail("not_found");
+    const plan = params.get("bring");
+    const worlds = WORLDS[profileId] ?? [];
+    for (const w of worlds) {
+      emit("backup://progress", { profileId, world: w.name, current: 50, total: 100 });
+      await delay(700);
+    }
+    if (plan === "partial") return { worlds: 2, skipped: 1 };
+    if (plan === "failed") return { worlds: 0, skipped: 3 };
+    if (plan === "empty") return { worlds: 0, skipped: 0 };
+    if (plan) fail(plan as ApiError["code"]);
+    return { worlds: worlds.length, skipped: 0 };
+  },
+  old_nick_forget: ({ uuid }: { uuid: string }) => {
+    settings.oldNicks = settings.oldNicks.filter((o) => o.uuid !== uuid);
     return settings;
   },
   account_ms_cancel: () => msCancel(),
-  account_remove: ({ nick }: { nick: string }) => {
-    settings.accounts = settings.accounts.filter((a) => a.nick !== nick);
-    if (settings.activeAccount === nick) settings.activeAccount = settings.accounts[0]?.nick ?? null;
+  account_remove: ({ uuid }: { uuid: string }) => {
+    settings.accounts = settings.accounts.filter((a) => a.uuid !== uuid);
+    if (settings.activeAccount === uuid) settings.activeAccount = settings.accounts[0]?.uuid ?? null;
     return settings;
   },
-  account_set_active: ({ nick }: { nick: string }) => {
-    settings.activeAccount = nick;
+  account_set_active: ({ uuid }: { uuid: string }) => {
+    settings.activeAccount = uuid;
     return settings;
   },
   profiles_list: () => profiles,
@@ -1231,10 +1285,17 @@ const handlers: Record<string, (a: never) => unknown> = {
   cache_clear: () => ({ bytes: 0 }),
   game_play: ({ profileId, quick, anyway }: { profileId: string; quick: QuickPlay | null; anyway?: boolean }) => {
     if (game.phase !== "idle") fail("busy");
+    const account = activeAccount() ?? fail("no_account");
+    if (account.needsLogin) fail("auth_expired");
+    const refused = params.get("play") as ApiError["code"] | null;
+    if (refused) {
+      if (refused === "auth_expired") account.needsLogin = true;
+      fail(refused);
+    }
     if (modProblems.length && !anyway) fail("mods_broken", `Fabric не запустит моды: ${modProblems.map((p) => p.name).join(", ")}`);
     if (quick?.kind === "world" && !(WORLDS[profileId] ?? []).some((w) => w.folder === quick.target)) fail("not_found");
     void runGame(profileId);
-    return { quickPlay: quick !== null && quickPlayIn(profileId) };
+    return { quickPlay: quick !== null && quickPlayIn(profileId), withoutNetwork: params.has("nonet") };
   },
   game_stop: () => {
     stopGame(0, false);
@@ -1257,6 +1318,8 @@ const handlers: Record<string, (a: never) => unknown> = {
   lan_join: ({ invite }: { invite: string }) => {
     if (!/[2-9A-Z]{3}-?[2-9A-Z]{3}$/i.test(invite)) fail("invalid_input");
   },
+  minecraft_site_open: () => window.open("https://www.minecraft.net", "_blank", "noopener"),
+  support_open: () => window.open(`https://core.phase.yeskendir.com/${settings.language === "en" ? "en/" : ""}support/`, "_blank", "noopener"),
   lan_open_site: () => window.open("https://phase.yeskendir.com", "_blank", "noopener"),
 };
 

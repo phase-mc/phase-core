@@ -653,6 +653,10 @@ svg {
   background: color-mix(in srgb, var(--ok) 14%, transparent);
   color: var(--ok-text);
 }
+.badge-warn {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: var(--warn-text);
+}
 .badge-muted {
   background: var(--fill-2);
   color: var(--dust);

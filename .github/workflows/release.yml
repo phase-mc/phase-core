@@ -29,9 +29,10 @@ jobs:
       - name: Launcher installer
         working-directory: launcher
         env:
-          PHASE_MS_CLIENT_ID: ${{ vars.PHASE_MS_CLIENT_ID }} # public app id of the optional Microsoft sign-in; the button is hidden without it
+          PHASE_MS_CLIENT_ID: ${{ vars.PHASE_MS_CLIENT_ID }} # public app id of the Microsoft sign-in; nobody can play without it
           PHASE_UPDATE_PUBKEY: ${{ vars.PHASE_UPDATE_PUBKEY }} # public key of the updates; without it the launcher only opens the release page
         run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and -not $env:PHASE_MS_CLIENT_ID) { throw 'PHASE_MS_CLIENT_ID is not set: nobody could sign in to this build' }
           npm ci
           npm run release
       - name: Collect files and checksums

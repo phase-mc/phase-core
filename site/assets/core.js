@@ -1,7 +1,30 @@
 import { RELEASE_URL } from './release.js';
+import { SUPPORT_URL, CURSEFORGE_URL, HOSTING_URL } from './links.js';
 
 document.documentElement.classList.add('js');
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// The links of assets/links.js. A filled one puts its <template data-when> on the page, with the address in
+// [data-href] and the site's name in [data-host], and takes away the text that held without it (data-unless).
+// This runs first: the header and the rising blocks below count these sections too.
+const secure = (value) => {
+  try { const url = new URL(value); return url.protocol === 'https:' ? url : null; } catch { return null; }
+};
+for (const [name, value] of Object.entries({ support: SUPPORT_URL, curseforge: CURSEFORGE_URL, hosting: HOSTING_URL })) {
+  const url = secure(value);
+  if (!url) continue;
+  for (const t of document.querySelectorAll(`template[data-when="${name}"]`)) {
+    for (const a of t.content.querySelectorAll('[data-href]')) a.href = url.href;
+    for (const el of t.content.querySelectorAll('[data-host]')) el.textContent = url.hostname.replace(/^www\./, '');
+    t.replaceWith(t.content);
+  }
+  for (const el of document.querySelectorAll(`[data-unless="${name}"]`)) el.remove();
+}
+
+// The pages /support/ and /en/support/: the buttons of the launcher and the mod open them, and they go on to the
+// payment service at once. replace() keeps «Back» from returning here and being sent on again.
+const forward = document.querySelector('[data-forward]');
+if (forward) location.replace(forward.href);
 
 // Header: glass once the page moves; the sliding rectangle sits under the section on screen.
 const nav = document.querySelector('.nav');

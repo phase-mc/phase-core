@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -66,6 +67,15 @@ class PultSearchTest {
         assertEquals(SystemPage.LANGUAGE, SearchField.search("english", MODULES, both).get(0).page());
         assertTrue(SearchField.search("ъъъ", MODULES, both).isEmpty());
         assertTrue(LangText.both().stream().noneMatch(l -> l.apply("phase-core.pult.page.language").isEmpty()));
+    }
+
+    @Test
+    void supportPageWaitsForAPlaceToPay() {
+        assertFalse(SystemPage.shown(false).contains(SystemPage.SUPPORT));
+        assertEquals(List.of(SystemPage.values()), SystemPage.shown(true));
+        assertEquals(SystemPage.shown(dev.phasecore.Support.READY), SystemPage.shown());
+        assertEquals("https://core.phase.yeskendir.com/support/", dev.phasecore.Support.page(true));
+        assertEquals("https://core.phase.yeskendir.com/en/support/", dev.phasecore.Support.page(false));
     }
 
     @Test

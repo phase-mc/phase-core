@@ -19,6 +19,7 @@ mod jvm;
 mod lan;
 mod lan_session;
 mod launch;
+mod license;
 mod mc;
 mod mod_groups;
 mod modcheck;
@@ -26,6 +27,7 @@ mod msauth;
 mod mrpack;
 mod nbt;
 mod net;
+mod old_progress;
 mod pack_export;
 mod paths;
 mod playtime;
@@ -45,6 +47,7 @@ mod shortcut;
 mod skins;
 mod sounds;
 mod state;
+mod support;
 mod system;
 mod updates;
 mod util;
@@ -97,11 +100,13 @@ pub fn run() {
             launcher_update_install,
             launcher_update_page,
             settings_update,
-            account_add,
             account_ms_login,
             account_ms_cancel,
+            account_refresh,
             account_remove,
             account_set_active,
+            account_bring_progress,
+            old_nick_forget,
             profiles_list,
             list_game_versions,
             profile_create,
@@ -210,7 +215,9 @@ pub fn run() {
             lan_launch,
             lan_session,
             lan_join,
-            lan_open_site
+            lan_open_site,
+            minecraft_site_open,
+            support_open
         ])
         .run(tauri::generate_context!())
         .expect("error while running Phase Core");
