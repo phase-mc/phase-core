@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Where Minecraft worlds are saved and how to move them</title>
+<meta name="description" content="Where Minecraft Java worlds are saved on PC, Mac and Linux, how to move a world to another computer, launcher or version, and where backups are.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Phase Core">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://core.phase.yeskendir.com/en/guide/worlds/">
+<meta property="og:title" content="Where Minecraft worlds are saved and how to move them">
+<meta property="og:description" content="Where Minecraft Java worlds are saved on PC, Mac and Linux, how to move a world to another computer, launcher or version, and where backups are.">
+<meta property="og:image" content="https://core.phase.yeskendir.com/share-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A player in the Phase hat and moon cape on a cherry hill, next to the words: Phase Core, a Minecraft client with its own launcher">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image:alt" content="A player in the Phase hat and moon cape on a cherry hill, next to the words: Phase Core, a Minecraft client with its own launcher">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0b0d">
+<link rel="canonical" href="https://core.phase.yeskendir.com/en/guide/worlds/">
+<link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/guide/worlds/">
+<link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/guide/worlds/">
+<link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/guide/worlds/">
+<link rel="preload" href="/assets/fonts/unbounded-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/onest-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/core.css">
+<script type="module" src="/assets/core.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="wordmark" href="/en/" aria-label="Phase Core, home">
+      <svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg>
+      <span>Phase <b>Core</b></span>
+    </a>
+    <nav class="nav__links" aria-label="Sections">
+      <span class="nav__pill" aria-hidden="true"></span>
+      <a href="#move">Moving</a>
+      <a href="#where">Folders</a>
+      <a href="#core">In Phase Core</a>
+      <a href="/en/guide/">Guides</a>
+    </nav>
+    <div class="nav__end">
+      <a class="nav__lang" href="/guide/worlds/" hreflang="ru" lang="ru" aria-label="Русская версия">RU</a>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="guide">
+  <section class="sec" aria-labelledby="top-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label"><a href="/en/guide/">Guides</a></span>
+        <h1 class="h-xl" id="top-h">Where Minecraft worlds are saved <span class="dim">and how to move them.</span></h1>
+        <p class="lead">On Windows they are in the folder below, and each folder inside is one world. To move a world, copy its whole folder into the same place on the other side.</p>
+      </div>
+      <pre class="code rise">%appdata%\.minecraft\saves</pre>
+      <p class="note rise">Press Win+R, paste the path and press Enter. This is for Java Edition: Bedrock keeps its worlds differently.</p>
+    </div>
+  </section>
+
+  <section class="sec" id="move" aria-labelledby="move-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Moving</span>
+        <h2 class="h-l" id="move-h">Another computer, <span class="dim">launcher or version.</span></h2>
+      </div>
+      <ol class="steps rise">
+        <li><h3>Close the game</h3><p>While a world is open its files change, and the copy may come out broken.</p></li>
+        <li><h3>Copy the world folder</h3><p>All of it. The file <span class="mono">level.dat</span> should be right inside.</p></li>
+        <li><h3>Paste it into saves</h3><p>On the new computer or in the folder of the other launcher. The world appears in the singleplayer list.</p></li>
+        <li><h3>Check the version</h3><p>Open the world in the same version or a newer one. An older one may fail to open it or break it. A modded world needs the same mods.</p></li>
+      </ol>
+      <p class="note rise">Going to a new version? Make a backup first: without one there is no way back.</p>
+    </div>
+  </section>
+
+  <section class="sec" id="where" aria-labelledby="where-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Folders</span>
+        <h2 class="h-l" id="where-h">Where they are <span class="dim">on each system.</span></h2>
+      </div>
+      <dl class="req rise">
+        <div><dt>Windows</dt><dd><span class="mono">%appdata%&#92;.minecraft&#92;saves</span></dd></div>
+        <div><dt>macOS</dt><dd><span class="mono">~/Library/Application Support/minecraft/saves</span></dd></div>
+        <div><dt>Linux</dt><dd><span class="mono">~/.minecraft/saves</span></dd></div>
+        <div><dt>Another launcher</dt><dd>It has its own folder. Open it from the game: Singleplayer, select the world, Edit, Open World Folder.</dd></div>
+        <div><dt>Backups</dt><dd>Singleplayer, Edit, Make Backup. The archives go to <span class="mono">.minecraft&#92;backups</span>.</dd></div>
+        <div><dt>Server list</dt><dd>It is separate, in the file <span class="mono">servers.dat</span> next to the <span class="mono">saves</span> folder.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="sec" id="core" aria-labelledby="core-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">In Phase Core</span>
+        <h2 class="h-l" id="core-h">Moving and backups <span class="dim">in a few clicks.</span></h2>
+        <p class="lead">The launcher finds the worlds of the official and other launchers, copies them into a profile and leaves the old folder as it is.</p>
+      </div>
+      <div class="pair">
+        <figure class="rise">
+          <div class="frame"><picture><source type="image/avif" srcset="/assets/img/guide-bring-en-640.avif 640w, /assets/img/guide-bring-en-960.avif 960w, /assets/img/guide-bring-en-1440.avif 1440w, /assets/img/guide-bring-en-1920.avif 1920w" sizes="(max-width: 700px) 100vw, 50vw"><img src="/assets/img/guide-bring-en-1440.webp" srcset="/assets/img/guide-bring-en-640.webp 640w, /assets/img/guide-bring-en-960.webp 960w, /assets/img/guide-bring-en-1440.webp 1440w, /assets/img/guide-bring-en-1920.webp 1920w" sizes="(max-width: 700px) 100vw, 50vw" width="1920" height="1200" alt="The “Bring worlds and servers” window in the Phase Core launcher: worlds of the official launcher with checkboxes and the server list" loading="lazy" decoding="async"></picture></div>
+          <figcaption class="cap"><b>Moving</b><span>warns you if the world is newer than the profile</span></figcaption>
+        </figure>
+        <figure class="rise">
+          <div class="frame"><picture><source type="image/avif" srcset="/assets/img/guide-worlds-en-640.avif 640w, /assets/img/guide-worlds-en-960.avif 960w, /assets/img/guide-worlds-en-1440.avif 1440w, /assets/img/guide-worlds-en-1920.avif 1920w" sizes="(max-width: 700px) 100vw, 50vw"><img src="/assets/img/guide-worlds-en-1440.webp" srcset="/assets/img/guide-worlds-en-640.webp 640w, /assets/img/guide-worlds-en-960.webp 960w, /assets/img/guide-worlds-en-1440.webp 1440w, /assets/img/guide-worlds-en-1920.webp 1920w" sizes="(max-width: 700px) 100vw, 50vw" width="1920" height="1200" alt="The Worlds tab in the Phase Core launcher: the worlds of a profile and the time of the last backup of each" loading="lazy" decoding="async"></picture></div>
+          <figcaption class="cap"><b>Backups</b><span>made on their own before mod updates and version changes</span></figcaption>
+        </figure>
+      </div>
+      <p class="note rise">The launcher keeps the three latest automatic backups of every world and never deletes the ones you made. A restore can be undone too.</p>
+      <p class="act rise"><a class="btn btn--sun" href="/en/download/">Get Phase Core</a></p>
+    </div>
+  </section>
+
+  <section class="sec" id="faq" aria-labelledby="faq-h">
+    <div class="wrap faq">
+      <div class="rise">
+        <span class="label">Questions</span>
+        <h2 class="h-l" id="faq-h">Worlds <span class="dim">in short.</span></h2>
+      </div>
+      <div class="rise">
+        <details><summary>I copied a world but it is not in the list.</summary><p>Most likely you have a folder inside a folder. The path should be <span class="mono">saves&#92;World&#92;level.dat</span> with nothing in between.</p></details>
+        <details><summary>How do I send a world to a friend?</summary><p>Close the game, zip the world folder and send it. Your friend unpacks it into their <span class="mono">saves</span> folder.</p></details>
+        <details><summary>Can I get a deleted world back?</summary><p>The game deletes a world at once, past the Recycle Bin. Only a backup brings it back. In Phase Core a deleted world goes to the Windows Recycle Bin.</p></details>
+        <details><summary>How do I restore a world from a backup?</summary><p>Unpack the archive from <span class="mono">backups</span> into <span class="mono">saves</span>. Rename the broken world first so that you do not lose it.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec sec--tight" id="more" aria-labelledby="more-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Guides</span>
+        <h2 class="h-l" id="more-h">More <span class="dim">guides.</span></h2>
+      </div>
+      <div class="row3 rise">
+        <a class="cell" href="/en/guide/motion-blur/"><h3>Motion blur</h3><p>How to turn it on with a mod or a shader, and how to get rid of it.</p></a>
+        <a class="cell" href="/en/guide/crash/"><h3>Which mod crashes the game</h3><p>Where the crash report is, and how to find the faulty mod without one.</p></a>
+        <a class="cell" href="/en/guide/fps/"><h3>How to get more FPS</h3><p>Settings, optimization mods and memory. For low-end PCs and laptops.</p></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot__top">
+      <div class="foot__brand">
+        <a class="wordmark" href="/en/"><svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg><span>Phase <b>Core</b></span></a>
+        <p class="foot__tag">A Minecraft client with its own launcher. Free and open source.</p>
+      </div>
+      <div><h3>In game</h3><ul><li><a href="/en/#game">Console</a></li><li><a href="/en/#combat">Combat</a></li><li><a href="/en/#look">Looks</a></li><li><a href="/en/#hud">HUD</a></li></ul></div>
+      <div><h3>Download</h3><ul><li><a href="/en/download/#download">For Windows</a></li><li><a href="/en/download/#first-run">First launch</a></li><li><a href="/en/download/#verify">Checking a build</a></li></ul></div>
+      <div><h3>Project</h3><ul><li><a href="https://github.com/phase-mc/phase-core">Source code</a></li><li><a href="/en/#faq">Questions</a></li><li><a href="https://phase.yeskendir.com">Phase LAN</a></li><li><a href="/en/guide/">Guides</a></li><li><a href="/en/server/">Server for friends</a></li><li><a href="/guide/worlds/" hreflang="ru" lang="ru">Русский</a></li></ul></div>
+    </div>
+    <div class="foot__bottom">
+      <span>© 2026 Phase Core · GPL-3.0</span>
+      <span>Phase Core is an unofficial product for Minecraft, not connected with Mojang or Microsoft.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Как поднять FPS в Minecraft Java: настройки и моды</title>
+<meta name="description" content="Как поднять FPS в Minecraft на слабом ПК и ноутбуке: какие настройки менять первыми, какие моды ставить и сколько памяти выделить игре.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Phase Core">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:url" content="https://core.phase.yeskendir.com/guide/fps/">
+<meta property="og:title" content="Как поднять FPS в Minecraft Java: настройки и моды">
+<meta property="og:description" content="Как поднять FPS в Minecraft на слабом ПК и ноутбуке: какие настройки менять первыми, какие моды ставить и сколько памяти выделить игре.">
+<meta property="og:image" content="https://core.phase.yeskendir.com/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Игрок в шляпе Phase и плаще с луной на вишнёвом холме, рядом надпись: Phase Core, клиент Minecraft со своим лаунчером">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image:alt" content="Игрок в шляпе Phase и плаще с луной на вишнёвом холме, рядом надпись: Phase Core, клиент Minecraft со своим лаунчером">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0b0d">
+<link rel="canonical" href="https://core.phase.yeskendir.com/guide/fps/">
+<link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/guide/fps/">
+<link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/guide/fps/">
+<link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/guide/fps/">
+<link rel="preload" href="/assets/fonts/unbounded-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/onest-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/core.css">
+<script type="module" src="/assets/core.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">К содержанию</a>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="wordmark" href="/" aria-label="Phase Core, на главную">
+      <svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg>
+      <span>Phase <b>Core</b></span>
+    </a>
+    <nav class="nav__links" aria-label="Разделы">
+      <span class="nav__pill" aria-hidden="true"></span>
+      <a href="#settings">Настройки</a>
+      <a href="#mods">Моды</a>
+      <a href="#computer">Компьютер</a>
+      <a href="#core">В Phase Core</a>
+      <a href="/guide/">Гайды</a>
+    </nav>
+    <div class="nav__end">
+      <a class="nav__lang" href="/en/guide/fps/" hreflang="en" lang="en" aria-label="English version">EN</a>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="guide">
+  <section class="sec" aria-labelledby="top-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label"><a href="/guide/">Гайды</a></span>
+        <h1 class="h-xl" id="top-h">Как поднять FPS <span class="dim">в Minecraft Java.</span></h1>
+        <p class="lead">Начните с трёх вещей: уменьшите прорисовку, поставьте моды оптимизации для своей версии и проверьте, что игра работает на мощной видеокарте.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="settings" aria-labelledby="settings-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Настройки графики</span>
+        <h2 class="h-l" id="settings-h">Что менять <span class="dim">первым.</span></h2>
+      </div>
+      <ol class="steps rise">
+        <li><h3>Прорисовка и симуляция</h3><p>Поставьте прорисовку 8–10 чанков, симуляцию 5–6. С этих двух ползунков стоит начинать.</p></li>
+        <li><h3>Шейдеры</h3><p>Отключите и сравните. В нашей сцене на 1.21.1 (RTX 3050 Laptop, 1080p) было 598 FPS без шейдера и 145 с Complementary. <a href="https://github.com/phase-mc/phase-core/blob/main/docs/checks/v0.4-live.md">Как мерили</a>.</p></li>
+        <li><h3>V-Sync и частота кадров</h3><p>V-Sync не даёт FPS подняться выше частоты экрана. Выключите, если упираетесь в 60. Если картинка начала рваться, верните.</p></li>
+        <li><h3>Облака, частицы, сущности</h3><p>Облака выключите, частиц поставьте меньше, «До сущности» убавьте. Помогает на фермах и в больших постройках.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="sec" id="mods" aria-labelledby="mods-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Моды на FPS</span>
+        <h2 class="h-l" id="mods-h">Какие моды <span class="dim">ставить.</span></h2>
+        <p class="lead">Все они есть для Fabric и лежат на Modrinth. Берите файл ровно для своей версии: 1.20.1, 1.21.4 и 1.21.11 это разные файлы.</p>
+      </div>
+      <dl class="req rise">
+        <div><dt>Sodium</dt><dd>По-новому рисует мир. Начните с него.</dd></div>
+        <div><dt>Lithium</dt><dd>Ускоряет расчёты мира: существ, блоки, физику.</dd></div>
+        <div><dt>ImmediatelyFast</dt><dd>Быстрее рисует интерфейс, текст и мелкие предметы.</dd></div>
+        <div><dt>Entity Culling</dt><dd>Не рисует существ и сундуки, которых за стеной не видно.</dd></div>
+        <div><dt>FerriteCore</dt><dd>Уменьшает расход памяти.</dd></div>
+        <div><dt>ModernFix</dt><dd>Ускоряет запуск игры и тоже бережёт память.</dd></div>
+        <div><dt>Dynamic FPS</dt><dd>Снижает нагрузку, пока окно игры свёрнуто.</dd></div>
+        <div><dt>More Culling</dt><dd>Убирает лишние грани, например у листвы.</dd></div>
+        <div><dt>Iris</dt><dd>Нужен только для шейдеров. Работает вместе с Sodium.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="sec" id="computer" aria-labelledby="computer-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Компьютер и память</span>
+        <h2 class="h-l" id="computer-h">Проверьте <span class="dim">сам компьютер.</span></h2>
+      </div>
+      <dl class="req rise">
+        <div><dt>Ноутбук с двумя видеокартами</dt><dd>Параметры Windows, «Система», «Дисплей», «Графика». Добавьте <span class="mono">javaw.exe</span>, на котором идёт игра, и выберите высокую производительность.</dd></div>
+        <div><dt>Сколько памяти</dt><dd>Обычно хватает 4–6 ГБ. С шейдерами на компьютере с 16 ГБ можно 6–8. Больше не значит быстрее: паузы становятся длиннее.</dd></div>
+        <div><dt>Где её менять</dt><dd>В официальном лаунчере откройте «Установки», свою версию и её дополнительные параметры, поле с аргументами JVM. <span class="mono">-Xmx4G</span> означает 4 ГБ.</dd></div>
+        <div><dt>Рывки при загрузке чанков</dt><dd>Уменьшите прорисовку и закройте браузер. Полезно держать игру на SSD.</dd></div>
+        <div><dt>Питание</dt><dd>Ноутбук от батареи работает медленнее. Подключите зарядку.</dd></div>
+        <div><dt>Драйвер</dt><dd>Обновите его с сайта NVIDIA, AMD или Intel.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="sec" id="core" aria-labelledby="core-h">
+    <div class="wrap split">
+      <div class="split__words rise">
+        <span class="label">В Phase Core</span>
+        <h2 class="h-l" id="core-h">Моды на FPS <span class="dim">уже внутри.</span></h2>
+        <p class="lead">Лаунчер сам подбирает их под версию игры, ставит и обновляет при запуске.</p>
+        <ul class="points">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>До 13 модов</b><span>Список выше, Fabric API и ещё несколько небольших. Если какого-то нет под вашу версию игры, лаунчер ставит остальные.</span></div></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Три пресета</b><span>«Максимум FPS», «Баланс» и «С шейдерами». Меняются в настройках профиля.</span></div></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Совет по памяти</b><span>Лаунчер смотрит, сколько ОЗУ в компьютере, и подсказывает, сколько отдать игре.</span></div></li>
+        </ul>
+          <p class="note">Прибавку в цифрах не обещаем: она зависит от компьютера, мира и настроек.</p>
+        <p><a class="btn btn--sun" href="/download/">Скачать Phase Core</a></p>
+      </div>
+      <figure class="rise">
+        <div class="frame"><picture><source type="image/avif" srcset="/assets/img/guide-core-ru-640.avif 640w, /assets/img/guide-core-ru-960.avif 960w, /assets/img/guide-core-ru-1440.avif 1440w, /assets/img/guide-core-ru-1920.avif 1920w" sizes="(max-width: 1100px) 100vw, 58vw"><img src="/assets/img/guide-core-ru-1440.webp" srcset="/assets/img/guide-core-ru-640.webp 640w, /assets/img/guide-core-ru-960.webp 960w, /assets/img/guide-core-ru-1440.webp 1440w, /assets/img/guide-core-ru-1920.webp 1920w" sizes="(max-width: 1100px) 100vw, 58vw" width="1920" height="1200" alt="Страница профиля в лаунчере Phase Core: список FPS-ядра с Sodium, Lithium, FerriteCore и другими модами" loading="lazy" decoding="async"></picture></div>
+        <figcaption class="cap"><span>FPS-ядро на странице профиля.</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="sec" id="faq" aria-labelledby="faq-h">
+    <div class="wrap faq">
+      <div class="rise">
+        <span class="label">Вопросы</span>
+        <h2 class="h-l" id="faq-h">Коротко <span class="dim">про лаги.</span></h2>
+      </div>
+      <div class="rise">
+        <details><summary>Почему лагает на мощном ПК?</summary><p>Чаще всего игра запустилась на встроенной видеокарте, стоит огромная прорисовка или включён шейдер. Проверьте эти три вещи в таком порядке.</p></details>
+        <details><summary>FPS высокий, а игра дёргается. Почему?</summary><p>Если сломанные блоки появляются снова, а мобы замирают, не успевает сервер или расчёт мира. Настройки графики тут не помогут: убавьте симуляцию, а на чужом сервере остаётся ждать.</p></details>
+        <details><summary>Как поднять FPS с шейдерами?</summary><p>Возьмите лёгкий профиль в настройках самого шейдерпака, уменьшите в нём тени и отражения и убавьте прорисовку.</p></details>
+        <details><summary>Можно ли ставить эти моды на сервер?</summary><p>Моды на картинку работают только у вас, серверу они не нужны. Правила сервера всё равно прочитайте: они бывают разные.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec sec--tight" id="more" aria-labelledby="more-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Гайды</span>
+        <h2 class="h-l" id="more-h">Ещё <span class="dim">по игре.</span></h2>
+      </div>
+      <div class="row3 rise">
+        <a class="cell" href="/guide/death/"><h3>Как найти место смерти</h3><p>Команда, возвратный компас или метка, которая ставится сама.</p></a>
+        <a class="cell" href="/guide/worlds/"><h3>Где хранятся миры</h3><p>Как перенести мир на другой ПК или в другой лаунчер и сделать копию.</p></a>
+        <a class="cell" href="/guide/motion-blur/"><h3>Размытие в движении</h3><p>Как включить motion blur модом или шейдером и как его убрать.</p></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot__top">
+      <div class="foot__brand">
+        <a class="wordmark" href="/"><svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg><span>Phase <b>Core</b></span></a>
+        <p class="foot__tag">Клиент Minecraft со своим лаунчером. Бесплатно и с открытым кодом.</p>
+      </div>
+      <div><h3>В игре</h3><ul><li><a href="/#game">Пульт</a></li><li><a href="/#combat">Бой</a></li><li><a href="/#look">Облик</a></li><li><a href="/#hud">HUD</a></li></ul></div>
+      <div><h3>Скачать</h3><ul><li><a href="/download/#download">Для Windows</a></li><li><a href="/download/#first-run">Первый запуск</a></li><li><a href="/download/#verify">Проверка сборки</a></li></ul></div>
+      <div><h3>Проект</h3><ul><li><a href="https://github.com/phase-mc/phase-core">Исходный код</a></li><li><a href="/#faq">Вопросы</a></li><li><a href="https://phase.yeskendir.com">Phase LAN</a></li><li><a href="/guide/">Гайды</a></li><li><a href="/server/">Сервер для друзей</a></li><li><a href="/en/guide/fps/" hreflang="en" lang="en">English</a></li></ul></div>
+    </div>
+    <div class="foot__bottom">
+      <span>© 2026 Phase Core · GPL-3.0</span>
+      <span>Phase Core — неофициальный продукт для Minecraft, не связан с Mojang и Microsoft.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

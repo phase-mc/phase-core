@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Какой мод крашит Minecraft: как найти виновный</title>
+<meta name="description" content="Minecraft вылетает с модами? Где лежит отчёт о сбое, что в нём искать и как найти виновный мод делением пополам, если отчёта нет.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Phase Core">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:url" content="https://core.phase.yeskendir.com/guide/crash/">
+<meta property="og:title" content="Какой мод крашит Minecraft: как найти виновный">
+<meta property="og:description" content="Minecraft вылетает с модами? Где лежит отчёт о сбое, что в нём искать и как найти виновный мод делением пополам, если отчёта нет.">
+<meta property="og:image" content="https://core.phase.yeskendir.com/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Игрок в шляпе Phase и плаще с луной на вишнёвом холме, рядом надпись: Phase Core, клиент Minecraft со своим лаунчером">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image:alt" content="Игрок в шляпе Phase и плаще с луной на вишнёвом холме, рядом надпись: Phase Core, клиент Minecraft со своим лаунчером">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0b0d">
+<link rel="canonical" href="https://core.phase.yeskendir.com/guide/crash/">
+<link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/guide/crash/">
+<link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/guide/crash/">
+<link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/guide/crash/">
+<link rel="preload" href="/assets/fonts/unbounded-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/onest-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/core.css">
+<script type="module" src="/assets/core.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">К содержанию</a>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="wordmark" href="/" aria-label="Phase Core, на главную">
+      <svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg>
+      <span>Phase <b>Core</b></span>
+    </a>
+    <nav class="nav__links" aria-label="Разделы">
+      <span class="nav__pill" aria-hidden="true"></span>
+      <a href="#report">Отчёт</a>
+      <a href="#halves">Деление пополам</a>
+      <a href="#causes">Причины</a>
+      <a href="#core">В Phase Core</a>
+      <a href="/guide/">Гайды</a>
+    </nav>
+    <div class="nav__end">
+      <a class="nav__lang" href="/en/guide/crash/" hreflang="en" lang="en" aria-label="English version">EN</a>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="guide">
+  <section class="sec" aria-labelledby="top-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label"><a href="/guide/">Гайды</a></span>
+        <h1 class="h-xl" id="top-h">Какой мод крашит Minecraft <span class="dim">и как его найти.</span></h1>
+        <p class="lead">Откройте последний отчёт о сбое: часто мод назван прямо в нём. Если отчёта нет, отключите половину модов и запустите игру снова. Так виновный находится за несколько запусков.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="report" aria-labelledby="report-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Сначала отчёт</span>
+        <h2 class="h-l" id="report-h">Что написано <span class="dim">в отчёте о сбое.</span></h2>
+      </div>
+      <ol class="steps rise">
+        <li><h3>Откройте папку игры</h3><p>Нажмите Win+R и введите <span class="mono">%appdata%&#92;.minecraft</span>. У других лаунчеров папка своя, её открывает кнопка в настройках сборки.</p></li>
+        <li><h3>Найдите свежий файл</h3><p>Он лежит в папке <span class="mono">crash-reports</span>. Если там пусто, откройте <span class="mono">logs&#92;latest.log</span> и листайте с конца.</p></li>
+        <li><h3>Прочитайте начало</h3><p>Строка <span class="mono">Description</span> говорит, на чём игра остановилась. Ниже ищите названия модов. Строки вида <span class="mono">имя.mixins.json</span> тоже указывают на мод.</p></li>
+        <li><h3>Проверьте догадку</h3><p>Уберите этот мод из папки <span class="mono">mods</span> и запустите игру. Вылет пропал, значит, нашли.</p></li>
+      </ol>
+      <p class="note rise">Чтобы отключить мод и не удалять его, допишите в конец имени файла <span class="mono">.disabled</span>.</p>
+    </div>
+  </section>
+
+  <section class="sec" id="halves" aria-labelledby="halves-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Если отчёт молчит</span>
+        <h2 class="h-l" id="halves-h">Делите моды <span class="dim">пополам.</span></h2>
+        <p class="lead">Каждый запуск отсекает половину списка. Среди двадцати модов виновный находится не больше чем за пять проверок.</p>
+      </div>
+      <ol class="steps rise">
+        <li><h3>Берегите мир</h3><p>Проверяйте на новом мире или на копии. Если открыть старый мир без мода, блоки и предметы этого мода пропадут.</p></li>
+        <li><h3>Уберите половину</h3><p>Перенесите половину файлов из <span class="mono">mods</span> в другую папку. Fabric API и библиотеки оставьте: без них не запустятся остальные.</p></li>
+        <li><h3>Запустите и повторите</h3><p>Сделайте то, на чём игра ломалась. Вылет остался: виновный среди включённых. Пропал: среди убранных.</p></li>
+        <li><h3>Делите дальше</h3><p>Возьмите подозрительную половину и снова разделите её. В конце верните всё остальное на место.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="sec" id="causes" aria-labelledby="causes-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Частые причины</span>
+        <h2 class="h-l" id="causes-h">Что ломается <span class="dim">чаще всего.</span></h2>
+      </div>
+      <dl class="req rise">
+        <div><dt>Мод для другой версии</dt><dd>Версия игры должна быть в списке на странице мода. Мод для 1.21.1 не обязан работать на 1.21.4.</dd></div>
+        <div><dt>Нет библиотеки</dt><dd>Многим модам нужен Fabric API. Загрузчик сам пишет, чего не хватает: ищите в логе <span class="mono">Incompatible mods found!</span></dd></div>
+        <div><dt>Не та Java</dt><dd>Для 1.20.1–1.20.4 нужна Java 17, для 1.20.5–1.21.11 Java 21, для 26.x Java 25.</dd></div>
+        <div><dt>Мало памяти</dt><dd>В логе есть <span class="mono">OutOfMemoryError</span>. Добавьте игре памяти: <a href="/guide/fps/#computer">сколько и где</a>.</dd></div>
+        <div><dt>Код ошибки 1</dt><dd>Он говорит только о том, что игра закрылась с ошибкой. Причину ищите в отчёте или в логе.</dd></div>
+        <div><dt>Код -1073741819</dt><dd>Это ошибка доступа к памяти, причин у неё много. <a href="https://hopper.minecraft.net/help/exit-code/code-1073741819/">Mojang советует</a> обновить драйвер видеокарты и переустановить Java.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="sec" id="core" aria-labelledby="core-h">
+    <div class="wrap split">
+      <div class="split__words rise">
+        <span class="label">В Phase Core</span>
+        <h2 class="h-l" id="core-h">Лаунчер ищет <span class="dim">виновного сам.</span></h2>
+        <p class="lead">Он включает и отключает моды за вас, а вы отвечаете на один вопрос: осталась ли проблема.</p>
+        <ul class="points">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Читает отчёт</b><span>После вылета показывает мод, который назван в отчёте. Отключить его можно одной кнопкой и так же вернуть.</span></div></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Проверяет до запуска</b><span>Предупреждает, если моду не хватает библиотеки, не подходит версия или два мода мешают друг другу.</span></div></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Делит пополам</b><span>Кнопка «…» у профиля, пункт «Найти виновный мод». В конце остальные моды возвращаются как были.</span></div></li>
+        </ul>
+        <p><a class="btn btn--sun" href="/download/">Скачать Phase Core</a></p>
+      </div>
+      <figure class="rise">
+        <div class="frame"><picture><source type="image/avif" srcset="/assets/img/guide-culprit-ru-640.avif 640w, /assets/img/guide-culprit-ru-960.avif 960w, /assets/img/guide-culprit-ru-1440.avif 1440w, /assets/img/guide-culprit-ru-1920.avif 1920w" sizes="(max-width: 1100px) 100vw, 58vw"><img src="/assets/img/guide-culprit-ru-1440.webp" srcset="/assets/img/guide-culprit-ru-640.webp 640w, /assets/img/guide-culprit-ru-960.webp 960w, /assets/img/guide-culprit-ru-1440.webp 1440w, /assets/img/guide-culprit-ru-1920.webp 1920w" sizes="(max-width: 1100px) 100vw, 58vw" width="1920" height="1200" alt="Лаунчер Phase Core ищет виновный мод: половина подозреваемых выключена, кнопки «Да, осталась» и «Нет, всё работает»" loading="lazy" decoding="async"></picture></div>
+        <figcaption class="cap"><span>Страница профиля во время поиска.</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="sec" id="faq" aria-labelledby="faq-h">
+    <div class="wrap faq">
+      <div class="rise">
+        <span class="label">Вопросы</span>
+        <h2 class="h-l" id="faq-h">Коротко <span class="dim">о вылетах.</span></h2>
+      </div>
+      <div class="rise">
+        <details><summary>Minecraft вылетает без ошибки. Куда смотреть?</summary><p>В <span class="mono">logs&#92;latest.log</span>: последние строки показывают, на чём игра остановилась. Если рядом с папкой <span class="mono">mods</span> появился файл <span class="mono">hs_err_pid</span>, упала сама Java. Тогда начните с драйвера видеокарты.</p></details>
+        <details><summary>Вылетает при создании или загрузке мира.</summary><p>Первыми проверьте моды и датапаки, которые меняют генерацию, биомы и существ. Попробуйте создать обычный новый мир: если он открывается, дело в старом мире или его датапаках.</p></details>
+        <details><summary>Вылетает сразу при запуске.</summary><p>Чаще всего не хватает библиотеки или мод сделан для другой версии. Загрузчик пишет об этом в окне или в логе.</p></details>
+        <details><summary>Как проверить, что виноваты именно моды?</summary><p>Уберите из папки <span class="mono">mods</span> всё и запустите игру. Если она всё равно вылетает, моды ни при чём: проверьте драйвер, Java и память.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec sec--tight" id="more" aria-labelledby="more-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Гайды</span>
+        <h2 class="h-l" id="more-h">Ещё <span class="dim">по игре.</span></h2>
+      </div>
+      <div class="row3 rise">
+        <a class="cell" href="/guide/fps/"><h3>Как поднять FPS</h3><p>Настройки, моды оптимизации и память. Для слабого ПК и ноутбука.</p></a>
+        <a class="cell" href="/guide/death/"><h3>Как найти место смерти</h3><p>Команда, возвратный компас или метка, которая ставится сама.</p></a>
+        <a class="cell" href="/guide/worlds/"><h3>Где хранятся миры</h3><p>Как перенести мир на другой ПК или в другой лаунчер и сделать копию.</p></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot__top">
+      <div class="foot__brand">
+        <a class="wordmark" href="/"><svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg><span>Phase <b>Core</b></span></a>
+        <p class="foot__tag">Клиент Minecraft со своим лаунчером. Бесплатно и с открытым кодом.</p>
+      </div>
+      <div><h3>В игре</h3><ul><li><a href="/#game">Пульт</a></li><li><a href="/#combat">Бой</a></li><li><a href="/#look">Облик</a></li><li><a href="/#hud">HUD</a></li></ul></div>
+      <div><h3>Скачать</h3><ul><li><a href="/download/#download">Для Windows</a></li><li><a href="/download/#first-run">Первый запуск</a></li><li><a href="/download/#verify">Проверка сборки</a></li></ul></div>
+      <div><h3>Проект</h3><ul><li><a href="https://github.com/phase-mc/phase-core">Исходный код</a></li><li><a href="/#faq">Вопросы</a></li><li><a href="https://phase.yeskendir.com">Phase LAN</a></li><li><a href="/guide/">Гайды</a></li><li><a href="/server/">Сервер для друзей</a></li><li><a href="/en/guide/crash/" hreflang="en" lang="en">English</a></li></ul></div>
+    </div>
+    <div class="foot__bottom">
+      <span>© 2026 Phase Core · GPL-3.0</span>
+      <span>Phase Core — неофициальный продукт для Minecraft, не связан с Mojang и Microsoft.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

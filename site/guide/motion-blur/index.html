@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Размытие в движении в Minecraft: включить и выключить</title>
+<meta name="description" content="Как включить размытие в движении (motion blur) в Minecraft Java 1.20.1, 1.21.11 и 26.x, чем помогут мод и шейдер и как убрать размытие.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Phase Core">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:url" content="https://core.phase.yeskendir.com/guide/motion-blur/">
+<meta property="og:title" content="Размытие в движении в Minecraft: включить и выключить">
+<meta property="og:description" content="Как включить размытие в движении (motion blur) в Minecraft Java 1.20.1, 1.21.11 и 26.x, чем помогут мод и шейдер и как убрать размытие.">
+<meta property="og:image" content="https://core.phase.yeskendir.com/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Игрок в шляпе Phase и плаще с луной на вишнёвом холме, рядом надпись: Phase Core, клиент Minecraft со своим лаунчером">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image:alt" content="Игрок в шляпе Phase и плаще с луной на вишнёвом холме, рядом надпись: Phase Core, клиент Minecraft со своим лаунчером">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0b0d">
+<link rel="canonical" href="https://core.phase.yeskendir.com/guide/motion-blur/">
+<link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/guide/motion-blur/">
+<link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/guide/motion-blur/">
+<link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/guide/motion-blur/">
+<link rel="preload" href="/assets/fonts/unbounded-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/onest-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/core.css">
+<script type="module" src="/assets/core.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">К содержанию</a>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="wordmark" href="/" aria-label="Phase Core, на главную">
+      <svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg>
+      <span>Phase <b>Core</b></span>
+    </a>
+    <nav class="nav__links" aria-label="Разделы">
+      <span class="nav__pill" aria-hidden="true"></span>
+      <a href="#look">Как выглядит</a>
+      <a href="#on">Включить</a>
+      <a href="#off">Выключить</a>
+      <a href="#core">В Phase Core</a>
+      <a href="/guide/">Гайды</a>
+    </nav>
+    <div class="nav__end">
+      <a class="nav__lang" href="/en/guide/motion-blur/" hreflang="en" lang="en" aria-label="English version">EN</a>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="guide">
+  <section class="sec" aria-labelledby="top-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label"><a href="/guide/">Гайды</a></span>
+        <h1 class="h-xl" id="top-h">Размытие в движении <span class="dim">в Minecraft Java.</span></h1>
+        <p class="lead">В настройках самой игры его нет: размытие добавляет мод или шейдерпак. Если картинка смазывается, а вы этого не просили, ищите настройку там же.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="look" aria-labelledby="look-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Как выглядит</span>
+        <h2 class="h-l" id="look-h">Один и тот же <span class="dim">поворот камеры.</span></h2>
+      </div>
+      <div class="pair">
+        <figure class="rise">
+          <div class="frame"><picture><source type="image/avif" srcset="/assets/img/guide-blur-off-640.avif 640w, /assets/img/guide-blur-off-960.avif 960w, /assets/img/guide-blur-off-1440.avif 1440w, /assets/img/guide-blur-off-1920.avif 1920w" sizes="(max-width: 700px) 100vw, 50vw"><img src="/assets/img/guide-blur-off-1440.webp" srcset="/assets/img/guide-blur-off-640.webp 640w, /assets/img/guide-blur-off-960.webp 960w, /assets/img/guide-blur-off-1440.webp 1440w, /assets/img/guide-blur-off-1920.webp 1920w" sizes="(max-width: 700px) 100vw, 50vw" width="1920" height="1200" alt="Дом в Minecraft во время поворота камеры, размытие выключено: все блоки резкие" loading="lazy" decoding="async"></picture></div>
+          <figcaption class="cap"><b>Без размытия</b><span>каждый кадр резкий</span></figcaption>
+        </figure>
+        <figure class="rise">
+          <div class="frame"><picture><source type="image/avif" srcset="/assets/img/guide-blur-on-640.avif 640w, /assets/img/guide-blur-on-960.avif 960w, /assets/img/guide-blur-on-1440.avif 1440w, /assets/img/guide-blur-on-1920.avif 1920w" sizes="(max-width: 700px) 100vw, 50vw"><img src="/assets/img/guide-blur-on-1440.webp" srcset="/assets/img/guide-blur-on-640.webp 640w, /assets/img/guide-blur-on-960.webp 960w, /assets/img/guide-blur-on-1440.webp 1440w, /assets/img/guide-blur-on-1920.webp 1920w" sizes="(max-width: 700px) 100vw, 50vw" width="1920" height="1200" alt="Тот же дом во время того же поворота с размытием Phase Core: мир смазан по движению, прицел резкий" loading="lazy" decoding="async"></picture></div>
+          <figcaption class="cap"><b>С размытием</b><span>мир смазан, прицел резкий</span></figcaption>
+        </figure>
+      </div>
+      <p class="note rise">Кадры из игры с Phase Core и шейдером Complementary. Когда камера стоит, разницы нет.</p>
+    </div>
+  </section>
+
+  <section class="sec" id="on" aria-labelledby="on-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Как включить</span>
+        <h2 class="h-l" id="on-h">Мод <span class="dim">или шейдер.</span></h2>
+      </div>
+      <ol class="steps steps--3 rise">
+        <li><h3>Шейдерпак</h3><p>Во многих есть пункт Motion Blur. Откройте «Настройки графики», шейдеры, настройки пака и поищите его среди эффектов камеры.</p></li>
+        <li><h3>Отдельный мод</h3><p>Поищите motion blur на Modrinth и выберите файл для своей версии и загрузчика. Мод для 1.21.1 на 1.21.11 может не запуститься.</p></li>
+        <li><h3>Phase Core</h3><p>Правый Shift открывает Пульт. Раздел «Мир», модуль «Размытие». Работает и без шейдеров.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="sec" id="off" aria-labelledby="off-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Как выключить</span>
+        <h2 class="h-l" id="off-h">Если размытие <span class="dim">мешает.</span></h2>
+      </div>
+      <dl class="req rise">
+        <div><dt>В шейдерпаке</dt><dd>Выключите Motion Blur в настройках пака. Там же бывает Depth of Field: он размывает дальний план.</dd></div>
+        <div><dt>В меню игры</dt><dd>«Размытие фона» в специальных возможностях относится только к меню. Поставьте ноль, если оно раздражает.</dd></div>
+        <div><dt>Качается картинка</dt><dd>Это не размытие. Выключите «Покачивание камеры» и убавьте «Эффекты укачивания».</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="sec" id="core" aria-labelledby="core-h">
+    <div class="wrap split">
+      <div class="split__words rise">
+        <span class="label">В Phase Core</span>
+        <h2 class="h-l" id="core-h">Модуль <span class="dim">«Размытие».</span></h2>
+        <p class="lead">Мягкий след появляется, когда движется камера. Сначала модуль выключен, включаете его вы.</p>
+        <ul class="points">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>HUD остаётся резким</b><span>Прицел, чат, инвентарь и меню не смазываются.</span></div></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Сила от 10 до 100 %</b><span>По умолчанию 50 %. Если устают глаза, убавьте.</span></div></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>С шейдерами и без</b><span>Модуль есть во всех версиях мода: от 1.20.1 до 26.4.1.</span></div></li>
+        </ul>
+          <p class="note">В нашей сцене на 1.21.8 (RTX 3050 Laptop) размытие добавило около 0,2 мс к кадру. Слабые видеокарты мы не мерили.</p>
+        <p><a class="btn btn--sun" href="/download/">Скачать Phase Core</a></p>
+      </div>
+      <figure class="rise">
+        <div class="frame"><picture><source type="image/avif" srcset="/assets/img/pult-640.avif 640w, /assets/img/pult-960.avif 960w, /assets/img/pult-1440.avif 1440w, /assets/img/pult-1920.avif 1920w" sizes="(max-width: 1100px) 100vw, 58vw"><img src="/assets/img/pult-1440.webp" srcset="/assets/img/pult-640.webp 640w, /assets/img/pult-960.webp 960w, /assets/img/pult-1440.webp 1440w, /assets/img/pult-1920.webp 1920w" sizes="(max-width: 1100px) 100vw, 58vw" width="1920" height="1200" alt="Пульт Phase Core поверх игры: слева разделы, в середине карточки модулей, справа настройки выбранного" loading="lazy" decoding="async"></picture></div>
+        <figcaption class="cap"><span>Пульт открывается правым Shift.</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="sec" id="faq" aria-labelledby="faq-h">
+    <div class="wrap faq">
+      <div class="rise">
+        <span class="label">Вопросы</span>
+        <h2 class="h-l" id="faq-h">Коротко <span class="dim">о размытии.</span></h2>
+      </div>
+      <div class="rise">
+        <details><summary>Поднимает ли размытие FPS?</summary><p>Нет. Повороты кажутся плавнее, но кадров больше не становится. Как поднять FPS, написано <a href="/guide/fps/">в отдельном гайде</a>.</p></details>
+        <details><summary>Стоит ли включать его в PvP?</summary><p>Мы бы не стали: в быстром повороте размытие может мешать следить за целью. Для съёмки и спокойной игры подходит лучше.</p></details>
+        <details><summary>Что будет, если видеокарта не справится?</summary><p>Phase Core покажет сообщение, и игра продолжится без размытия.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec sec--tight" id="more" aria-labelledby="more-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Гайды</span>
+        <h2 class="h-l" id="more-h">Ещё <span class="dim">по игре.</span></h2>
+      </div>
+      <div class="row3 rise">
+        <a class="cell" href="/guide/crash/"><h3>Какой мод крашит игру</h3><p>Где лежит отчёт о сбое и как найти виновный мод, если отчёта нет.</p></a>
+        <a class="cell" href="/guide/fps/"><h3>Как поднять FPS</h3><p>Настройки, моды оптимизации и память. Для слабого ПК и ноутбука.</p></a>
+        <a class="cell" href="/guide/death/"><h3>Как найти место смерти</h3><p>Команда, возвратный компас или метка, которая ставится сама.</p></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot__top">
+      <div class="foot__brand">
+        <a class="wordmark" href="/"><svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg><span>Phase <b>Core</b></span></a>
+        <p class="foot__tag">Клиент Minecraft со своим лаунчером. Бесплатно и с открытым кодом.</p>
+      </div>
+      <div><h3>В игре</h3><ul><li><a href="/#game">Пульт</a></li><li><a href="/#combat">Бой</a></li><li><a href="/#look">Облик</a></li><li><a href="/#hud">HUD</a></li></ul></div>
+      <div><h3>Скачать</h3><ul><li><a href="/download/#download">Для Windows</a></li><li><a href="/download/#first-run">Первый запуск</a></li><li><a href="/download/#verify">Проверка сборки</a></li></ul></div>
+      <div><h3>Проект</h3><ul><li><a href="https://github.com/phase-mc/phase-core">Исходный код</a></li><li><a href="/#faq">Вопросы</a></li><li><a href="https://phase.yeskendir.com">Phase LAN</a></li><li><a href="/guide/">Гайды</a></li><li><a href="/server/">Сервер для друзей</a></li><li><a href="/en/guide/motion-blur/" hreflang="en" lang="en">English</a></li></ul></div>
+    </div>
+    <div class="foot__bottom">
+      <span>© 2026 Phase Core · GPL-3.0</span>
+      <span>Phase Core — неофициальный продукт для Minecraft, не связан с Mojang и Microsoft.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

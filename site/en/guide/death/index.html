@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How to find where you died in Minecraft Java</title>
+<meta name="description" content="Died and forgot where? The command that shows your last death coordinates, the recovery compass, a mod that marks the place, and how long items stay.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Phase Core">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://core.phase.yeskendir.com/en/guide/death/">
+<meta property="og:title" content="How to find where you died in Minecraft Java">
+<meta property="og:description" content="Died and forgot where? The command that shows your last death coordinates, the recovery compass, a mod that marks the place, and how long items stay.">
+<meta property="og:image" content="https://core.phase.yeskendir.com/share-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A player in the Phase hat and moon cape on a cherry hill, next to the words: Phase Core, a Minecraft client with its own launcher">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image:alt" content="A player in the Phase hat and moon cape on a cherry hill, next to the words: Phase Core, a Minecraft client with its own launcher">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0b0d">
+<link rel="canonical" href="https://core.phase.yeskendir.com/en/guide/death/">
+<link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/guide/death/">
+<link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/guide/death/">
+<link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/guide/death/">
+<link rel="preload" href="/assets/fonts/unbounded-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/onest-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/core.css">
+<script type="module" src="/assets/core.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="wordmark" href="/en/" aria-label="Phase Core, home">
+      <svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg>
+      <span>Phase <b>Core</b></span>
+    </a>
+    <nav class="nav__links" aria-label="Sections">
+      <span class="nav__pill" aria-hidden="true"></span>
+      <a href="#ways">Three ways</a>
+      <a href="#items">Items</a>
+      <a href="#core">In Phase Core</a>
+      <a href="/en/guide/">Guides</a>
+    </nav>
+    <div class="nav__end">
+      <a class="nav__lang" href="/guide/death/" hreflang="ru" lang="ru" aria-label="Русская версия">RU</a>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="guide">
+  <section class="sec" aria-labelledby="top-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label"><a href="/en/guide/">Guides</a></span>
+        <h1 class="h-xl" id="top-h">How to find where you died <span class="dim">in Minecraft.</span></h1>
+        <p class="lead">A command is the fastest way: it shows the dimension and coordinates of your last death. It works from 1.19 on and needs cheats or operator rights.</p>
+      </div>
+      <pre class="code rise">/data get entity @s LastDeathLocation</pre>
+      <p class="note rise">Type it in chat after you respawn. The answer has the dimension and three numbers: X, Y and Z.</p>
+    </div>
+  </section>
+
+  <section class="sec" id="ways" aria-labelledby="ways-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Three ways</span>
+        <h2 class="h-l" id="ways-h">It works <span class="dim">without commands too.</span></h2>
+      </div>
+      <ol class="steps steps--3 rise">
+        <li><h3>The command</h3><p>With cheats on you can go there at once: <span class="mono">/tp @s X Y Z</span>. For a death in the Nether: <span class="mono">/execute in minecraft:the_nether run tp @s X Y Z</span>.</p></li>
+        <li><h3>The recovery compass</h3><p>Made of a compass and eight echo shards, which are in the chests of ancient cities. It points to your last death, but only in the same dimension.</p></li>
+        <li><h3>Coordinates in advance</h3><p>Press F3 and write down X, Y, Z at home and before a dangerous place. No commands or mods needed.</p></li>
+      </ol>
+      <p class="note rise">In your own world you can allow cheats for one session: Esc, Open to LAN, Allow Cheats.</p>
+    </div>
+  </section>
+
+  <section class="sec" id="items" aria-labelledby="items-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Items after death</span>
+        <h2 class="h-l" id="items-h">You have five minutes, <span class="dim">but not always.</span></h2>
+      </div>
+      <div class="row3 rise">
+        <div class="cell"><h3>The clock runs near you</h3><p>Items disappear after five minutes. The time runs only while the place is loaded. If you respawn far away, it stands still.</p></div>
+        <div class="cell"><h3>Hurry once you are close</h3><p>The clock goes on as soon as you are near. Bring food and blocks so that you do not die twice.</p></div>
+        <div class="cell"><h3>Lava and the void</h3><p>Lava burns everything except netherite items. Nothing comes back from the void under the End.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="core" aria-labelledby="core-h">
+    <div class="wrap split">
+      <div class="split__words rise">
+        <span class="label">In Phase Core</span>
+        <h2 class="h-l" id="core-h">The mark <span class="dim">places itself.</span></h2>
+        <p class="lead">After a death a red mark with the distance appears in the world. You see it through walls, with no commands or cheats.</p>
+        <ul class="points">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>An arrow at the edge</b><span>It shows where to turn when the mark is behind you. The mark disappears once you get there.</span></div></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Your own places</b><span>N marks the place you stand on: home, a portal, a mine. Holding it opens the list.</span></div></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Separate for every world</b><span>Marks are kept on your computer, each world and server has its own.</span></div></li>
+        </ul>
+          <p class="note">Marks turn off where the world or server hides coordinates in F3, and on servers whose rules may forbid them.</p>
+        <p><a class="btn btn--sun" href="/en/download/">Get Phase Core</a></p>
+      </div>
+      <figure class="rise">
+        <div class="frame"><picture><source type="image/avif" srcset="/assets/img/guide-death-640.avif 640w, /assets/img/guide-death-960.avif 960w, /assets/img/guide-death-1440.avif 1440w, /assets/img/guide-death-1920.avif 1920w" sizes="(max-width: 1100px) 100vw, 58vw"><img src="/assets/img/guide-death-1440.webp" srcset="/assets/img/guide-death-640.webp 640w, /assets/img/guide-death-960.webp 960w, /assets/img/guide-death-1440.webp 1440w, /assets/img/guide-death-1920.webp 1920w" sizes="(max-width: 1100px) 100vw, 58vw" width="1920" height="1200" alt="A frame from the game with Phase Core: a red mark of the place of death and the distance, 132 metres, show through a hill" loading="lazy" decoding="async"></picture></div>
+        <figcaption class="cap"><span>A game frame, 132 metres to the items. The mod speaks English too; this shot is from the Russian version.</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="sec" id="faq" aria-labelledby="faq-h">
+    <div class="wrap faq">
+      <div class="rise">
+        <span class="label">Questions</span>
+        <h2 class="h-l" id="faq-h">Death <span class="dim">in short.</span></h2>
+      </div>
+      <div class="rise">
+        <details><summary>How do I keep items after death?</summary><p>The command <span class="mono">/gamerule keepInventory true</span>. From 1.21.11 the rule is called <span class="mono">keep_inventory</span>. It needs cheats.</p></details>
+        <details><summary>Can I see where I died the time before?</summary><p>The game remembers only the last death. It does not keep the coordinates of earlier ones.</p></details>
+        <details><summary>The command found nothing. Why?</summary><p>You have not died in this world yet, or the game is older than 1.19.</p></details>
+        <details><summary>Will the mod show a death from before I installed it?</summary><p>The mark in Phase Core is placed for new deaths. Find an old one with the command or the recovery compass.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec sec--tight" id="more" aria-labelledby="more-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Guides</span>
+        <h2 class="h-l" id="more-h">More <span class="dim">guides.</span></h2>
+      </div>
+      <div class="row3 rise">
+        <a class="cell" href="/en/guide/worlds/"><h3>Where worlds are saved</h3><p>How to move a world to another PC or launcher and back it up.</p></a>
+        <a class="cell" href="/en/guide/motion-blur/"><h3>Motion blur</h3><p>How to turn it on with a mod or a shader, and how to get rid of it.</p></a>
+        <a class="cell" href="/en/guide/crash/"><h3>Which mod crashes the game</h3><p>Where the crash report is, and how to find the faulty mod without one.</p></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot__top">
+      <div class="foot__brand">
+        <a class="wordmark" href="/en/"><svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg><span>Phase <b>Core</b></span></a>
+        <p class="foot__tag">A Minecraft client with its own launcher. Free and open source.</p>
+      </div>
+      <div><h3>In game</h3><ul><li><a href="/en/#game">Console</a></li><li><a href="/en/#combat">Combat</a></li><li><a href="/en/#look">Looks</a></li><li><a href="/en/#hud">HUD</a></li></ul></div>
+      <div><h3>Download</h3><ul><li><a href="/en/download/#download">For Windows</a></li><li><a href="/en/download/#first-run">First launch</a></li><li><a href="/en/download/#verify">Checking a build</a></li></ul></div>
+      <div><h3>Project</h3><ul><li><a href="https://github.com/phase-mc/phase-core">Source code</a></li><li><a href="/en/#faq">Questions</a></li><li><a href="https://phase.yeskendir.com">Phase LAN</a></li><li><a href="/en/guide/">Guides</a></li><li><a href="/en/server/">Server for friends</a></li><li><a href="/guide/death/" hreflang="ru" lang="ru">Русский</a></li></ul></div>
+    </div>
+    <div class="foot__bottom">
+      <span>© 2026 Phase Core · GPL-3.0</span>
+      <span>Phase Core is an unofficial product for Minecraft, not connected with Mojang or Microsoft.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

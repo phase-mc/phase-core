@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How to get more FPS in Minecraft Java: settings and mods</title>
+<meta name="description" content="How to get more FPS in Minecraft Java on a low-end PC or laptop: which settings to change first, which Fabric mods to use, how much memory to give.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Phase Core">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://core.phase.yeskendir.com/en/guide/fps/">
+<meta property="og:title" content="How to get more FPS in Minecraft Java: settings and mods">
+<meta property="og:description" content="How to get more FPS in Minecraft Java on a low-end PC or laptop: which settings to change first, which Fabric mods to use, how much memory to give.">
+<meta property="og:image" content="https://core.phase.yeskendir.com/share-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A player in the Phase hat and moon cape on a cherry hill, next to the words: Phase Core, a Minecraft client with its own launcher">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image:alt" content="A player in the Phase hat and moon cape on a cherry hill, next to the words: Phase Core, a Minecraft client with its own launcher">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0b0d">
+<link rel="canonical" href="https://core.phase.yeskendir.com/en/guide/fps/">
+<link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/guide/fps/">
+<link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/guide/fps/">
+<link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/guide/fps/">
+<link rel="preload" href="/assets/fonts/unbounded-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/onest-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/core.css">
+<script type="module" src="/assets/core.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="wordmark" href="/en/" aria-label="Phase Core, home">
+      <svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg>
+      <span>Phase <b>Core</b></span>
+    </a>
+    <nav class="nav__links" aria-label="Sections">
+      <span class="nav__pill" aria-hidden="true"></span>
+      <a href="#settings">Settings</a>
+      <a href="#mods">Mods</a>
+      <a href="#computer">Computer</a>
+      <a href="#core">In Phase Core</a>
+      <a href="/en/guide/">Guides</a>
+    </nav>
+    <div class="nav__end">
+      <a class="nav__lang" href="/guide/fps/" hreflang="ru" lang="ru" aria-label="Русская версия">RU</a>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="guide">
+  <section class="sec" aria-labelledby="top-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label"><a href="/en/guide/">Guides</a></span>
+        <h1 class="h-xl" id="top-h">How to get more FPS <span class="dim">in Minecraft Java.</span></h1>
+        <p class="lead">Start with three things: lower the render distance, install optimization mods for your version and make sure the game runs on the powerful graphics card.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="settings" aria-labelledby="settings-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Video settings</span>
+        <h2 class="h-l" id="settings-h">What to change <span class="dim">first.</span></h2>
+      </div>
+      <ol class="steps rise">
+        <li><h3>Render and simulation distance</h3><p>Set render distance to 8–10 chunks and simulation distance to 5–6. Start with these two sliders.</p></li>
+        <li><h3>Shaders</h3><p>Turn them off and compare. In our scene on 1.21.1 (RTX 3050 Laptop, 1080p) it was 598 FPS without a shader and 145 with Complementary. <a href="https://github.com/phase-mc/phase-core/blob/main/docs/checks/v0.4-live.md">How we measured</a>.</p></li>
+        <li><h3>VSync and max framerate</h3><p>VSync keeps FPS at the refresh rate of your screen. Turn it off if you are stuck at 60. If the picture starts tearing, turn it back on.</p></li>
+        <li><h3>Clouds, particles, entities</h3><p>Turn clouds off, lower particles and entity distance. It helps at farms and in large builds.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="sec" id="mods" aria-labelledby="mods-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">FPS mods</span>
+        <h2 class="h-l" id="mods-h">Which mods <span class="dim">to install.</span></h2>
+        <p class="lead">All of them have a Fabric version on Modrinth. Take the file for your exact version: 1.20.1, 1.21.4 and 1.21.11 are different files.</p>
+      </div>
+      <dl class="req rise">
+        <div><dt>Sodium</dt><dd>Draws the world in a new way. Start with this one.</dd></div>
+        <div><dt>Lithium</dt><dd>Speeds up the world itself: mobs, blocks, physics.</dd></div>
+        <div><dt>ImmediatelyFast</dt><dd>Draws the interface, text and small items faster.</dd></div>
+        <div><dt>Entity Culling</dt><dd>Skips mobs and chests you cannot see behind walls.</dd></div>
+        <div><dt>FerriteCore</dt><dd>Lowers memory use.</dd></div>
+        <div><dt>ModernFix</dt><dd>Makes the game start faster and saves memory too.</dd></div>
+        <div><dt>Dynamic FPS</dt><dd>Lowers the load while the game window is in the background.</dd></div>
+        <div><dt>More Culling</dt><dd>Drops faces you do not need, in leaves for example.</dd></div>
+        <div><dt>Iris</dt><dd>Only for shaders. Works together with Sodium.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="sec" id="computer" aria-labelledby="computer-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Computer and memory</span>
+        <h2 class="h-l" id="computer-h">Check <span class="dim">the computer.</span></h2>
+      </div>
+      <dl class="req rise">
+        <div><dt>A laptop with two graphics cards</dt><dd>Windows Settings, System, Display, Graphics. Add the <span class="mono">javaw.exe</span> the game runs on and choose high performance.</dd></div>
+        <div><dt>How much memory</dt><dd>4–6 GB is usually enough. With shaders on a 16 GB computer, 6–8 is fine. More is not faster: the pauses get longer.</dd></div>
+        <div><dt>Where to change it</dt><dd>In the official launcher: Installations, your version, More Options, JVM arguments. <span class="mono">-Xmx4G</span> means 4 GB.</dd></div>
+        <div><dt>Stutter while chunks load</dt><dd>Lower the render distance and close the browser. Keeping the game on an SSD helps.</dd></div>
+        <div><dt>Power</dt><dd>A laptop on battery runs slower. Plug it in.</dd></div>
+        <div><dt>Driver</dt><dd>Update it from the NVIDIA, AMD or Intel site.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="sec" id="core" aria-labelledby="core-h">
+    <div class="wrap split">
+      <div class="split__words rise">
+        <span class="label">In Phase Core</span>
+        <h2 class="h-l" id="core-h">FPS mods <span class="dim">are built in.</span></h2>
+        <p class="lead">The launcher picks them for your game version, installs them and updates them on launch.</p>
+        <ul class="points">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Up to 13 mods</b><span>The list above, Fabric API and a few small ones. If one is not out for your game version, the launcher installs the rest.</span></div></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Three presets</b><span>Max FPS, Balanced and Shaders. You switch them in the profile settings.</span></div></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Memory advice</b><span>The launcher looks at how much RAM the computer has and suggests how much to give the game.</span></div></li>
+        </ul>
+          <p class="note">We do not promise a number: the gain depends on the computer, the world and the settings.</p>
+        <p><a class="btn btn--sun" href="/en/download/">Get Phase Core</a></p>
+      </div>
+      <figure class="rise">
+        <div class="frame"><picture><source type="image/avif" srcset="/assets/img/guide-core-en-640.avif 640w, /assets/img/guide-core-en-960.avif 960w, /assets/img/guide-core-en-1440.avif 1440w, /assets/img/guide-core-en-1920.avif 1920w" sizes="(max-width: 1100px) 100vw, 58vw"><img src="/assets/img/guide-core-en-1440.webp" srcset="/assets/img/guide-core-en-640.webp 640w, /assets/img/guide-core-en-960.webp 960w, /assets/img/guide-core-en-1440.webp 1440w, /assets/img/guide-core-en-1920.webp 1920w" sizes="(max-width: 1100px) 100vw, 58vw" width="1920" height="1200" alt="The profile page in the Phase Core launcher: the FPS core list with Sodium, Lithium, FerriteCore and other mods" loading="lazy" decoding="async"></picture></div>
+        <figcaption class="cap"><span>The FPS core on the profile page.</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="sec" id="faq" aria-labelledby="faq-h">
+    <div class="wrap faq">
+      <div class="rise">
+        <span class="label">Questions</span>
+        <h2 class="h-l" id="faq-h">Lag <span class="dim">in short.</span></h2>
+      </div>
+      <div class="rise">
+        <details><summary>Why does it lag on a good PC?</summary><p>Most often the game runs on the built-in graphics, the render distance is huge or a shader is on. Check these three in that order.</p></details>
+        <details><summary>FPS is high but the game stutters. Why?</summary><p>If broken blocks come back and mobs freeze, the server or the world simulation cannot keep up. Video settings will not help: lower the simulation distance, and on someone else’s server you can only wait.</p></details>
+        <details><summary>How do I get more FPS with shaders?</summary><p>Choose a light profile in the settings of the shader pack, lower its shadows and reflections, and reduce the render distance.</p></details>
+        <details><summary>Can I use these mods on a server?</summary><p>Mods that change the picture work only on your side, the server does not need them. Read the server rules anyway: they differ.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec sec--tight" id="more" aria-labelledby="more-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Guides</span>
+        <h2 class="h-l" id="more-h">More <span class="dim">guides.</span></h2>
+      </div>
+      <div class="row3 rise">
+        <a class="cell" href="/en/guide/death/"><h3>How to find where you died</h3><p>A command, the recovery compass or a mark that places itself.</p></a>
+        <a class="cell" href="/en/guide/worlds/"><h3>Where worlds are saved</h3><p>How to move a world to another PC or launcher and back it up.</p></a>
+        <a class="cell" href="/en/guide/motion-blur/"><h3>Motion blur</h3><p>How to turn it on with a mod or a shader, and how to get rid of it.</p></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot__top">
+      <div class="foot__brand">
+        <a class="wordmark" href="/en/"><svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg><span>Phase <b>Core</b></span></a>
+        <p class="foot__tag">A Minecraft client with its own launcher. Free and open source.</p>
+      </div>
+      <div><h3>In game</h3><ul><li><a href="/en/#game">Console</a></li><li><a href="/en/#combat">Combat</a></li><li><a href="/en/#look">Looks</a></li><li><a href="/en/#hud">HUD</a></li></ul></div>
+      <div><h3>Download</h3><ul><li><a href="/en/download/#download">For Windows</a></li><li><a href="/en/download/#first-run">First launch</a></li><li><a href="/en/download/#verify">Checking a build</a></li></ul></div>
+      <div><h3>Project</h3><ul><li><a href="https://github.com/phase-mc/phase-core">Source code</a></li><li><a href="/en/#faq">Questions</a></li><li><a href="https://phase.yeskendir.com">Phase LAN</a></li><li><a href="/en/guide/">Guides</a></li><li><a href="/en/server/">Server for friends</a></li><li><a href="/guide/fps/" hreflang="ru" lang="ru">Русский</a></li></ul></div>
+    </div>
+    <div class="foot__bottom">
+      <span>© 2026 Phase Core · GPL-3.0</span>
+      <span>Phase Core is an unofficial product for Minecraft, not connected with Mojang or Microsoft.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

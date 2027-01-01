@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Где хранятся миры Minecraft и как перенести мир</title>
+<meta name="description" content="Где лежат миры Minecraft Java на ПК, как перенести мир на другой компьютер, в другой лаунчер или новую версию и где искать резервные копии.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Phase Core">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:url" content="https://core.phase.yeskendir.com/guide/worlds/">
+<meta property="og:title" content="Где хранятся миры Minecraft и как перенести мир">
+<meta property="og:description" content="Где лежат миры Minecraft Java на ПК, как перенести мир на другой компьютер, в другой лаунчер или новую версию и где искать резервные копии.">
+<meta property="og:image" content="https://core.phase.yeskendir.com/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Игрок в шляпе Phase и плаще с луной на вишнёвом холме, рядом надпись: Phase Core, клиент Minecraft со своим лаунчером">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image:alt" content="Игрок в шляпе Phase и плаще с луной на вишнёвом холме, рядом надпись: Phase Core, клиент Minecraft со своим лаунчером">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0b0d">
+<link rel="canonical" href="https://core.phase.yeskendir.com/guide/worlds/">
+<link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/guide/worlds/">
+<link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/guide/worlds/">
+<link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/guide/worlds/">
+<link rel="preload" href="/assets/fonts/unbounded-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/onest-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/core.css">
+<script type="module" src="/assets/core.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">К содержанию</a>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="wordmark" href="/" aria-label="Phase Core, на главную">
+      <svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg>
+      <span>Phase <b>Core</b></span>
+    </a>
+    <nav class="nav__links" aria-label="Разделы">
+      <span class="nav__pill" aria-hidden="true"></span>
+      <a href="#move">Перенос</a>
+      <a href="#where">Где лежат</a>
+      <a href="#core">В Phase Core</a>
+      <a href="/guide/">Гайды</a>
+    </nav>
+    <div class="nav__end">
+      <a class="nav__lang" href="/en/guide/worlds/" hreflang="en" lang="en" aria-label="English version">EN</a>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="guide">
+  <section class="sec" aria-labelledby="top-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label"><a href="/guide/">Гайды</a></span>
+        <h1 class="h-xl" id="top-h">Где хранятся миры Minecraft <span class="dim">и как их перенести.</span></h1>
+        <p class="lead">На Windows они лежат в папке ниже: одна папка внутри это один мир. Чтобы перенести мир, скопируйте его папку целиком в такую же папку на новом месте.</p>
+      </div>
+      <pre class="code rise">%appdata%\.minecraft\saves</pre>
+      <p class="note rise">Нажмите Win+R, вставьте путь и нажмите Enter. Это для Java Edition: у Bedrock миры хранятся иначе.</p>
+    </div>
+  </section>
+
+  <section class="sec" id="move" aria-labelledby="move-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Перенос</span>
+        <h2 class="h-l" id="move-h">Другой компьютер, <span class="dim">лаунчер или версия.</span></h2>
+      </div>
+      <ol class="steps rise">
+        <li><h3>Закройте игру</h3><p>Пока мир открыт, его файлы меняются, и копия может оказаться битой.</p></li>
+        <li><h3>Скопируйте папку мира</h3><p>Целиком, со всем содержимым. Внутри сразу должен лежать файл <span class="mono">level.dat</span>.</p></li>
+        <li><h3>Вставьте в saves</h3><p>На новом компьютере или в папке другого лаунчера. Мир появится в списке одиночной игры.</p></li>
+        <li><h3>Проверьте версию</h3><p>Открывайте мир в той же версии или новее. В старой он может не открыться или сломаться. С модами нужны те же моды.</p></li>
+      </ol>
+      <p class="note rise">Переходите на новую версию? Сначала сделайте копию: вернуть мир назад без неё не получится.</p>
+    </div>
+  </section>
+
+  <section class="sec" id="where" aria-labelledby="where-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Где лежат</span>
+        <h2 class="h-l" id="where-h">Папки <span class="dim">на разных системах.</span></h2>
+      </div>
+      <dl class="req rise">
+        <div><dt>Windows</dt><dd><span class="mono">%appdata%&#92;.minecraft&#92;saves</span></dd></div>
+        <div><dt>macOS</dt><dd><span class="mono">~/Library/Application Support/minecraft/saves</span></dd></div>
+        <div><dt>Linux</dt><dd><span class="mono">~/.minecraft/saves</span></dd></div>
+        <div><dt>Другой лаунчер</dt><dd>У него своя папка. Откройте её из игры: «Одиночная игра», выберите мир, «Настроить», «Открыть папку мира».</dd></div>
+        <div><dt>Резервные копии</dt><dd>«Одиночная игра», «Настроить», «Создать резервную копию». Архивы складываются в <span class="mono">.minecraft&#92;backups</span>.</dd></div>
+        <div><dt>Список серверов</dt><dd>Он лежит отдельно, в файле <span class="mono">servers.dat</span> рядом с папкой <span class="mono">saves</span>.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="sec" id="core" aria-labelledby="core-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">В Phase Core</span>
+        <h2 class="h-l" id="core-h">Перенос и копии <span class="dim">в пару нажатий.</span></h2>
+        <p class="lead">Лаунчер сам находит миры официального и других лаунчеров, копирует их в профиль, а старую папку не трогает.</p>
+      </div>
+      <div class="pair">
+        <figure class="rise">
+          <div class="frame"><picture><source type="image/avif" srcset="/assets/img/guide-bring-ru-640.avif 640w, /assets/img/guide-bring-ru-960.avif 960w, /assets/img/guide-bring-ru-1440.avif 1440w, /assets/img/guide-bring-ru-1920.avif 1920w" sizes="(max-width: 700px) 100vw, 50vw"><img src="/assets/img/guide-bring-ru-1440.webp" srcset="/assets/img/guide-bring-ru-640.webp 640w, /assets/img/guide-bring-ru-960.webp 960w, /assets/img/guide-bring-ru-1440.webp 1440w, /assets/img/guide-bring-ru-1920.webp 1920w" sizes="(max-width: 700px) 100vw, 50vw" width="1920" height="1200" alt="Окно «Перенести миры и серверы» в лаунчере Phase Core: список миров официального лаунчера с галочками и список серверов" loading="lazy" decoding="async"></picture></div>
+          <figcaption class="cap"><b>Перенос</b><span>предупредит, если мир новее версии профиля</span></figcaption>
+        </figure>
+        <figure class="rise">
+          <div class="frame"><picture><source type="image/avif" srcset="/assets/img/guide-worlds-ru-640.avif 640w, /assets/img/guide-worlds-ru-960.avif 960w, /assets/img/guide-worlds-ru-1440.avif 1440w, /assets/img/guide-worlds-ru-1920.avif 1920w" sizes="(max-width: 700px) 100vw, 50vw"><img src="/assets/img/guide-worlds-ru-1440.webp" srcset="/assets/img/guide-worlds-ru-640.webp 640w, /assets/img/guide-worlds-ru-960.webp 960w, /assets/img/guide-worlds-ru-1440.webp 1440w, /assets/img/guide-worlds-ru-1920.webp 1920w" sizes="(max-width: 700px) 100vw, 50vw" width="1920" height="1200" alt="Вкладка «Миры» в лаунчере Phase Core: миры профиля и время последней копии каждого" loading="lazy" decoding="async"></picture></div>
+          <figcaption class="cap"><b>Копии</b><span>делаются сами перед обновлением модов и сменой версии</span></figcaption>
+        </figure>
+      </div>
+      <p class="note rise">Лаунчер хранит три последние автоматические копии каждого мира, а сделанные вручную не удаляет. Откат тоже можно отменить.</p>
+      <p class="act rise"><a class="btn btn--sun" href="/download/">Скачать Phase Core</a></p>
+    </div>
+  </section>
+
+  <section class="sec" id="faq" aria-labelledby="faq-h">
+    <div class="wrap faq">
+      <div class="rise">
+        <span class="label">Вопросы</span>
+        <h2 class="h-l" id="faq-h">Коротко <span class="dim">о мирах.</span></h2>
+      </div>
+      <div class="rise">
+        <details><summary>Скопировал мир, а в списке его нет.</summary><p>Скорее всего, получилась папка в папке. Путь должен быть таким: <span class="mono">saves&#92;Мир&#92;level.dat</span>, без лишней папки между ними.</p></details>
+        <details><summary>Как отправить мир другу?</summary><p>Закройте игру, заархивируйте папку мира в .zip и отправьте. Друг распакует её в свою папку <span class="mono">saves</span>.</p></details>
+        <details><summary>Можно вернуть удалённый мир?</summary><p>Игра удаляет мир сразу, мимо корзины. Вернуть его можно только из копии. В Phase Core удалённый мир попадает в корзину Windows.</p></details>
+        <details><summary>Как восстановить мир из резервной копии?</summary><p>Распакуйте архив из папки <span class="mono">backups</span> в <span class="mono">saves</span>. Испорченный мир сначала переименуйте, чтобы не потерять.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec sec--tight" id="more" aria-labelledby="more-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Гайды</span>
+        <h2 class="h-l" id="more-h">Ещё <span class="dim">по игре.</span></h2>
+      </div>
+      <div class="row3 rise">
+        <a class="cell" href="/guide/motion-blur/"><h3>Размытие в движении</h3><p>Как включить motion blur модом или шейдером и как его убрать.</p></a>
+        <a class="cell" href="/guide/crash/"><h3>Какой мод крашит игру</h3><p>Где лежит отчёт о сбое и как найти виновный мод, если отчёта нет.</p></a>
+        <a class="cell" href="/guide/fps/"><h3>Как поднять FPS</h3><p>Настройки, моды оптимизации и память. Для слабого ПК и ноутбука.</p></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot__top">
+      <div class="foot__brand">
+        <a class="wordmark" href="/"><svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg><span>Phase <b>Core</b></span></a>
+        <p class="foot__tag">Клиент Minecraft со своим лаунчером. Бесплатно и с открытым кодом.</p>
+      </div>
+      <div><h3>В игре</h3><ul><li><a href="/#game">Пульт</a></li><li><a href="/#combat">Бой</a></li><li><a href="/#look">Облик</a></li><li><a href="/#hud">HUD</a></li></ul></div>
+      <div><h3>Скачать</h3><ul><li><a href="/download/#download">Для Windows</a></li><li><a href="/download/#first-run">Первый запуск</a></li><li><a href="/download/#verify">Проверка сборки</a></li></ul></div>
+      <div><h3>Проект</h3><ul><li><a href="https://github.com/phase-mc/phase-core">Исходный код</a></li><li><a href="/#faq">Вопросы</a></li><li><a href="https://phase.yeskendir.com">Phase LAN</a></li><li><a href="/guide/">Гайды</a></li><li><a href="/server/">Сервер для друзей</a></li><li><a href="/en/guide/worlds/" hreflang="en" lang="en">English</a></li></ul></div>
+    </div>
+    <div class="foot__bottom">
+      <span>© 2026 Phase Core · GPL-3.0</span>
+      <span>Phase Core — неофициальный продукт для Minecraft, не связан с Mojang и Microsoft.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

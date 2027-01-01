@@ -42,4 +42,88 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/server/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/server/"/>
   </url>
+  <url>
+    <loc>https://core.phase.yeskendir.com/guide/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/guide/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/guide/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/guide/"/>
+  </url>
+  <url>
+    <loc>https://core.phase.yeskendir.com/en/guide/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/guide/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/guide/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/guide/"/>
+  </url>
+  <url>
+    <loc>https://core.phase.yeskendir.com/guide/crash/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/guide/crash/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/guide/crash/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/guide/crash/"/>
+  </url>
+  <url>
+    <loc>https://core.phase.yeskendir.com/en/guide/crash/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/guide/crash/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/guide/crash/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/guide/crash/"/>
+  </url>
+  <url>
+    <loc>https://core.phase.yeskendir.com/guide/fps/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/guide/fps/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/guide/fps/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/guide/fps/"/>
+  </url>
+  <url>
+    <loc>https://core.phase.yeskendir.com/en/guide/fps/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/guide/fps/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/guide/fps/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/guide/fps/"/>
+  </url>
+  <url>
+    <loc>https://core.phase.yeskendir.com/guide/death/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/guide/death/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/guide/death/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/guide/death/"/>
+  </url>
+  <url>
+    <loc>https://core.phase.yeskendir.com/en/guide/death/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/guide/death/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/guide/death/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/guide/death/"/>
+  </url>
+  <url>
+    <loc>https://core.phase.yeskendir.com/guide/worlds/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/guide/worlds/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/guide/worlds/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/guide/worlds/"/>
+  </url>
+  <url>
+    <loc>https://core.phase.yeskendir.com/en/guide/worlds/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/guide/worlds/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/guide/worlds/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/guide/worlds/"/>
+  </url>
+  <url>
+    <loc>https://core.phase.yeskendir.com/guide/motion-blur/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/guide/motion-blur/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/guide/motion-blur/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/guide/motion-blur/"/>
+  </url>
+  <url>
+    <loc>https://core.phase.yeskendir.com/en/guide/motion-blur/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/guide/motion-blur/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/guide/motion-blur/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/guide/motion-blur/"/>
+  </url>
 </urlset>

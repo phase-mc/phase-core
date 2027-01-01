@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Как найти место смерти в Minecraft: команда и компас</title>
+<meta name="description" content="Умерли и не помните где? Команда, которая показывает координаты последней смерти, возвратный компас, мод с меткой и сколько лежат вещи.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Phase Core">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:url" content="https://core.phase.yeskendir.com/guide/death/">
+<meta property="og:title" content="Как найти место смерти в Minecraft: команда и компас">
+<meta property="og:description" content="Умерли и не помните где? Команда, которая показывает координаты последней смерти, возвратный компас, мод с меткой и сколько лежат вещи.">
+<meta property="og:image" content="https://core.phase.yeskendir.com/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Игрок в шляпе Phase и плаще с луной на вишнёвом холме, рядом надпись: Phase Core, клиент Minecraft со своим лаунчером">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image:alt" content="Игрок в шляпе Phase и плаще с луной на вишнёвом холме, рядом надпись: Phase Core, клиент Minecraft со своим лаунчером">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0b0d">
+<link rel="canonical" href="https://core.phase.yeskendir.com/guide/death/">
+<link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/guide/death/">
+<link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/guide/death/">
+<link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/guide/death/">
+<link rel="preload" href="/assets/fonts/unbounded-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/onest-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/core.css">
+<script type="module" src="/assets/core.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">К содержанию</a>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="wordmark" href="/" aria-label="Phase Core, на главную">
+      <svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg>
+      <span>Phase <b>Core</b></span>
+    </a>
+    <nav class="nav__links" aria-label="Разделы">
+      <span class="nav__pill" aria-hidden="true"></span>
+      <a href="#ways">Три способа</a>
+      <a href="#items">Вещи</a>
+      <a href="#core">В Phase Core</a>
+      <a href="/guide/">Гайды</a>
+    </nav>
+    <div class="nav__end">
+      <a class="nav__lang" href="/en/guide/death/" hreflang="en" lang="en" aria-label="English version">EN</a>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="guide">
+  <section class="sec" aria-labelledby="top-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label"><a href="/guide/">Гайды</a></span>
+        <h1 class="h-xl" id="top-h">Как найти место смерти <span class="dim">в Minecraft.</span></h1>
+        <p class="lead">Быстрее всего командой: она показывает измерение и координаты последней смерти. Работает с версии 1.19, нужны читы или права оператора.</p>
+      </div>
+      <pre class="code rise">/data get entity @s LastDeathLocation</pre>
+      <p class="note rise">Введите её в чат после возрождения. В ответе будут измерение и три числа: X, Y и Z.</p>
+    </div>
+  </section>
+
+  <section class="sec" id="ways" aria-labelledby="ways-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Три способа</span>
+        <h2 class="h-l" id="ways-h">Без команд <span class="dim">тоже можно.</span></h2>
+      </div>
+      <ol class="steps steps--3 rise">
+        <li><h3>Команда</h3><p>Если читы включены, можно сразу перенестись: <span class="mono">/tp @s X Y Z</span>. Для смерти в Незере: <span class="mono">/execute in minecraft:the_nether run tp @s X Y Z</span>.</p></li>
+        <li><h3>Возвратный компас</h3><p>Делается из компаса и восьми осколков эха, которые лежат в сундуках древних городов. Стрелка ведёт к последней смерти, но только в том же измерении.</p></li>
+        <li><h3>Координаты заранее</h3><p>Нажмите F3 и запишите X, Y, Z дома и перед опасным местом. Команды и моды не понадобятся.</p></li>
+      </ol>
+      <p class="note rise">В своём мире читы включаются на один сеанс: Esc, «Открыть для сети», «Использование читов».</p>
+    </div>
+  </section>
+
+  <section class="sec" id="items" aria-labelledby="items-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Вещи после смерти</span>
+        <h2 class="h-l" id="items-h">У вас пять минут, <span class="dim">но не всегда.</span></h2>
+      </div>
+      <div class="row3 rise">
+        <div class="cell"><h3>Отсчёт идёт рядом с вами</h3><p>Вещи исчезают через пять минут. Время идёт, только пока место смерти загружено. Если вы возродились далеко, оно стоит.</p></div>
+        <div class="cell"><h3>Спешите, когда подошли</h3><p>Как только вы рядом, отсчёт продолжается. Возьмите еду и блоки заранее, чтобы не умереть второй раз.</p></div>
+        <div class="cell"><h3>Лава и пустота</h3><p>В лаве сгорает всё, кроме незеритовых вещей. Из пустоты под Краем вещи не вернуть.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="core" aria-labelledby="core-h">
+    <div class="wrap split">
+      <div class="split__words rise">
+        <span class="label">В Phase Core</span>
+        <h2 class="h-l" id="core-h">Метка ставится <span class="dim">сама.</span></h2>
+        <p class="lead">После смерти в мире появляется красная метка с расстоянием. Её видно сквозь стены, команды и читы не нужны.</p>
+        <ul class="points">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Стрелка у края экрана</b><span>Показывает, куда повернуться, если метка за спиной. Когда вы дошли, метка пропадает.</span></div></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Свои места</b><span>Клавиша N отмечает место, где вы стоите. Так можно отметить дом, портал или шахту. Удержание открывает список.</span></div></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Для каждого мира отдельно</b><span>Метки хранятся у вас на компьютере, для каждого мира и сервера свои.</span></div></li>
+        </ul>
+          <p class="note">Метки отключаются там, где мир или сервер скрывает координаты в F3, и на серверах, правила которых могут их запрещать.</p>
+        <p><a class="btn btn--sun" href="/download/">Скачать Phase Core</a></p>
+      </div>
+      <figure class="rise">
+        <div class="frame"><picture><source type="image/avif" srcset="/assets/img/guide-death-640.avif 640w, /assets/img/guide-death-960.avif 960w, /assets/img/guide-death-1440.avif 1440w, /assets/img/guide-death-1920.avif 1920w" sizes="(max-width: 1100px) 100vw, 58vw"><img src="/assets/img/guide-death-1440.webp" srcset="/assets/img/guide-death-640.webp 640w, /assets/img/guide-death-960.webp 960w, /assets/img/guide-death-1440.webp 1440w, /assets/img/guide-death-1920.webp 1920w" sizes="(max-width: 1100px) 100vw, 58vw" width="1920" height="1200" alt="Кадр из игры с Phase Core: красная метка «Место смерти» и расстояние 132 метра видны сквозь холм" loading="lazy" decoding="async"></picture></div>
+        <figcaption class="cap"><span>Кадр из игры: до вещей 132 метра.</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="sec" id="faq" aria-labelledby="faq-h">
+    <div class="wrap faq">
+      <div class="rise">
+        <span class="label">Вопросы</span>
+        <h2 class="h-l" id="faq-h">Коротко <span class="dim">о смерти.</span></h2>
+      </div>
+      <div class="rise">
+        <details><summary>Как не терять вещи после смерти?</summary><p>Команда <span class="mono">/gamerule keepInventory true</span>. С версии 1.21.11 правило называется <span class="mono">keep_inventory</span>. Нужны читы.</p></details>
+        <details><summary>Можно узнать, где я умер в прошлый раз?</summary><p>Игра помнит только последнюю смерть. Координаты более ранних она не хранит.</p></details>
+        <details><summary>Команда ничего не нашла. Почему?</summary><p>Вы ещё не умирали в этом мире, или версия игры старше 1.19.</p></details>
+        <details><summary>Мод покажет смерть, которая была до установки?</summary><p>Метка в Phase Core ставится для новых смертей. Старую найдите командой или возвратным компасом.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec sec--tight" id="more" aria-labelledby="more-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Гайды</span>
+        <h2 class="h-l" id="more-h">Ещё <span class="dim">по игре.</span></h2>
+      </div>
+      <div class="row3 rise">
+        <a class="cell" href="/guide/worlds/"><h3>Где хранятся миры</h3><p>Как перенести мир на другой ПК или в другой лаунчер и сделать копию.</p></a>
+        <a class="cell" href="/guide/motion-blur/"><h3>Размытие в движении</h3><p>Как включить motion blur модом или шейдером и как его убрать.</p></a>
+        <a class="cell" href="/guide/crash/"><h3>Какой мод крашит игру</h3><p>Где лежит отчёт о сбое и как найти виновный мод, если отчёта нет.</p></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot__top">
+      <div class="foot__brand">
+        <a class="wordmark" href="/"><svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg><span>Phase <b>Core</b></span></a>
+        <p class="foot__tag">Клиент Minecraft со своим лаунчером. Бесплатно и с открытым кодом.</p>
+      </div>
+      <div><h3>В игре</h3><ul><li><a href="/#game">Пульт</a></li><li><a href="/#combat">Бой</a></li><li><a href="/#look">Облик</a></li><li><a href="/#hud">HUD</a></li></ul></div>
+      <div><h3>Скачать</h3><ul><li><a href="/download/#download">Для Windows</a></li><li><a href="/download/#first-run">Первый запуск</a></li><li><a href="/download/#verify">Проверка сборки</a></li></ul></div>
+      <div><h3>Проект</h3><ul><li><a href="https://github.com/phase-mc/phase-core">Исходный код</a></li><li><a href="/#faq">Вопросы</a></li><li><a href="https://phase.yeskendir.com">Phase LAN</a></li><li><a href="/guide/">Гайды</a></li><li><a href="/server/">Сервер для друзей</a></li><li><a href="/en/guide/death/" hreflang="en" lang="en">English</a></li></ul></div>
+    </div>
+    <div class="foot__bottom">
+      <span>© 2026 Phase Core · GPL-3.0</span>
+      <span>Phase Core — неофициальный продукт для Minecraft, не связан с Mojang и Microsoft.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

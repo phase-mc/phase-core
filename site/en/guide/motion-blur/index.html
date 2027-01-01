@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Motion blur in Minecraft Java: how to turn it on or off</title>
+<meta name="description" content="How to get motion blur in Minecraft Java 1.20.1, 1.21.11 and 26.x with a Fabric mod or a shader pack, and how to turn off blur you did not ask for.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Phase Core">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://core.phase.yeskendir.com/en/guide/motion-blur/">
+<meta property="og:title" content="Motion blur in Minecraft Java: how to turn it on or off">
+<meta property="og:description" content="How to get motion blur in Minecraft Java 1.20.1, 1.21.11 and 26.x with a Fabric mod or a shader pack, and how to turn off blur you did not ask for.">
+<meta property="og:image" content="https://core.phase.yeskendir.com/share-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A player in the Phase hat and moon cape on a cherry hill, next to the words: Phase Core, a Minecraft client with its own launcher">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image:alt" content="A player in the Phase hat and moon cape on a cherry hill, next to the words: Phase Core, a Minecraft client with its own launcher">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0b0d">
+<link rel="canonical" href="https://core.phase.yeskendir.com/en/guide/motion-blur/">
+<link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/guide/motion-blur/">
+<link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/guide/motion-blur/">
+<link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/guide/motion-blur/">
+<link rel="preload" href="/assets/fonts/unbounded-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/onest-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/core.css">
+<script type="module" src="/assets/core.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="wordmark" href="/en/" aria-label="Phase Core, home">
+      <svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg>
+      <span>Phase <b>Core</b></span>
+    </a>
+    <nav class="nav__links" aria-label="Sections">
+      <span class="nav__pill" aria-hidden="true"></span>
+      <a href="#look">The look</a>
+      <a href="#on">Turn it on</a>
+      <a href="#off">Turn it off</a>
+      <a href="#core">In Phase Core</a>
+      <a href="/en/guide/">Guides</a>
+    </nav>
+    <div class="nav__end">
+      <a class="nav__lang" href="/guide/motion-blur/" hreflang="ru" lang="ru" aria-label="Русская версия">RU</a>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="guide">
+  <section class="sec" aria-labelledby="top-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label"><a href="/en/guide/">Guides</a></span>
+        <h1 class="h-xl" id="top-h">Motion blur <span class="dim">in Minecraft Java.</span></h1>
+        <p class="lead">The game itself has no such setting: a mod or a shader pack adds it. If the picture smears and you never asked for that, look for the setting there too.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="look" aria-labelledby="look-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">The look</span>
+        <h2 class="h-l" id="look-h">The same turn <span class="dim">of the camera.</span></h2>
+      </div>
+      <div class="pair">
+        <figure class="rise">
+          <div class="frame"><picture><source type="image/avif" srcset="/assets/img/guide-blur-off-640.avif 640w, /assets/img/guide-blur-off-960.avif 960w, /assets/img/guide-blur-off-1440.avif 1440w, /assets/img/guide-blur-off-1920.avif 1920w" sizes="(max-width: 700px) 100vw, 50vw"><img src="/assets/img/guide-blur-off-1440.webp" srcset="/assets/img/guide-blur-off-640.webp 640w, /assets/img/guide-blur-off-960.webp 960w, /assets/img/guide-blur-off-1440.webp 1440w, /assets/img/guide-blur-off-1920.webp 1920w" sizes="(max-width: 700px) 100vw, 50vw" width="1920" height="1200" alt="A house in Minecraft while the camera turns, blur off: every block is sharp" loading="lazy" decoding="async"></picture></div>
+          <figcaption class="cap"><b>Without blur</b><span>every frame is sharp</span></figcaption>
+        </figure>
+        <figure class="rise">
+          <div class="frame"><picture><source type="image/avif" srcset="/assets/img/guide-blur-on-640.avif 640w, /assets/img/guide-blur-on-960.avif 960w, /assets/img/guide-blur-on-1440.avif 1440w, /assets/img/guide-blur-on-1920.avif 1920w" sizes="(max-width: 700px) 100vw, 50vw"><img src="/assets/img/guide-blur-on-1440.webp" srcset="/assets/img/guide-blur-on-640.webp 640w, /assets/img/guide-blur-on-960.webp 960w, /assets/img/guide-blur-on-1440.webp 1440w, /assets/img/guide-blur-on-1920.webp 1920w" sizes="(max-width: 700px) 100vw, 50vw" width="1920" height="1200" alt="The same house during the same turn with Phase Core motion blur: the world is smeared along the motion, the crosshair is sharp" loading="lazy" decoding="async"></picture></div>
+          <figcaption class="cap"><b>With blur</b><span>the world smears, the crosshair stays sharp</span></figcaption>
+        </figure>
+      </div>
+      <p class="note rise">Game frames with Phase Core and the Complementary shader. When the camera stands still there is no difference.</p>
+    </div>
+  </section>
+
+  <section class="sec" id="on" aria-labelledby="on-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Turn it on</span>
+        <h2 class="h-l" id="on-h">A mod <span class="dim">or a shader.</span></h2>
+      </div>
+      <ol class="steps steps--3 rise">
+        <li><h3>Shader pack</h3><p>Many have a Motion Blur option. Open Video Settings, shaders, the settings of the pack, and look among the camera effects.</p></li>
+        <li><h3>A separate mod</h3><p>Search for motion blur on Modrinth and take the file for your version and loader. A mod for 1.21.1 may not start on 1.21.11.</p></li>
+        <li><h3>Phase Core</h3><p>Right Shift opens the Console. Section World, module Motion Blur. It works without shaders too.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="sec" id="off" aria-labelledby="off-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Turn it off</span>
+        <h2 class="h-l" id="off-h">If the blur <span class="dim">gets in the way.</span></h2>
+      </div>
+      <dl class="req rise">
+        <div><dt>In a shader pack</dt><dd>Turn off Motion Blur in the settings of the pack. Depth of Field is often there too: it blurs the distance.</dd></div>
+        <div><dt>In the game menus</dt><dd>Menu Background Blur in Accessibility Settings is only about menus. Set it to zero if it bothers you.</dd></div>
+        <div><dt>The picture sways</dt><dd>That is not blur. Turn off View Bobbing and lower Distortion Effects.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="sec" id="core" aria-labelledby="core-h">
+    <div class="wrap split">
+      <div class="split__words rise">
+        <span class="label">In Phase Core</span>
+        <h2 class="h-l" id="core-h">The Motion Blur <span class="dim">module.</span></h2>
+        <p class="lead">A soft trail appears as the camera moves. The module is off at first, you turn it on.</p>
+        <ul class="points">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>The HUD stays sharp</b><span>The crosshair, chat, inventory and menus do not smear.</span></div></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Strength from 10 to 100%</b><span>50% by default. Lower it if your eyes get tired.</span></div></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>With shaders or without</b><span>The module is in every version of the mod, from 1.20.1 to 26.4.1.</span></div></li>
+        </ul>
+          <p class="note">In our scene on 1.21.8 (RTX 3050 Laptop) the blur added about 0.2 ms per frame. We have not measured slow cards.</p>
+        <p><a class="btn btn--sun" href="/en/download/">Get Phase Core</a></p>
+      </div>
+      <figure class="rise">
+        <div class="frame"><picture><source type="image/avif" srcset="/assets/img/pult-640.avif 640w, /assets/img/pult-960.avif 960w, /assets/img/pult-1440.avif 1440w, /assets/img/pult-1920.avif 1920w" sizes="(max-width: 1100px) 100vw, 58vw"><img src="/assets/img/pult-1440.webp" srcset="/assets/img/pult-640.webp 640w, /assets/img/pult-960.webp 960w, /assets/img/pult-1440.webp 1440w, /assets/img/pult-1920.webp 1920w" sizes="(max-width: 1100px) 100vw, 58vw" width="1920" height="1200" alt="The Phase Core Console over the game: sections on the left, module cards in the middle, settings of the chosen one on the right" loading="lazy" decoding="async"></picture></div>
+        <figcaption class="cap"><span>Right Shift opens the Console.</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="sec" id="faq" aria-labelledby="faq-h">
+    <div class="wrap faq">
+      <div class="rise">
+        <span class="label">Questions</span>
+        <h2 class="h-l" id="faq-h">Blur <span class="dim">in short.</span></h2>
+      </div>
+      <div class="rise">
+        <details><summary>Does motion blur give more FPS?</summary><p>No. Turns look smoother, but there are no more frames. For FPS see <a href="/en/guide/fps/">the other guide</a>.</p></details>
+        <details><summary>Should I use it in PvP?</summary><p>We would not: in a fast turn the blur can make it harder to follow a target. It suits recording and calm play better.</p></details>
+        <details><summary>What if the graphics card cannot do it?</summary><p>Phase Core shows a message and the game goes on without the blur.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec sec--tight" id="more" aria-labelledby="more-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Guides</span>
+        <h2 class="h-l" id="more-h">More <span class="dim">guides.</span></h2>
+      </div>
+      <div class="row3 rise">
+        <a class="cell" href="/en/guide/crash/"><h3>Which mod crashes the game</h3><p>Where the crash report is, and how to find the faulty mod without one.</p></a>
+        <a class="cell" href="/en/guide/fps/"><h3>How to get more FPS</h3><p>Settings, optimization mods and memory. For low-end PCs and laptops.</p></a>
+        <a class="cell" href="/en/guide/death/"><h3>How to find where you died</h3><p>A command, the recovery compass or a mark that places itself.</p></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot__top">
+      <div class="foot__brand">
+        <a class="wordmark" href="/en/"><svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg><span>Phase <b>Core</b></span></a>
+        <p class="foot__tag">A Minecraft client with its own launcher. Free and open source.</p>
+      </div>
+      <div><h3>In game</h3><ul><li><a href="/en/#game">Console</a></li><li><a href="/en/#combat">Combat</a></li><li><a href="/en/#look">Looks</a></li><li><a href="/en/#hud">HUD</a></li></ul></div>
+      <div><h3>Download</h3><ul><li><a href="/en/download/#download">For Windows</a></li><li><a href="/en/download/#first-run">First launch</a></li><li><a href="/en/download/#verify">Checking a build</a></li></ul></div>
+      <div><h3>Project</h3><ul><li><a href="https://github.com/phase-mc/phase-core">Source code</a></li><li><a href="/en/#faq">Questions</a></li><li><a href="https://phase.yeskendir.com">Phase LAN</a></li><li><a href="/en/guide/">Guides</a></li><li><a href="/en/server/">Server for friends</a></li><li><a href="/guide/motion-blur/" hreflang="ru" lang="ru">Русский</a></li></ul></div>
+    </div>
+    <div class="foot__bottom">
+      <span>© 2026 Phase Core · GPL-3.0</span>
+      <span>Phase Core is an unofficial product for Minecraft, not connected with Mojang or Microsoft.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

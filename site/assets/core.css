@@ -182,7 +182,7 @@ figure { margin: 0; }
 .wide { aspect-ratio: 16 / 10; }
 .row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
 .cell { padding: 22px 24px; border-radius: 14px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--line), var(--rim); }
-.cell h3 { font: 600 17px/1.25 var(--text); }
+.cell h2, .cell h3 { font: 600 17px/1.25 var(--text); }
 .cell p { margin-top: 8px; font-size: 15px; color: var(--dust); }
 
 /* two frames side by side */
@@ -265,6 +265,20 @@ figure { margin: 0; }
 .req dd { margin: 10px 0 0; color: var(--bone); }
 .code { margin: 12px 0 0; padding: 16px 18px; border-radius: 12px; background: var(--s2); box-shadow: inset 0 0 0 1px var(--line);
   font: 400 14px/1.5 var(--mono); color: var(--bone); overflow-x: auto; white-space: pre; }
+
+/* guides: pages to look things up in, so the sections stand closer; cards that are links; long paths and commands wrap */
+.guide .sec { padding: clamp(48px, 7vh, 80px) 0; }
+.guide .sec:first-child { padding-top: clamp(112px, 15vh, 160px); }
+.guide .sec:last-child { padding-bottom: clamp(96px, 13vh, 160px); }
+.guide .sec__head { margin-bottom: clamp(28px, 4vh, 40px); }
+.guide .act { margin-top: 24px; }
+a.cell { display: block; transition: background-color .2s var(--ease); }
+a.cell:hover { background: var(--s2); }
+.label a:hover { color: var(--bone); }
+.steps .mono, .req .mono, .faq .mono, .note .mono, .cell .mono { overflow-wrap: anywhere; font-size: .94em; }
+.req dt { line-height: 1.35; }
+.req dd a { text-decoration: underline; text-decoration-color: var(--sun); text-underline-offset: 3px; }
+.sec__head + .code { margin-top: 0; }
 
 /* 404 */
 .lost { min-height: 100svh; display: flex; align-items: center; }

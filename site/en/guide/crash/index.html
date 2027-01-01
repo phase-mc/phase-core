@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Which mod is crashing Minecraft: how to find it</title>
+<meta name="description" content="Minecraft crashes with mods? Where the crash report is, what to look for in it, and how to find the faulty mod by halves when there is no report.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Phase Core">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://core.phase.yeskendir.com/en/guide/crash/">
+<meta property="og:title" content="Which mod is crashing Minecraft: how to find it">
+<meta property="og:description" content="Minecraft crashes with mods? Where the crash report is, what to look for in it, and how to find the faulty mod by halves when there is no report.">
+<meta property="og:image" content="https://core.phase.yeskendir.com/share-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A player in the Phase hat and moon cape on a cherry hill, next to the words: Phase Core, a Minecraft client with its own launcher">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image:alt" content="A player in the Phase hat and moon cape on a cherry hill, next to the words: Phase Core, a Minecraft client with its own launcher">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0b0d">
+<link rel="canonical" href="https://core.phase.yeskendir.com/en/guide/crash/">
+<link rel="alternate" hreflang="ru" href="https://core.phase.yeskendir.com/guide/crash/">
+<link rel="alternate" hreflang="en" href="https://core.phase.yeskendir.com/en/guide/crash/">
+<link rel="alternate" hreflang="x-default" href="https://core.phase.yeskendir.com/guide/crash/">
+<link rel="preload" href="/assets/fonts/unbounded-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/onest-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/core.css">
+<script type="module" src="/assets/core.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="wordmark" href="/en/" aria-label="Phase Core, home">
+      <svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg>
+      <span>Phase <b>Core</b></span>
+    </a>
+    <nav class="nav__links" aria-label="Sections">
+      <span class="nav__pill" aria-hidden="true"></span>
+      <a href="#report">Report</a>
+      <a href="#halves">By halves</a>
+      <a href="#causes">Causes</a>
+      <a href="#core">In Phase Core</a>
+      <a href="/en/guide/">Guides</a>
+    </nav>
+    <div class="nav__end">
+      <a class="nav__lang" href="/guide/crash/" hreflang="ru" lang="ru" aria-label="Русская версия">RU</a>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="guide">
+  <section class="sec" aria-labelledby="top-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label"><a href="/en/guide/">Guides</a></span>
+        <h1 class="h-xl" id="top-h">Which mod is crashing Minecraft <span class="dim">and how to find it.</span></h1>
+        <p class="lead">Open the latest crash report: it often names the mod. If there is no report, turn off half of your mods and start the game again. A few launches are enough to find the one.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="report" aria-labelledby="report-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Report first</span>
+        <h2 class="h-l" id="report-h">What the crash <span class="dim">report says.</span></h2>
+      </div>
+      <ol class="steps rise">
+        <li><h3>Open the game folder</h3><p>Press Win+R and type <span class="mono">%appdata%&#92;.minecraft</span>. Other launchers keep their own folder, and the instance settings have a button for it.</p></li>
+        <li><h3>Find the newest file</h3><p>It is in <span class="mono">crash-reports</span>. If that is empty, open <span class="mono">logs&#92;latest.log</span> and read from the end.</p></li>
+        <li><h3>Read the top</h3><p>The <span class="mono">Description</span> line says what the game was doing. Look for mod names below it. Lines like <span class="mono">name.mixins.json</span> point to a mod too.</p></li>
+        <li><h3>Test your guess</h3><p>Take that mod out of the <span class="mono">mods</span> folder and start the game. No crash means you found it.</p></li>
+      </ol>
+      <p class="note rise">To turn a mod off without deleting it, add <span class="mono">.disabled</span> to the end of its file name.</p>
+    </div>
+  </section>
+
+  <section class="sec" id="halves" aria-labelledby="halves-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">If the report is silent</span>
+        <h2 class="h-l" id="halves-h">Split the mods <span class="dim">in half.</span></h2>
+        <p class="lead">Every launch rules out half of the list. Among twenty mods it takes five checks at most.</p>
+      </div>
+      <ol class="steps rise">
+        <li><h3>Protect your world</h3><p>Test in a new world or on a copy. If you open an old world without a mod, the blocks and items of that mod disappear.</p></li>
+        <li><h3>Take out half</h3><p>Move half of the files from <span class="mono">mods</span> to another folder. Leave Fabric API and libraries in place, the other mods need them.</p></li>
+        <li><h3>Start and repeat</h3><p>Do what used to break the game. Still crashing: the mod is among those left in. Fixed: it is among those taken out.</p></li>
+        <li><h3>Keep splitting</h3><p>Take the suspicious half and split it again. At the end put all the others back.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="sec" id="causes" aria-labelledby="causes-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Common causes</span>
+        <h2 class="h-l" id="causes-h">What breaks <span class="dim">most often.</span></h2>
+      </div>
+      <dl class="req rise">
+        <div><dt>A mod for another version</dt><dd>Your game version has to be on the list on the mod page. A mod made for 1.21.1 may not work on 1.21.4.</dd></div>
+        <div><dt>A missing library</dt><dd>Many mods need Fabric API. The loader says what is missing: search the log for <span class="mono">Incompatible mods found!</span></dd></div>
+        <div><dt>The wrong Java</dt><dd>1.20.1–1.20.4 need Java 17, 1.20.5–1.21.11 need Java 21, and 26.x needs Java 25.</dd></div>
+        <div><dt>Too little memory</dt><dd>The log has <span class="mono">OutOfMemoryError</span>. Give the game more memory: <a href="/en/guide/fps/#computer">how much and where</a>.</dd></div>
+        <div><dt>Exit code 1</dt><dd>It only says that the game closed with an error. The reason is in the report or in the log.</dd></div>
+        <div><dt>Exit code -1073741819</dt><dd>A memory access error with many possible causes. <a href="https://hopper.minecraft.net/help/exit-code/code-1073741819/">Mojang suggests</a> updating the graphics driver and reinstalling Java.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="sec" id="core" aria-labelledby="core-h">
+    <div class="wrap split">
+      <div class="split__words rise">
+        <span class="label">In Phase Core</span>
+        <h2 class="h-l" id="core-h">The launcher <span class="dim">does the search.</span></h2>
+        <p class="lead">It turns mods on and off for you, and you answer one question: is the problem still there?</p>
+        <ul class="points">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Reads the report</b><span>After a crash it shows the mod the report names. One button turns it off, and one brings it back.</span></div></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Checks before launch</b><span>It warns you when a mod lacks a library, does not fit the version or conflicts with another one.</span></div></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><div><b>Splits the list</b><span>The “…” button of a profile, “Find the faulty mod”. At the end the other mods come back as they were.</span></div></li>
+        </ul>
+        <p><a class="btn btn--sun" href="/en/download/">Get Phase Core</a></p>
+      </div>
+      <figure class="rise">
+        <div class="frame"><picture><source type="image/avif" srcset="/assets/img/guide-culprit-en-640.avif 640w, /assets/img/guide-culprit-en-960.avif 960w, /assets/img/guide-culprit-en-1440.avif 1440w, /assets/img/guide-culprit-en-1920.avif 1920w" sizes="(max-width: 1100px) 100vw, 58vw"><img src="/assets/img/guide-culprit-en-1440.webp" srcset="/assets/img/guide-culprit-en-640.webp 640w, /assets/img/guide-culprit-en-960.webp 960w, /assets/img/guide-culprit-en-1440.webp 1440w, /assets/img/guide-culprit-en-1920.webp 1920w" sizes="(max-width: 1100px) 100vw, 58vw" width="1920" height="1200" alt="The Phase Core launcher looks for the faulty mod: half of the suspects are off, buttons “Yes, still there” and “No, it works”" loading="lazy" decoding="async"></picture></div>
+        <figcaption class="cap"><span>The profile page during a search.</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="sec" id="faq" aria-labelledby="faq-h">
+    <div class="wrap faq">
+      <div class="rise">
+        <span class="label">Questions</span>
+        <h2 class="h-l" id="faq-h">Crashes <span class="dim">in short.</span></h2>
+      </div>
+      <div class="rise">
+        <details><summary>Minecraft crashes without an error. Where do I look?</summary><p>In <span class="mono">logs&#92;latest.log</span>: the last lines show where the game stopped. If a file named <span class="mono">hs_err_pid</span> appeared next to the <span class="mono">mods</span> folder, Java itself went down. Start with the graphics driver then.</p></details>
+        <details><summary>It crashes when I create or load a world.</summary><p>Check mods and data packs that change world generation, biomes and mobs first. Try an ordinary new world: if it opens, the cause is the old world or its data packs.</p></details>
+        <details><summary>It crashes right at the start.</summary><p>Most often a library is missing or a mod is made for another version. The loader says so in a window or in the log.</p></details>
+        <details><summary>How do I know that mods are to blame?</summary><p>Empty the <span class="mono">mods</span> folder and start the game. If it still crashes, mods are not the reason: check the driver, Java and memory.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec sec--tight" id="more" aria-labelledby="more-h">
+    <div class="wrap">
+      <div class="sec__head rise">
+        <span class="label">Guides</span>
+        <h2 class="h-l" id="more-h">More <span class="dim">guides.</span></h2>
+      </div>
+      <div class="row3 rise">
+        <a class="cell" href="/en/guide/fps/"><h3>How to get more FPS</h3><p>Settings, optimization mods and memory. For low-end PCs and laptops.</p></a>
+        <a class="cell" href="/en/guide/death/"><h3>How to find where you died</h3><p>A command, the recovery compass or a mark that places itself.</p></a>
+        <a class="cell" href="/en/guide/worlds/"><h3>Where worlds are saved</h3><p>How to move a world to another PC or launcher and back it up.</p></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot__top">
+      <div class="foot__brand">
+        <a class="wordmark" href="/en/"><svg class="moon" viewBox="0 0 26 26" aria-hidden="true"><circle class="moon__night" cx="13" cy="13" r="11.5"/><path class="moon__lit" d="M13 1.5A11.5 11.5 0 0 1 13 24.5A2.3 11.5 0 0 1 13 1.5Z"/></svg><span>Phase <b>Core</b></span></a>
+        <p class="foot__tag">A Minecraft client with its own launcher. Free and open source.</p>
+      </div>
+      <div><h3>In game</h3><ul><li><a href="/en/#game">Console</a></li><li><a href="/en/#combat">Combat</a></li><li><a href="/en/#look">Looks</a></li><li><a href="/en/#hud">HUD</a></li></ul></div>
+      <div><h3>Download</h3><ul><li><a href="/en/download/#download">For Windows</a></li><li><a href="/en/download/#first-run">First launch</a></li><li><a href="/en/download/#verify">Checking a build</a></li></ul></div>
+      <div><h3>Project</h3><ul><li><a href="https://github.com/phase-mc/phase-core">Source code</a></li><li><a href="/en/#faq">Questions</a></li><li><a href="https://phase.yeskendir.com">Phase LAN</a></li><li><a href="/en/guide/">Guides</a></li><li><a href="/en/server/">Server for friends</a></li><li><a href="/guide/crash/" hreflang="ru" lang="ru">Русский</a></li></ul></div>
+    </div>
+    <div class="foot__bottom">
+      <span>© 2026 Phase Core · GPL-3.0</span>
+      <span>Phase Core is an unofficial product for Minecraft, not connected with Mojang or Microsoft.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
