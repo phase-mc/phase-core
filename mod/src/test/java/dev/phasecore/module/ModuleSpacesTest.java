@@ -49,7 +49,7 @@ class ModuleSpacesTest {
         Map<String, List<ModuleCategory>> declared = declared();
         assertEquals(new HashSet<>(ModuleIds.ALL), declared.keySet());
         assertEquals(ModuleIds.ALL.size(), Set.copyOf(ModuleIds.ALL).size(), "no duplicates");
-        assertEquals(55, ModuleIds.ALL.size());
+        assertEquals(56, ModuleIds.ALL.size());
         declared.forEach((id, categories) -> assertEquals(1, categories.size(), id + " is declared once"));
     }
 
@@ -66,7 +66,7 @@ class ModuleSpacesTest {
         assertEquals(Set.of("fps", "cps", "keystrokes", "coordinates", "ping", "armor_hud", "potion_hud", "item_counter",
                 "saturation", "sprint_status", "clock", "speed", "chat", "crosshair", "phase_island", "glass_hud", "smooth_ui"), by.get(ModuleCategory.INTERFACE));
         assertEquals(Set.of("toggle_sprint", "zoom", "freelook", "lock_slot", "container_preview", "screenshots", "streamer_mode",
-                "sounds", "quiet_background", "fast_screens", "search", "clips"), by.get(ModuleCategory.UTILITIES));
+                "sounds", "quiet_background", "fast_screens", "search", "clips", "chest_memory"), by.get(ModuleCategory.UTILITIES));
         assertNull(by.get(ModuleCategory.SYSTEM), "System holds pages, not modules");
     }
 

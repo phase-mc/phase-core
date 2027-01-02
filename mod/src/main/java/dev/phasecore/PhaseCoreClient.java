@@ -22,6 +22,7 @@ import dev.phasecore.module.impl.HitboxModule;
 import dev.phasecore.module.impl.LockSlotModule;
 import dev.phasecore.module.impl.SaturationModule;
 import dev.phasecore.module.impl.ChatModule;
+import dev.phasecore.module.impl.ChestMemoryModule;
 import dev.phasecore.module.impl.ClipsModule;
 import dev.phasecore.module.impl.ScreenshotsModule;
 import dev.phasecore.module.impl.SimpleModules;
@@ -179,6 +180,7 @@ public final class PhaseCoreClient implements ClientModInitializer {
         Features.lockSlot = modules.register(new LockSlotModule(PhaseKeys.lockSlot));
         Features.containers = modules.register(new ContainerPreviewModule());
         Features.search = modules.register(new SearchModule());
+        Features.chests = modules.register(new ChestMemoryModule(PhaseKeys.chests, configDir.resolve("chests")));
         Features.screenshots = modules.register(new ScreenshotsModule());
         Features.clips = modules.register(new ClipsModule(PhaseKeys.clip));
         Features.streamer = modules.register(new StreamerModule());
@@ -257,6 +259,8 @@ public final class PhaseCoreClient implements ClientModInitializer {
         ContainerPreviewModule.register();
         StreamerModule.register();
         Features.search.register();
+        // after the search, which the found chest opens
+        Features.chests.register();
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
             Minecraft client = Minecraft.getInstance();
             if (GameCompat.isClientSide(world) && player == client.player) {
@@ -281,6 +285,7 @@ public final class PhaseCoreClient implements ClientModInitializer {
             Features.lockSlot.tick(client);
             Features.search.tick(client);
             Features.waypoints.tick(client);
+            Features.chests.tick(client);
             Features.clips.tick();
             Features.hitColor.tick(client);
             Features.hitEffects.tick(client);
@@ -304,6 +309,7 @@ public final class PhaseCoreClient implements ClientModInitializer {
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             config.flush();
+            Features.chests.shutdown();
             Features.clips.shutdown();
         });
     }

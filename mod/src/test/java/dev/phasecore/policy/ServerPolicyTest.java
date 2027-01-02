@@ -221,7 +221,7 @@ class ServerPolicyTest {
         ServerPolicy bundled = ServerPolicy.parse(Files.readString(
                 Path.of("src/main/resources/assets/phase-core/policy/servers.json"), StandardCharsets.UTF_8));
         assertEquals(Set.of(ModuleIds.FREELOOK, "target_hud.ring", ModuleIds.TARGET_RENDER, "target_render.tr_walls",
-                "friends.friend_marks", ModuleIds.WAYPOINTS), bundled.features());
+                "friends.friend_marks", ModuleIds.WAYPOINTS, ModuleIds.CHEST_MEMORY), bundled.features());
         for (String feature : bundled.features()) {
             assertTrue(ModuleIds.ALL.contains(feature.replaceAll("\\..*", "")), feature);
             assertFalse(bundled.domains(feature).isEmpty(), feature);

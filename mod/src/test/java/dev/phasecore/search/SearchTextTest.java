@@ -95,4 +95,22 @@ class SearchTextTest {
         assertTrue(above.holds(392, 167));
         assertFalse(above.holds(392, 183));
     }
+
+    /** The button of the field is always on the screen and never over the field or the container. */
+    @Test
+    void theButtonOfTheFieldFindsAFreePlace() {
+        for (int[] screen : new int[][]{{320, 240}, {427, 240}, {480, 270}, {640, 360}, {960, 540}}) {
+            for (int height : new int[]{133, 166, 222}) {
+                int left = (screen[0] - 176) / 2;
+                int top = (screen[1] - height) / 2;
+                SearchPlace field = SearchPlace.container(left, top, 176, height, screen[0], screen[1]);
+                SearchPlace more = field.more(110, field.y() < top, screen[0], screen[1]);
+                String at = screen[0] + "x" + screen[1] + " " + height + " " + more;
+                assertTrue(more.x() >= 0 && more.y() >= 0 && more.y() + SearchPlace.HEIGHT <= screen[1], at);
+                boolean apart = more.y() + SearchPlace.HEIGHT <= field.y() || more.y() >= field.y() + SearchPlace.HEIGHT
+                        || more.x() >= field.x() + field.width() || more.x() + more.width() <= field.x();
+                assertTrue(screen[0] < 400 || apart && more.x() + more.width() <= screen[0], at);
+            }
+        }
+    }
 }

@@ -25,6 +25,25 @@ public record SearchPlace(int x, int y, int width) {
                 Math.min(CHAT_WIDTH, screenWidth - 2 * EDGE));
     }
 
+    /**
+     * The button that belongs to the field: above it, beside it or below it, wherever it is free first.
+     *
+     * @param above whether the field stands above its container, so the place below it is taken
+     */
+    public SearchPlace more(int w, boolean above, int screenWidth, int screenHeight) {
+        int centered = clamp(x + (width - w) / 2, screenWidth - w - EDGE);
+        int up = y - HEIGHT - GAP;
+        int down = y + HEIGHT + GAP;
+        if (above && up >= EDGE) {
+            return new SearchPlace(centered, up, w);
+        }
+        if (!above && down + HEIGHT + EDGE <= screenHeight) {
+            return new SearchPlace(centered, down, w);
+        }
+        int right = x + width + GAP;
+        return new SearchPlace(right + w + EDGE <= screenWidth ? right : Math.max(EDGE, x - GAP - w), y, w);
+    }
+
     private static int clamp(int v, int max) {
         return Math.max(EDGE, Math.min(v, max));
     }

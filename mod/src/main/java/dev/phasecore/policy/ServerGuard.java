@@ -31,7 +31,8 @@ public final class ServerGuard {
     private static final Logger LOGGER = LoggerFactory.getLogger("phase-core");
     private static final String RULES = "/assets/phase-core/policy/servers.json";
     /** Modules that show what reduced debug info hides. */
-    private static final List<String> DEBUG_INFO = List.of(ModuleIds.COORDINATES, ModuleIds.HITBOX, ModuleIds.WAYPOINTS);
+    private static final List<String> DEBUG_INFO = List.of(ModuleIds.COORDINATES, ModuleIds.HITBOX, ModuleIds.WAYPOINTS,
+            ModuleIds.CHEST_MEMORY);
     private static final double NOTICE_MS = 4000;
 
     private static final ServerSession SESSION = new ServerSession();

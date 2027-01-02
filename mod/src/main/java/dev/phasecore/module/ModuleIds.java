@@ -66,6 +66,8 @@ public final class ModuleIds {
     public static final String FOG_LIGHT = "fog_light";
     public static final String AMBIENT = "ambient";
     public static final String WAYPOINTS = "waypoints";
+    /** What lay in the chests the player opened. */
+    public static final String CHEST_MEMORY = "chest_memory";
     public static final String MOTION_BLUR = "motion_blur";
 
     /** Modules that presets switch: widgets and helpers. */
@@ -85,9 +87,9 @@ public final class ModuleIds {
 
     /**
      * Modules only the player's own hand switches: neither presets nor styles touch them (what is heard, the list of
-     * friends, the mascot chosen in the wardrobe, the marked places, the recording of the screen, and motion blur, which tires some eyes).
+     * friends, the mascot chosen in the wardrobe, the marked places and remembered chests, the recording of the screen, and motion blur, which tires some eyes).
      */
-    public static final List<String> PERSONAL = List.of(HIT_SOUNDS, FRIENDS, MASCOT, WAYPOINTS, CLIPS, MOTION_BLUR);
+    public static final List<String> PERSONAL = List.of(HIT_SOUNDS, FRIENDS, MASCOT, WAYPOINTS, CHEST_MEMORY, CLIPS, MOTION_BLUR);
 
     public static final List<String> ALL = Stream.of(MODS, VISUALS, PERSONAL).flatMap(List::stream).toList();
 

@@ -3,12 +3,17 @@ package dev.phasecore.search;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 /** What the search compares: case and ё/е do not matter, and every word of the query has to be found. */
 public final class SearchText {
     /** The longest query the field takes. */
     public static final int MAX_LENGTH = 64;
     public static final SearchText EMPTY = new SearchText(List.of());
+
+    /** The same keys of a Russian and an English keyboard. */
+    private static final String RU = "йцукенгшщзхъфывапролджэячсмитьбю";
+    private static final String EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,.";
 
     private final List<String> words;
 
@@ -97,6 +102,17 @@ public final class SearchText {
             before = value;
         }
         return level == 0 ? line : line + " " + level;
+    }
+
+    /** The query as the same keys give it in the other keyboard layout: «ghbwtk» is «прицел». */
+    public static String otherLayout(String query) {
+        StringBuilder out = new StringBuilder();
+        for (char c : query.toLowerCase(Locale.ROOT).toCharArray()) {
+            int ru = RU.indexOf(c);
+            int en = EN.indexOf(c);
+            out.append(ru >= 0 ? EN.charAt(ru) : en >= 0 ? RU.charAt(en) : c);
+        }
+        return out.toString();
     }
 
     /** Which of the three Russian forms («1 слот», «2 слота», «5 слотов») or the two English ones a number takes. */

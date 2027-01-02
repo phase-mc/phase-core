@@ -3,6 +3,7 @@ package dev.phasecore.ui.screen;
 import dev.phasecore.module.Module;
 import dev.phasecore.module.ModuleCategory;
 import dev.phasecore.module.setting.Setting;
+import dev.phasecore.search.SearchText;
 import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.core.Motion;
 import dev.phasecore.ui.core.ThemeAccent;
@@ -30,10 +31,6 @@ final class SearchField {
     /** A found tile: a module (with the setting that matched, if it was a setting) or a System page. */
     record Hit(ModuleCategory category, Module module, Setting<?> setting, SystemPage page, int score) {
     }
-
-    /** The same keys of a Russian and an English keyboard. */
-    private static final String RU = "йцукенгшщзхъфывапролджэячсмитьбю";
-    private static final String EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,.";
 
     private static final Comparator<Hit> ORDER = Comparator.comparingInt((Hit h) -> h.category().ordinal())
             .thenComparingInt(Hit::score);
@@ -87,7 +84,7 @@ final class SearchField {
      */
     static List<Hit> search(String query, List<Module> modules, List<Function<String, String>> languages) {
         List<Hit> hits = merged(query, modules, languages);
-        return hits.isEmpty() ? merged(otherLayout(query), modules, languages) : hits;
+        return hits.isEmpty() ? merged(SearchText.otherLayout(query), modules, languages) : hits;
     }
 
     private static List<Hit> merged(String query, List<Module> modules, List<Function<String, String>> languages) {
@@ -111,16 +108,6 @@ final class SearchField {
         }
         hits.sort(ORDER);
         return hits;
-    }
-
-    static String otherLayout(String query) {
-        StringBuilder out = new StringBuilder();
-        for (char c : query.toLowerCase(Locale.ROOT).toCharArray()) {
-            int ru = RU.indexOf(c);
-            int en = EN.indexOf(c);
-            out.append(ru >= 0 ? EN.charAt(ru) : en >= 0 ? RU.charAt(en) : c);
-        }
-        return out.toString();
     }
 
     /**

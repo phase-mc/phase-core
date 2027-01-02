@@ -115,7 +115,7 @@ public final class WaypointsScreen extends FramedScreen {
         return dimension.equals(here) ? Txt.tr("phase-core.hud.meters", Waypoint.distance(x, y, z, p.getX(), p.getY(), p.getZ())) : "";
     }
 
-    private static String dimensionName(String id) {
+    static String dimensionName(String id) {
         return switch (id) {
             case "minecraft:overworld" -> Txt.tr("phase-core.waypoint.overworld");
             case "minecraft:the_nether" -> Txt.tr("phase-core.waypoint.nether");

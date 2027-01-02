@@ -6,6 +6,7 @@
     "target_render": ["hypixel.net", "minemen.club"],
     "target_render.tr_walls": ["hypixel.net", "minemen.club"],
     "friends.friend_marks": ["hypixel.net", "minemen.club"],
-    "waypoints": ["hypixel.net", "minemen.club"]
+    "waypoints": ["hypixel.net", "minemen.club"],
+    "chest_memory": ["hypixel.net", "minemen.club"]
   }
 }

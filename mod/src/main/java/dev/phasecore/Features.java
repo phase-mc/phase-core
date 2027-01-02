@@ -10,6 +10,7 @@ import dev.phasecore.module.impl.HitboxModule;
 import dev.phasecore.module.impl.LockSlotModule;
 import dev.phasecore.module.impl.SaturationModule;
 import dev.phasecore.module.impl.ChatModule;
+import dev.phasecore.module.impl.ChestMemoryModule;
 import dev.phasecore.module.impl.ClipsModule;
 import dev.phasecore.module.impl.ScreenshotsModule;
 import dev.phasecore.module.impl.SimpleModules;
@@ -82,6 +83,7 @@ public final class Features {
     public static MotionBlur motionBlur;
     public static Ambient ambient;
     public static WaypointsModule waypoints;
+    public static ChestMemoryModule chests;
 
     /** Set while the fire overlay is drawn shifted down, so the tail injection pops the matrix. */
     public static boolean fireShifted;

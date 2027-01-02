@@ -1,9 +1,7 @@
 package dev.phasecore.module.impl;
 
 import dev.phasecore.compat.GameCompat;
-import dev.phasecore.compat.ServerState;
 import dev.phasecore.hud.Notices;
-import dev.phasecore.lan.LanGuest;
 import dev.phasecore.module.ActionKeyModule;
 import dev.phasecore.module.Editable;
 import dev.phasecore.module.ModuleCategory;
@@ -17,22 +15,18 @@ import dev.phasecore.ui.screen.WaypointsScreen;
 import dev.phasecore.waypoint.DeathPoint;
 import dev.phasecore.waypoint.DeathWatch;
 import dev.phasecore.waypoint.DeathWatch.Spot;
+import dev.phasecore.waypoint.PlayedWorld;
 import dev.phasecore.waypoint.Waypoint;
 import dev.phasecore.waypoint.WaypointList;
 import dev.phasecore.waypoint.WaypointStore;
-import dev.phasecore.waypoint.WorldKey;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.resources.ResourceKey;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -108,21 +102,11 @@ public final class WaypointsModule extends ActionKeyModule implements Editable {
     }
 
     private void open(Minecraft client, ClientPacketListener connection) {
-        IntegratedServer own = client.getSingleplayerServer();
-        if (own != null) {
-            store.openWorld(own.getWorldPath(LevelResource.ROOT).normalize());
-            return;
-        }
-        ServerData info = connection.getServerData();
-        if (info == null) {
-            store.openServer(null);
-        } else if (ServerState.realm(info)) {
-            store.openServer(WorldKey.realm(info.name));
-        } else if (info.isLan()) {
-            store.openServer(WorldKey.lan(info.name));
+        PlayedWorld world = PlayedWorld.of(client, connection);
+        if (world.folder() != null) {
+            store.openWorld(world.folder());
         } else {
-            ServerAddress address = ServerAddress.parseString(info.ip);
-            store.openServer(WorldKey.server(address.getHost(), address.getPort(), LanGuest.read()));
+            store.openServer(world.server());
         }
     }
 

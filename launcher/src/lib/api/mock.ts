@@ -455,7 +455,7 @@ function contentOf(pid: string) {
       }));
     if (pid === "default") {
       mods.push(
-        { fileName: "phase-core-0.15.0.jar", name: "Phase Core", version: "0.15.0", enabled: true, managed: true, projectId: null, iconUrl: null, sizeBytes: 412_000, pinned: false },
+        { fileName: "phase-core-0.16.0.jar", name: "Phase Core", version: "0.16.0", enabled: true, managed: true, projectId: null, iconUrl: null, sizeBytes: 412_000, pinned: false },
         { fileName: "appleskin-fabric-mc1.21-3.0.6.jar", name: "AppleSkin", version: "3.0.6", enabled: true, managed: false, projectId: "EsAfCjCV", iconUrl: null, sizeBytes: 96_000, pinned: false },
         { fileName: "xaeros-minimap-25.2.jar.disabled", name: "Xaero's Minimap", version: "25.2", enabled: false, managed: false, projectId: "1bokaNcj", iconUrl: null, sizeBytes: 2_640_000, pinned: false },
       );
@@ -681,7 +681,7 @@ async function runGame(profileId: string) {
   emit("game://state", game);
   const lines = [
     "[main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.14",
-    "[main/INFO]: Loading 15 mods: phase-core 0.15.0, sodium 0.6.13, lithium 0.15.1, …",
+    "[main/INFO]: Loading 15 mods: phase-core 0.16.0, sodium 0.6.13, lithium 0.15.1, …",
     "[Render thread/INFO]: Setting user: Phase_Player",
     "[Render thread/INFO]: Backend library: LWJGL version 3.3.3",
     "[Render thread/WARN]: Missing sound for event: minecraft:item.goat_horn.play",
@@ -816,9 +816,9 @@ const handlers: Record<string, (a: never) => unknown> = {
   },
   profile_export_mrpack: async () => {
     await new Promise((r) => setTimeout(r, 900));
-    return { linked: 23, inside: ["phase-core-0.15.0.jar", "my-own-mod.jar"], skipped: [] };
+    return { linked: 23, inside: ["phase-core-0.16.0.jar", "my-own-mod.jar"], skipped: [] };
   },
-  launcher_update_check: () => (params.has("update") ? { version: "0.15.0", canInstall: params.get("update") !== "page" } : null),
+  launcher_update_check: () => (params.has("update") ? { version: "0.16.0", canInstall: params.get("update") !== "page" } : null),
   launcher_update_install: async () => {
     for (let i = 0; i <= 100; i += 5) {
       await new Promise((r) => setTimeout(r, 80));
@@ -834,7 +834,7 @@ const handlers: Record<string, (a: never) => unknown> = {
       skins,
       capes,
       system: {
-        appVersion: "0.15.0",
+        appVersion: "0.16.0",
         os: "windows",
         arch: "x86_64",
         totalMemoryMb: 16_384,
@@ -905,7 +905,7 @@ const handlers: Record<string, (a: never) => unknown> = {
     return {
       lines: [
         "[12:04:11] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.14",
-        "[12:04:12] [main/INFO]: Loading 15 mods: phase-core 0.15.0, sodium 0.6.13, lithium 0.15.1, …",
+        "[12:04:12] [main/INFO]: Loading 15 mods: phase-core 0.16.0, sodium 0.6.13, lithium 0.15.1, …",
         "[12:04:15] [Render thread/INFO]: Setting user: Phase_Player",
         "[12:04:16] [Render thread/WARN]: Missing sound for event: minecraft:item.goat_horn.play",
         "[12:04:18] [Render thread/INFO]: [Phase Core] skin.json: скин Phase, плащ Полумесяц",

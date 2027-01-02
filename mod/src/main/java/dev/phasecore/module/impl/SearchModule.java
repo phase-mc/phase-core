@@ -1,5 +1,6 @@
 package dev.phasecore.module.impl;
 
+import dev.phasecore.Features;
 import dev.phasecore.compat.ChatMessages;
 import dev.phasecore.compat.GuiPose;
 import dev.phasecore.mixin.ChatLinesAccessor;
@@ -15,6 +16,7 @@ import dev.phasecore.ui.core.Colors;
 import dev.phasecore.ui.core.ThemeAccent;
 import dev.phasecore.ui.render.Gfx;
 import dev.phasecore.ui.render.Txt;
+import dev.phasecore.ui.screen.ChestsScreen;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.GuiMessage;
@@ -40,6 +42,8 @@ import java.util.function.Consumer;
 public final class SearchModule extends Module {
     private static final int KEY_F = 70;
     private static final int KEY_ESCAPE = 256;
+    private static final int KEY_ENTER = 257;
+    private static final int KEY_PAD_ENTER = 335;
     private static final int CTRL = 2;
     private static final int ALT = 4;
 
@@ -60,6 +64,8 @@ public final class SearchModule extends Module {
     /** The field; null while the search is closed. */
     private EditBox box;
     private SearchPlace place = new SearchPlace(0, 0, 0);
+    /** The button that leads to the other chests with the same thing; null while there are none. */
+    private SearchPlace more;
     private SearchText query = SearchText.EMPTY;
     private int version;
     private boolean swallowRelease;
@@ -108,6 +114,12 @@ public final class SearchModule extends Module {
         if (!box.isFocused() || key >= 290 && key <= 314 || key >= 340 && key <= 347) {
             return false;
         }
+        if ((key == KEY_ENTER || key == KEY_PAD_ENTER) && more != null) {
+            if (!repeat) {
+                elsewhere();
+            }
+            return true;
+        }
         forward.accept(box);
         return true;
     }
@@ -131,6 +143,26 @@ public final class SearchModule extends Module {
             layout(screen);
         }
         focus(true);
+    }
+
+    /** Opens the search of a container with a query of another screen; the keys stay with the container. */
+    public void show(Screen screen, String text) {
+        if (works(screen)) {
+            open(screen);
+            box.setValue(text);
+            focus(false);
+        }
+    }
+
+    /** From the container to the list of the other chests that hold the same. */
+    private void elsewhere() {
+        Minecraft client = Minecraft.getInstance();
+        String text = box.getValue();
+        if (client.player != null) {
+            // the server has to hear that the container is closed
+            client.player.closeContainer();
+            client.setScreen(new ChestsScreen(null, text));
+        }
     }
 
     private void focus(boolean on) {
@@ -163,6 +195,7 @@ public final class SearchModule extends Module {
             box.setFocused(false);
         }
         box = null;
+        more = null;
         query = SearchText.EMPTY;
         slots.clear();
         if (filtered) {
@@ -341,7 +374,22 @@ public final class SearchModule extends Module {
         if (!count.isEmpty()) {
             context.drawString(Txt.font(), count, x + place.width() - countWidth, y + 4, Colors.DUST, false);
         }
+        more(screen, context, g);
         GuiPose.pop(context);
+    }
+
+    private void more(Screen screen, GuiGraphics context, Gfx g) {
+        int chests = screen instanceof AbstractContainerScreen<?> && !query.isEmpty() ? Features.chests.elsewhere(box.getValue()) : 0;
+        if (chests == 0) {
+            more = null;
+            return;
+        }
+        String label = Txt.tr("phase-core.chests.more", chests);
+        int top = ((ContainerBoundsAccessor) screen).phasecore$top();
+        more = place.more(Txt.font().width(label) + 16, place.y() < top, screen.width, screen.height);
+        g.panel(more.x(), more.y(), more.width(), SearchPlace.HEIGHT, 4f, Colors.GLASS, Colors.withAlpha(ThemeAccent.current(), 0.7f));
+        g.flush();
+        context.drawString(Txt.font(), label, more.x() + 8, more.y() + 4, ThemeAccent.current(), false);
     }
 
     /** A click on the field is its own: beside a container it would otherwise throw the carried item. */
@@ -349,6 +397,11 @@ public final class SearchModule extends Module {
         swallowRelease = false;
         if (box == null || owner != screen) {
             return true;
+        }
+        if (more != null && more.holds(mouseX, mouseY)) {
+            swallowRelease = true;
+            elsewhere();
+            return false;
         }
         if (place.holds(mouseX, mouseY)) {
             focus(true);

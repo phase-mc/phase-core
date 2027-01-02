@@ -87,7 +87,7 @@ public final class HudManager {
             Features.hitEffects.hud(context, client);
         }
         // under the widgets: a mark behind one never covers it
-        if (Features.on(Features.waypoints)) {
+        if (Features.on(Features.waypoints) || Features.chests.goal() != null) {
             WaypointMarks.render(context, client);
         }
         boolean debug = client.gui.getDebugOverlay().showDebugScreen();

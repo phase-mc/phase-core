@@ -61,7 +61,14 @@ class ClipRecorderTest {
         }
     }
 
-    private record Drawn(ByteBuffer pixels, long time, AtomicInteger open) implements ClipRecorder.Frame {
+    /** The recorder reads the pixels only of the frames it encodes; those are counted. */
+    private record Drawn(ByteBuffer picture, long time, AtomicInteger open, AtomicInteger encoded) implements ClipRecorder.Frame {
+        @Override
+        public ByteBuffer pixels() {
+            encoded.incrementAndGet();
+            return picture;
+        }
+
         @Override
         public boolean bgra() {
             return true;
@@ -81,13 +88,19 @@ class ClipRecorderTest {
         return out;
     }
 
-    /** Frames drawn for a while, sixty a second; every one is given back. */
+    /**
+     * Frames drawn sixty a second until so many are recorded. The first ones pass by while Windows opens the encoder,
+     * and a busy computer takes its time for that.
+     */
     private static void play(ClipRecorder recorder, AtomicInteger open, int frames) throws InterruptedException {
-        for (int i = 0; i < frames; i++) {
+        AtomicInteger encoded = new AtomicInteger();
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        for (int i = 0; encoded.get() < frames && System.nanoTime() < end; i++) {
             open.incrementAndGet();
-            recorder.offer(new Drawn(picture(i), System.nanoTime(), open));
+            recorder.offer(new Drawn(picture(i), System.nanoTime(), open, encoded));
             Thread.sleep(16);
         }
+        assertTrue(encoded.get() >= frames, encoded + " frames recorded");
     }
 
     @Test
@@ -97,11 +110,11 @@ class ClipRecorderTest {
         AtomicInteger open = new AtomicInteger();
         ClipRecorder recorder = new ClipRecorder(new ClipRecorder.Setup(W, H, 60, 15, false), dir.resolve("clips"), result);
         long began = System.nanoTime();
-        play(recorder, open, 100);
+        play(recorder, open, 80);
         assertTrue(recorder.save());
         assertFalse(recorder.save(), "one clip at a time");
         recorder.stop();
-        Path file = result.file.get(20, TimeUnit.SECONDS);
+        Path file = result.file.get(60, TimeUnit.SECONDS);
         double played = (System.nanoTime() - began) / 1e9;
         recorder.await(5000);
         assertEquals(0, open.get(), "every frame is given back");

@@ -25,6 +25,8 @@ import net.minecraft.world.item.component.ItemContainerContents;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 /** The game's texts as the search reads them: only what the player can see. */
 public final class GameText {
@@ -127,29 +129,40 @@ public final class GameText {
         out.append(Flat.of(stack.getItem().getName(stack)).readable()).append('\n')
                 .append(BuiltInRegistries.ITEM.getKey(stack.getItem())).append('\n')
                 .append(path.replace('_', ' ')).append('\n');
-        if (depth <= 0) {
-            return;
+        if (depth > 0) {
+            inside(stack, inner -> item(inner, player, depth - 1, out));
         }
+    }
+
+    /** The same about the item alone, without what is stored in it, every line once. */
+    public static String itself(ItemStack stack, Player player) {
+        StringBuilder out = new StringBuilder();
+        item(stack, player, 0, out);
+        return SearchText.normalize(out.toString()).lines().distinct().collect(Collectors.joining("\n"));
+    }
+
+    /** The stacks a shulker box or a bundle holds, as far as its tooltip may show them. */
+    public static void inside(ItemStack stack, Consumer<ItemStack> each) {
         //? if >=1.21 {
         ItemContainerContents container = stack.get(DataComponents.CONTAINER);
         if (container != null && shows(stack, DataComponents.CONTAINER)) {
             //? if >=26.1 {
-            /*container.nonEmptyItemCopyStream().forEach(inner -> item(inner, player, depth - 1, out));
+            /*container.nonEmptyItemCopyStream().forEach(each);
             *///?} else {
             for (ItemStack inner : container.nonEmptyItems()) {
-                item(inner, player, depth - 1, out);
+                each.accept(inner);
             }
             //?}
         }
         BundleContents bundle = stack.get(DataComponents.BUNDLE_CONTENTS);
         if (bundle != null && shows(stack, DataComponents.BUNDLE_CONTENTS)) {
             //? if >=26.3 {
-            /*bundle.itemCopies().forEach(inner -> item(inner, player, depth - 1, out));
+            /*bundle.itemCopies().forEach(each);
             *///?} else if >=26.1 {
-            /*bundle.itemCopyStream().forEach(inner -> item(inner, player, depth - 1, out));
+            /*bundle.itemCopyStream().forEach(each);
             *///?} else {
             for (ItemStack inner : bundle.items()) {
-                item(inner, player, depth - 1, out);
+                each.accept(inner);
             }
             //?}
         }
@@ -160,11 +173,11 @@ public final class GameText {
         List<ItemStack> container = ItemTags.container(stack);
         if (container != null) {
             for (ItemStack inner : container) {
-                item(inner, player, depth - 1, out);
+                each.accept(inner);
             }
         }
         for (ItemStack inner : ItemTags.bundle(stack)) {
-            item(inner, player, depth - 1, out);
+            each.accept(inner);
         }
         *///?}
     }
